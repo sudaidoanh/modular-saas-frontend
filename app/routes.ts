@@ -7,6 +7,7 @@ export default [
   route("admin", "routes/admin.layout.tsx", [
     index("routes/admin.dashboard.tsx"),
     route("branches", "routes/admin.branches.tsx"),
+    route("team", "routes/admin.team.tsx"),
     route("billing", "routes/admin.billing.tsx"),
     route("catalog", "routes/admin.catalog.tsx"),
     route("orders", "routes/admin.orders.tsx"),

@@ -108,6 +108,27 @@ export function PlatformConsoleView() {
     }
   }
 
+  async function toggleCompanyStatus(
+    companyId: string,
+    companyName: string,
+    currentStatus: string
+  ) {
+    if (!token) return;
+    const nextStatus = currentStatus === "active" ? "suspended" : "active";
+    setBusy(true);
+    setError("");
+    setMsg("");
+    try {
+      await platformApi.updateCompanyStatus(token, companyId, nextStatus);
+      setMsg(`${companyName}: ${nextStatus === "active" ? t.statusActive : t.statusSuspended}`);
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update company status");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
       <header className="border-b border-stone-200 bg-white">
@@ -211,12 +232,33 @@ export function PlatformConsoleView() {
                           <span className="ml-1 rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] uppercase text-teal-800">
                             {c.plan_code}
                           </span>
+                          <span
+                            className={`ml-1 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase ${
+                              c.status === "active"
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {c.status === "active" ? t.statusActive : t.statusSuspended}
+                          </span>
                         </p>
                         <p className="font-mono text-[11px] text-stone-500">
                           {c.slug}.localhost · {c.schema_name} · max {c.max_branches} branches
                         </p>
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => toggleCompanyStatus(c.id, c.name, c.status)}
+                          className={`rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${
+                            c.status === "active"
+                              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                          }`}
+                        >
+                          {c.status === "active" ? t.companySuspendBtn : t.companyReactivateBtn}
+                        </button>
                         <a
                           href={companyPortalUrl(c.slug, APP_ROUTES.HOME, token)}
                           className="rounded border border-stone-300 px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50"
