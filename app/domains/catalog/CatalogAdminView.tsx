@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PERMISSIONS } from "~/core/constants";
@@ -8,6 +8,18 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category, Product } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
+
+interface CategoryDraft {
+  name: string;
+  slug: string;
+}
+
+interface ProductDraft {
+  name: string;
+  price_cents: string;
+  stock_qty: string;
+  branch_id: string;
+}
 
 export function CatalogAdminView() {
   const { token } = useAuth();
@@ -26,6 +38,17 @@ export function CatalogAdminView() {
   const [stockQty, setStockQty] = useState("25");
   const [categoryId, setCategoryId] = useState("");
   const [branchId, setBranchId] = useState(dashboard.branches[0]?.id || "");
+
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [catDraft, setCatDraft] = useState<CategoryDraft>({ name: "", slug: "" });
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [prodDraft, setProdDraft] = useState<ProductDraft>({
+    name: "",
+    price_cents: "0",
+    stock_qty: "0",
+    branch_id: "",
+  });
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -56,6 +79,32 @@ export function CatalogAdminView() {
     }
   }
 
+  function startEditCategory(category: Category) {
+    setError("");
+    setEditingCatId(category.id);
+    setCatDraft({ name: category.name, slug: category.slug });
+  }
+
+  async function saveCategory(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    if (!token) return;
+    setBusyId(id);
+    setError("");
+    try {
+      await commerceApi.updateCategory(token, id, {
+        name: catDraft.name,
+        slug: catDraft.slug,
+      });
+      setEditingCatId(null);
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update category");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     if (!token) return;
@@ -78,6 +127,39 @@ export function CatalogAdminView() {
     }
   }
 
+  function startEditProduct(product: Product) {
+    setError("");
+    setEditingProdId(product.id);
+    setProdDraft({
+      name: product.name,
+      price_cents: String(product.price_cents),
+      stock_qty: String(product.stock_qty),
+      branch_id: product.branch_id ?? "",
+    });
+  }
+
+  async function saveProduct(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    if (!token) return;
+    setBusyId(id);
+    setError("");
+    try {
+      await commerceApi.updateProduct(token, id, {
+        name: prodDraft.name,
+        price_cents: Math.round(Number(prodDraft.price_cents)),
+        stock_qty: Math.round(Number(prodDraft.stock_qty)),
+        branch_id: prodDraft.branch_id || null,
+      });
+      setEditingProdId(null);
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update product");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -97,28 +179,91 @@ export function CatalogAdminView() {
             {t.categoriesHeading} ({categories.length})
           </h2>
           <div className="space-y-2">
-            {categories.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-lg border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
-              >
-                <div>
-                  <span className="font-semibold text-stone-900">{c.name}</span>
-                  <span className="ml-2 font-mono text-stone-500">/{c.slug}</span>
+            {categories.map((c) => {
+              const isEditing = canWrite && editingCatId === c.id;
+              const isBusy = busyId === c.id;
+
+              return (
+                <div
+                  key={c.id}
+                  className="rounded-lg border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
+                >
+                  {isEditing ? (
+                    <form onSubmit={(e) => saveCategory(e, c.id)} className="space-y-2">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          aria-label={`Edit name for category ${c.name}`}
+                          value={catDraft.name}
+                          onChange={(e) =>
+                            setCatDraft((prev) => ({ ...prev, name: e.target.value }))
+                          }
+                          required
+                          className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                        />
+                        <input
+                          aria-label={`Edit slug for category ${c.name}`}
+                          value={catDraft.slug}
+                          onChange={(e) =>
+                            setCatDraft((prev) => ({ ...prev, slug: e.target.value }))
+                          }
+                          required
+                          className="rounded border border-stone-300 bg-white px-2 py-1 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          data-testid={`save-category-${c.id}`}
+                          disabled={isBusy}
+                          className="rounded bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                        >
+                          {t.actionSave}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`cancel-category-${c.id}`}
+                          disabled={isBusy}
+                          onClick={() => setEditingCatId(null)}
+                          className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          {t.actionCancel}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-stone-900">{c.name}</span>
+                        <span className="ml-2 font-mono text-stone-500">/{c.slug}</span>
+                      </div>
+                      {canWrite && token && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid={`edit-category-${c.id}`}
+                            onClick={() => startEditCategory(c)}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 hover:text-stone-900"
+                          >
+                            <Pencil className="h-3 w-3" /> {t.actionEdit}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete category ${c.name}`}
+                            onClick={async () => {
+                              await commerceApi.deleteCategory(token, c.id);
+                              await load();
+                            }}
+                            className="text-stone-400 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {canWrite && token && (
-                  <button
-                    onClick={async () => {
-                      await commerceApi.deleteCategory(token, c.id);
-                      await load();
-                    }}
-                    className="text-stone-400 hover:text-red-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {canWrite && (
@@ -180,7 +325,7 @@ export function CatalogAdminView() {
                 onChange={(e) => setBranchId(e.target.value)}
                 className="rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
               >
-                <option value="">All Branches</option>
+                <option value="">{t.allBranches}</option>
                 {dashboard.branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.code})
@@ -219,35 +364,127 @@ export function CatalogAdminView() {
           )}
 
           <div className="divide-y divide-stone-100">
-            {products.map((p) => (
-              <div key={p.id} className="flex items-center justify-between py-2.5 text-xs">
-                <div>
-                  <span className="font-mono text-stone-400">{p.sku}</span>{" "}
-                  <span className="font-semibold text-stone-900">{p.name}</span>
-                  {p.branch_name && (
-                    <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
-                      {p.branch_name}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-semibold">{formatMoney(p.price_cents)}</span>
-                  <span className="text-stone-500">qty {p.stock_qty}</span>
-                  {canWrite && token && (
-                    <button
-                      onClick={async () => {
-                        await commerceApi.deleteProduct(token, p.id);
-                        await load();
-                        await reloadDashboard();
-                      }}
-                      className="text-stone-400 hover:text-red-600"
+            {products.map((p) => {
+              const isEditing = canWrite && editingProdId === p.id;
+              const isBusy = busyId === p.id;
+
+              return (
+                <div key={p.id} className="py-2.5 text-xs">
+                  {isEditing ? (
+                    <form
+                      onSubmit={(e) => saveProduct(e, p.id)}
+                      className="grid gap-2 rounded-lg bg-stone-50 p-2.5 sm:grid-cols-4"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      <input
+                        aria-label={`Edit name for product ${p.name}`}
+                        value={prodDraft.name}
+                        onChange={(e) =>
+                          setProdDraft((prev) => ({ ...prev, name: e.target.value }))
+                        }
+                        required
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs sm:col-span-2"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        aria-label={`Edit price_cents for product ${p.name}`}
+                        value={prodDraft.price_cents}
+                        onChange={(e) =>
+                          setProdDraft((prev) => ({ ...prev, price_cents: e.target.value }))
+                        }
+                        required
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        aria-label={`Edit stock_qty for product ${p.name}`}
+                        value={prodDraft.stock_qty}
+                        onChange={(e) =>
+                          setProdDraft((prev) => ({ ...prev, stock_qty: e.target.value }))
+                        }
+                        required
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      />
+                      <select
+                        aria-label={`Edit branch for product ${p.name}`}
+                        value={prodDraft.branch_id}
+                        onChange={(e) =>
+                          setProdDraft((prev) => ({ ...prev, branch_id: e.target.value }))
+                        }
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs sm:col-span-2"
+                      >
+                        <option value="">{t.allBranches}</option>
+                        {dashboard.branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name} ({b.code})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center gap-2 sm:col-span-2 sm:justify-end">
+                        <button
+                          type="submit"
+                          data-testid={`save-product-${p.id}`}
+                          disabled={isBusy}
+                          className="rounded bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                        >
+                          {t.actionSave}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`cancel-product-${p.id}`}
+                          disabled={isBusy}
+                          onClick={() => setEditingProdId(null)}
+                          className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          {t.actionCancel}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-stone-400">{p.sku}</span>{" "}
+                        <span className="font-semibold text-stone-900">{p.name}</span>
+                        {p.branch_name && (
+                          <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                            {p.branch_name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold">{formatMoney(p.price_cents)}</span>
+                        <span className="text-stone-500">qty {p.stock_qty}</span>
+                        {canWrite && token && (
+                          <>
+                            <button
+                              type="button"
+                              data-testid={`edit-product-${p.id}`}
+                              onClick={() => startEditProduct(p)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 hover:text-stone-900"
+                            >
+                              <Pencil className="h-3 w-3" /> {t.actionEdit}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete product ${p.name}`}
+                              onClick={async () => {
+                                await commerceApi.deleteProduct(token, p.id);
+                                await load();
+                                await reloadDashboard();
+                              }}
+                              className="text-stone-400 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

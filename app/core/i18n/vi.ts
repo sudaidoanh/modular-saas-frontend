@@ -164,6 +164,7 @@ export const vi: TranslationDictionary = {
   companyReactivateBtn: "Kích hoạt lại Công ty",
   statusActive: "Hoạt động",
   statusSuspended: "Tạm ngưng",
+  statusArchived: "Đã lưu trữ",
   actionEdit: "Chỉnh sửa",
   actionSave: "Lưu",
   actionCancel: "Hủy",

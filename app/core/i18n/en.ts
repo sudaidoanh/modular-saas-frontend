@@ -164,6 +164,7 @@ export const en: TranslationDictionary = {
   companyReactivateBtn: "Reactivate Company",
   statusActive: "Active",
   statusSuspended: "Suspended",
+  statusArchived: "Archived",
   actionEdit: "Edit",
   actionSave: "Save",
   actionCancel: "Cancel",

@@ -147,6 +147,7 @@ export interface TranslationDictionary {
   companyReactivateBtn: string;
   statusActive: string;
   statusSuspended: string;
+  statusArchived: string;
   actionEdit: string;
   actionSave: string;
   actionCancel: string;
