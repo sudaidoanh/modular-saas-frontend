@@ -263,6 +263,26 @@ describe("CatalogAdminView", () => {
     });
   });
 
+  it("displays error banner when deleting a product fails", async () => {
+    mockDeleteProduct.mockRejectedValueOnce(new Error("Cannot delete product in use"));
+
+    render(
+      <LocaleProvider>
+        <CatalogAdminView />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Delete product Single Origin"));
+
+    await waitFor(() => {
+      expect(mockDeleteProduct).toHaveBeenCalledWith("test-jwt-token", "prod-1");
+    });
+    expect(await screen.findByText("Cannot delete product in use")).toBeInTheDocument();
+    expect(mockReloadDashboard).not.toHaveBeenCalled();
+  });
+
   it("hides edit, delete, and create controls when user lacks catalog:write", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {

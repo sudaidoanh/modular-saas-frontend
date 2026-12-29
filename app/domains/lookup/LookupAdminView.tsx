@@ -42,13 +42,14 @@ export function LookupAdminView() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    if (!token) return;
+    if (!token || !canManage) return;
     setRecords(await lookupApi.listAdminRecords(token));
-  }, [token]);
+  }, [token, canManage]);
 
   useEffect(() => {
+    if (!canManage) return;
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [load]);
+  }, [canManage, load]);
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();

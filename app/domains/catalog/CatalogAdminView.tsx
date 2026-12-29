@@ -160,6 +160,18 @@ export function CatalogAdminView() {
     }
   }
 
+  async function runDelete(action: (authToken: string) => Promise<unknown>) {
+    if (!token) return;
+    setError("");
+    try {
+      await action(token);
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -249,10 +261,9 @@ export function CatalogAdminView() {
                           <button
                             type="button"
                             aria-label={`Delete category ${c.name}`}
-                            onClick={async () => {
-                              await commerceApi.deleteCategory(token, c.id);
-                              await load();
-                            }}
+                            onClick={() =>
+                              runDelete((authToken) => commerceApi.deleteCategory(authToken, c.id))
+                            }
                             className="text-stone-400 hover:text-red-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -468,11 +479,9 @@ export function CatalogAdminView() {
                             <button
                               type="button"
                               aria-label={`Delete product ${p.name}`}
-                              onClick={async () => {
-                                await commerceApi.deleteProduct(token, p.id);
-                                await load();
-                                await reloadDashboard();
-                              }}
+                              onClick={() =>
+                                runDelete((authToken) => commerceApi.deleteProduct(authToken, p.id))
+                              }
                               className="text-stone-400 hover:text-red-600"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

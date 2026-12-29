@@ -261,7 +261,7 @@ describe("LookupAdminView", () => {
     });
   });
 
-  it("hides Create, Edit, and Delete controls when user lacks lookup:manage", async () => {
+  it("hides Create, Edit, and Delete controls and skips admin fetch when user lacks lookup:manage", () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -282,7 +282,8 @@ describe("LookupAdminView", () => {
       </LocaleProvider>
     );
 
-    expect(await screen.findByText("CERT-2026-01")).toBeInTheDocument();
+    expect(mockListAdminRecords).not.toHaveBeenCalled();
+    expect(screen.getByText(/No lookup records published yet/i)).toBeInTheDocument();
     expect(screen.queryByTestId("edit-lookup-rec-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-lookup-rec-1")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("CERT-2026-09")).not.toBeInTheDocument();
