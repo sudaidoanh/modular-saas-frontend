@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import { Lock, Plus, Users } from "lucide-react";
+import { Lock, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
@@ -8,6 +8,13 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Employee } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
+
+interface EmployeeDraft {
+  department: string;
+  job_title: string;
+  monthly_salary_cents: string;
+  branch_id: string;
+}
 
 export function HrmAdminView() {
   const { token } = useAuth();
@@ -24,6 +31,14 @@ export function HrmAdminView() {
   const [department, setDepartment] = useState("Operations");
   const [jobTitle, setJobTitle] = useState("Specialist");
   const [salaryDollars, setSalaryDollars] = useState("2200");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<EmployeeDraft>({
+    department: "",
+    job_title: "",
+    monthly_salary_cents: "0",
+    branch_id: "",
+  });
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -72,6 +87,55 @@ export function HrmAdminView() {
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Create employee failed");
+    }
+  }
+
+  function startEdit(emp: Employee) {
+    setError("");
+    setEditingId(emp.id);
+    setEditDraft({
+      department: emp.department,
+      job_title: emp.job_title,
+      monthly_salary_cents: String(emp.monthly_salary_cents),
+      branch_id: emp.branch_id,
+    });
+  }
+
+  async function onSaveEdit(e: React.FormEvent, empId: string) {
+    e.preventDefault();
+    if (!token) return;
+    setBusyId(empId);
+    setError("");
+    try {
+      await hrmApi.updateEmployee(token, empId, {
+        department: editDraft.department,
+        job_title: editDraft.job_title,
+        monthly_salary_cents: Math.round(Number(editDraft.monthly_salary_cents)),
+        branch_id: editDraft.branch_id,
+      });
+      setEditingId(null);
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update employee");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onDelete(empId: string) {
+    if (!token) return;
+    setBusyId(empId);
+    setError("");
+    try {
+      await hrmApi.deleteEmployee(token, empId);
+      if (editingId === empId) setEditingId(null);
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete employee");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -164,30 +228,145 @@ export function HrmAdminView() {
               <th className="px-4 py-3">Branch</th>
               <th className="px-4 py-3">Department / Title</th>
               <th className="px-4 py-3 text-right">Monthly Salary</th>
+              {canWrite && <th className="px-4 py-3 text-right">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            {employees.map((emp) => (
-              <tr key={emp.id}>
-                <td className="px-4 py-3 font-mono font-semibold text-teal-800">
-                  {emp.employee_code}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1.5 font-medium text-stone-900">
-                    <Users className="h-3.5 w-3.5 text-stone-400" />
-                    {emp.full_name}
-                  </div>
-                  <div className="text-stone-500">{emp.email}</div>
-                </td>
-                <td className="px-4 py-3">{emp.branch_name}</td>
-                <td className="px-4 py-3">
-                  {emp.department} · {emp.job_title}
-                </td>
-                <td className="px-4 py-3 text-right font-mono font-semibold">
-                  {formatMoney(emp.monthly_salary_cents)}
-                </td>
-              </tr>
-            ))}
+            {employees.map((emp) => {
+              const isEditing = canWrite && editingId === emp.id;
+              const isBusy = busyId === emp.id;
+
+              if (isEditing) {
+                return (
+                  <tr key={emp.id}>
+                    <td colSpan={6} className="bg-stone-50 px-4 py-3">
+                      <form onSubmit={(e) => onSaveEdit(e, emp.id)} className="space-y-2.5">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono font-semibold text-teal-800">
+                            {emp.employee_code}
+                          </span>
+                          <span className="font-medium text-stone-900">{emp.full_name}</span>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-4">
+                          <select
+                            aria-label={`Edit branch for ${emp.employee_code}`}
+                            value={editDraft.branch_id}
+                            onChange={(e) =>
+                              setEditDraft((prev) => ({ ...prev, branch_id: e.target.value }))
+                            }
+                            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            {dashboard.branches.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name} ({b.code})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            aria-label={`Edit department for ${emp.employee_code}`}
+                            value={editDraft.department}
+                            onChange={(e) =>
+                              setEditDraft((prev) => ({ ...prev, department: e.target.value }))
+                            }
+                            required
+                            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            aria-label={`Edit job_title for ${emp.employee_code}`}
+                            value={editDraft.job_title}
+                            onChange={(e) =>
+                              setEditDraft((prev) => ({ ...prev, job_title: e.target.value }))
+                            }
+                            required
+                            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label={`Edit monthly_salary_cents for ${emp.employee_code}`}
+                            value={editDraft.monthly_salary_cents}
+                            onChange={(e) =>
+                              setEditDraft((prev) => ({
+                                ...prev,
+                                monthly_salary_cents: e.target.value,
+                              }))
+                            }
+                            required
+                            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            data-testid={`save-employee-${emp.id}`}
+                            disabled={isBusy}
+                            className="rounded-lg bg-stone-900 px-3 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                          >
+                            {t.actionSave}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`cancel-employee-${emp.id}`}
+                            disabled={isBusy}
+                            onClick={() => setEditingId(null)}
+                            className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                          >
+                            {t.actionCancel}
+                          </button>
+                        </div>
+                      </form>
+                    </td>
+                  </tr>
+                );
+              }
+
+              return (
+                <tr key={emp.id}>
+                  <td className="px-4 py-3 font-mono font-semibold text-teal-800">
+                    {emp.employee_code}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5 font-medium text-stone-900">
+                      <Users className="h-3.5 w-3.5 text-stone-400" />
+                      {emp.full_name}
+                    </div>
+                    <div className="text-stone-500">{emp.email}</div>
+                  </td>
+                  <td className="px-4 py-3">{emp.branch_name}</td>
+                  <td className="px-4 py-3">
+                    {emp.department} · {emp.job_title}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono font-semibold">
+                    {formatMoney(emp.monthly_salary_cents)}
+                  </td>
+                  {canWrite && (
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          data-testid={`edit-employee-${emp.id}`}
+                          disabled={isBusy}
+                          onClick={() => startEdit(emp)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                        >
+                          <Pencil className="h-3 w-3" /> {t.actionEdit}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`delete-employee-${emp.id}`}
+                          aria-label={`Delete employee ${emp.full_name}`}
+                          disabled={isBusy}
+                          onClick={() => onDelete(emp.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3 w-3" /> {t.actionDelete}
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
