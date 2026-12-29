@@ -404,3 +404,27 @@ export const DashboardResponseSchema = z.object({
   }),
 });
 export type DashboardResponse = z.infer<typeof DashboardResponseSchema>;
+
+export const TeamMemberSchema = z.object({
+  user_id: z.string(),
+  email: z.string(),
+  full_name: z.string(),
+  role: z.string(),
+  branch_id: z.string().nullable(),
+  branch_name: z.string().nullable(),
+  is_active: z.boolean().optional().default(true),
+});
+export type TeamMember = z.infer<typeof TeamMemberSchema>;
+
+export const LookupAdminRecordSchema = z.object({
+  id: z.string(),
+  record_code: z.string(),
+  category: z.string(),
+  subject_name: z.string(),
+  status_badge: z.string(),
+  summary: z.string(),
+  details: z.record(z.unknown()),
+  query_fee_cents: z.number(),
+  created_at: z.string(),
+});
+export type LookupAdminRecord = z.infer<typeof LookupAdminRecordSchema>;

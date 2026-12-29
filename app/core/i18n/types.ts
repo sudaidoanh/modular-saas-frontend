@@ -136,4 +136,21 @@ export interface TranslationDictionary {
   rlsAuditTitle: string;
   viewLivePortal: string;
   moduleLockedBadge: string;
+  teamTitle: string;
+  teamSubtitle: string;
+  teamInviteMember: string;
+  teamScopeAllBranches: string;
+  teamRevoke: string;
+  changePasswordTitle: string;
+  changePasswordBtn: string;
+  companySuspendBtn: string;
+  companyReactivateBtn: string;
+  statusActive: string;
+  statusSuspended: string;
+  actionEdit: string;
+  actionSave: string;
+  actionCancel: string;
+  actionArchive: string;
+  actionDelete: string;
+  branchScopeBadge: string;
 }
