@@ -1,0 +1,52 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format-and-lint:
+    name: Format & Lint (Prettier + ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Enforce Prettier formatting (fails if unformatted)
+        run: npm run format:check
+      - name: Enforce ESLint rules (zero warnings allowed)
+        run: npm run lint
+
+  typecheck-and-test:
+    name: Typecheck & Vitest Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Run React Router typegen & TypeScript check
+        run: npm run typecheck
+      - name: Run Vitest unit & component tests
+        run: npm test
+      - name: Build SSR production bundle
+        run: npm run build
+
+  docker-build:
+    name: Container Build (Dockerfile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production SSR multi-stage Docker image
+        run: docker build -t modular-saas-frontend:ci .

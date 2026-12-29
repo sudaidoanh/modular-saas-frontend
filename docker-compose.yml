@@ -1,0 +1,14 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: msb_web
+    ports:
+      - "5173:3000"
+    environment:
+      INTERNAL_API_BASE: ${INTERNAL_API_BASE:-http://host.docker.internal:8000}
+      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
