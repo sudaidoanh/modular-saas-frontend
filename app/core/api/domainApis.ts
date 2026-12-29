@@ -139,7 +139,11 @@ export const teamApi = {
       token,
       body: JSON.stringify(payload),
     }),
-  update: (token: string, userId: string, payload: { role?: string; branch_id?: string | null }) =>
+  update: (
+    token: string,
+    userId: string,
+    payload: { role?: string; branch_id?: string | null; clear_branch_scope?: boolean }
+  ) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_TEAM}/${userId}`, {
       method: "PATCH",
       token,

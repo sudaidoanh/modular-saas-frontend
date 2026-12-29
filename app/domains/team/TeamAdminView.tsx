@@ -100,19 +100,20 @@ export function TeamAdminView() {
     }
   }
 
-  async function onSaveMember(userId: string) {
+  async function onSaveMember(member: TeamMember) {
     if (!token) return;
-    const draft = drafts[userId];
+    const draft = drafts[member.user_id];
     if (!draft) return;
-    setBusyUserId(userId);
+    setBusyUserId(member.user_id);
     setTeamError("");
     setTeamMsg("");
     try {
-      await teamApi.update(token, userId, {
+      await teamApi.update(token, member.user_id, {
         role: draft.role,
         branch_id: draft.branch_id || null,
+        clear_branch_scope: !draft.branch_id,
       });
-      setTeamMsg(`${t.actionSave}: ${userId}`);
+      setTeamMsg(`${t.actionSave}: ${member.email}`);
       await loadMembers();
       await reloadDashboard();
     } catch (err: unknown) {
@@ -122,14 +123,14 @@ export function TeamAdminView() {
     }
   }
 
-  async function onRevokeMember(userId: string) {
-    if (!token || userId === user?.id) return;
-    setBusyUserId(userId);
+  async function onRevokeMember(member: TeamMember) {
+    if (!token || member.user_id === user?.id) return;
+    setBusyUserId(member.user_id);
     setTeamError("");
     setTeamMsg("");
     try {
-      await teamApi.remove(token, userId);
-      setTeamMsg(`${t.teamRevoke}: ${userId}`);
+      await teamApi.remove(token, member.user_id);
+      setTeamMsg(`${t.teamRevoke}: ${member.email}`);
       await loadMembers();
       await reloadDashboard();
     } catch (err: unknown) {
@@ -283,8 +284,9 @@ export function TeamAdminView() {
                             <div className="flex justify-end gap-1.5">
                               <button
                                 type="button"
+                                data-testid={`save-member-${member.user_id}`}
                                 disabled={isRowBusy}
-                                onClick={() => onSaveMember(member.user_id)}
+                                onClick={() => onSaveMember(member)}
                                 className="rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                               >
                                 {t.actionSave}
@@ -293,7 +295,7 @@ export function TeamAdminView() {
                                 type="button"
                                 data-testid={`revoke-member-${member.user_id}`}
                                 disabled={isSelf || isRowBusy}
-                                onClick={() => onRevokeMember(member.user_id)}
+                                onClick={() => onRevokeMember(member)}
                                 className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 {t.teamRevoke}

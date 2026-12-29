@@ -217,6 +217,30 @@ describe("TeamAdminView", () => {
     });
   });
 
+  it("clears branch scope back to All Branches by sending clear_branch_scope: true", async () => {
+    render(
+      <LocaleProvider>
+        <TeamAdminView />
+      </LocaleProvider>
+    );
+
+    await screen.findByText("Linh Pham");
+
+    fireEvent.change(screen.getByLabelText("Branch scope for Linh Pham"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByTestId("save-member-user-mgr"));
+
+    await waitFor(() => {
+      expect(mockTeamUpdate).toHaveBeenCalledWith("test-jwt-token", "user-mgr", {
+        role: "branch_manager",
+        branch_id: null,
+        clear_branch_scope: true,
+      });
+    });
+    expect(await screen.findByText("Save: manager@kuro.dev")).toBeInTheDocument();
+  });
+
   it("allows any authenticated user to submit Change Password and shows read-only notice without team:manage", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
