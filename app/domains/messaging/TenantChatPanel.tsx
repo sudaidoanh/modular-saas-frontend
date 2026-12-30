@@ -1,8 +1,23 @@
 import React, { useMemo, useState } from "react";
+import {
+  Badge,
+  Box,
+  Button,
+  Divider,
+  Grid,
+  Group,
+  NavLink,
+  Paper,
+  ScrollArea,
+  Stack,
+  Text,
+  TextInput,
+} from "@mantine/core";
 import { Hash, Lock, Send, User } from "lucide-react";
 import { PHASE4C_ROOMS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, ChatMessage } from "~/core/schemas";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface TenantChatPanelProps {
   contacts: ChatContact[];
@@ -15,12 +30,6 @@ interface TenantChatPanelProps {
   onSendMessage: (body: string) => Promise<void>;
 }
 
-function formatTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-}
-
 export function TenantChatPanel({
   contacts,
   messages,
@@ -31,7 +40,7 @@ export function TenantChatPanel({
   onSelectPeer,
   onSendMessage,
 }: TenantChatPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [draft, setDraft] = useState("");
 
   const peers = useMemo(() => contacts.filter((c) => !c.is_self), [contacts]);
@@ -57,147 +66,194 @@ export function TenantChatPanel({
   }
 
   return (
-    <div data-testid="tenant-chat-panel" className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-3">
-        <div className="space-y-1">
-          <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-            {t.msgChannelsHeading}
-          </p>
-          <button
-            type="button"
-            onClick={onSelectGeneral}
-            data-testid="room-tenant-general"
-            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition ${
-              selectedPeerId === null
-                ? "bg-stone-900 text-white"
-                : "text-stone-700 hover:bg-stone-100"
-            }`}
-          >
-            <Hash className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{t.msgTeamGeneralRoom}</span>
-          </button>
-        </div>
-
-        <div className="space-y-1">
-          <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-            {t.msgDirectMessagesHeading}
-          </p>
-          {peers.map((contact) => {
-            const active = selectedPeerId === contact.user_id;
-            return (
-              <button
-                key={contact.user_id}
+    <Grid gutter="md" data-testid="tenant-chat-panel">
+      <Grid.Col span={{ base: 12, lg: 4 }}>
+        <Paper component="aside" withBorder radius="md" p="sm">
+          <Stack gap="xs">
+            <div>
+              <Text size="10px" fw={700} tt="uppercase" c="dimmed" px="xs" mb={4}>
+                {t.msgChannelsHeading}
+              </Text>
+              <NavLink
+                component="button"
                 type="button"
-                onClick={() => onSelectPeer(contact.user_id)}
-                data-testid={`tenant-contact-${contact.user_id}`}
-                className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                  active ? "bg-teal-700 text-white" : "text-stone-700 hover:bg-stone-100"
-                }`}
-              >
-                <span className="flex min-w-0 items-start gap-2">
-                  <User className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{contact.full_name}</span>
-                    <span
-                      className={`block truncate font-mono text-[10px] ${
-                        active ? "text-teal-100" : "text-stone-500"
-                      }`}
-                    >
-                      {contact.email}
-                    </span>
-                  </span>
-                </span>
-                {contact.is_temp_maintenance && (
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold ${
-                      active ? "bg-teal-900 text-teal-100" : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {t.msgTempTechBadge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </aside>
+                active={selectedPeerId === null}
+                color="teal"
+                variant="light"
+                onClick={onSelectGeneral}
+                data-testid="room-tenant-general"
+                leftSection={<Hash className="h-3.5 w-3.5" aria-hidden="true" />}
+                label={
+                  <Text size="xs" fw={600} truncate="end">
+                    {t.msgTeamGeneralRoom}
+                  </Text>
+                }
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+              />
+            </div>
 
-      <div className="flex min-h-[420px] flex-col rounded-xl border border-stone-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
-          <div>
-            <p className="text-sm font-bold text-stone-900">
-              {selectedPeer ? selectedPeer.full_name : `# ${t.msgTeamGeneralRoom}`}
-            </p>
-            <p className="font-mono text-[11px] text-stone-500">
-              {selectedPeer ? selectedPeer.email : `room: ${PHASE4C_ROOMS.TENANT_GENERAL}`}
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-medium text-stone-600">
-            <Lock className="h-3 w-3" />
-            FORCE RLS
-          </span>
-        </div>
+            <div>
+              <Text size="10px" fw={700} tt="uppercase" c="dimmed" px="xs" mt="xs" mb={4}>
+                {t.msgDirectMessagesHeading}
+              </Text>
+              <Stack gap={4}>
+                {peers.map((contact) => (
+                  <NavLink
+                    key={contact.user_id}
+                    component="button"
+                    type="button"
+                    active={selectedPeerId === contact.user_id}
+                    color="teal"
+                    variant="light"
+                    onClick={() => onSelectPeer(contact.user_id)}
+                    data-testid={`tenant-contact-${contact.user_id}`}
+                    leftSection={<User className="h-3.5 w-3.5" aria-hidden="true" />}
+                    label={
+                      <Text size="xs" fw={600} truncate="end">
+                        {contact.full_name}
+                      </Text>
+                    }
+                    description={
+                      <Text ff="monospace" size="10px" truncate="end">
+                        {contact.email}
+                      </Text>
+                    }
+                    rightSection={
+                      contact.is_temp_maintenance ? (
+                        <Badge variant="light" color="orange" size="xs" radius="sm">
+                          {t.msgTempTechBadge}
+                        </Badge>
+                      ) : undefined
+                    }
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                  />
+                ))}
+              </Stack>
+            </div>
+          </Stack>
+        </Paper>
+      </Grid.Col>
 
-        <p className="border-b border-stone-100 bg-stone-50 px-4 py-1.5 text-[11px] text-stone-500">
-          {t.msgRealmTenantIsolatedNote}
-        </p>
-
-        <div data-testid="tenant-chat-feed" className="flex-1 space-y-3 overflow-y-auto p-4">
-          {chronologicalMessages.length === 0 ? (
-            <p className="py-10 text-center text-xs text-stone-400">{t.msgNoMessages}</p>
-          ) : (
-            chronologicalMessages.map((m) => {
-              const isMine = m.sender_email === currentUserEmail;
-              return (
-                <div
-                  key={m.id}
-                  data-testid={`tenant-msg-${m.id}`}
-                  className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-xl px-3.5 py-2 text-xs ${
-                      isMine
-                        ? "bg-stone-900 text-white"
-                        : "border border-stone-200 bg-stone-50 text-stone-900"
-                    }`}
-                  >
-                    <div className="mb-0.5 flex items-center gap-2 text-[10px] opacity-80">
-                      <span className="font-semibold">
-                        {m.sender_name} {isMine ? `(${t.msgYouBadge})` : ""}
-                      </span>
-                      <span className="font-mono">{formatTime(m.created_at)}</span>
-                    </div>
-                    <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-stone-200 p-3"
+      <Grid.Col span={{ base: 12, lg: 8 }}>
+        <Paper
+          withBorder
+          radius="md"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            minHeight: 420,
+            overflow: "hidden",
+          }}
         >
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={t.msgInputPlaceholder}
-            data-testid="tenant-chat-input"
-            className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs focus:border-stone-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={sending || !draft.trim()}
-            data-testid="tenant-chat-send"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            <Send className="h-3.5 w-3.5" />
-            {t.msgSendBtn}
-          </button>
-        </form>
-      </div>
-    </div>
+          <Group justify="space-between" align="center" gap="xs" wrap="wrap" px="md" py="sm">
+            <div>
+              <Text size="sm" fw={700}>
+                {selectedPeer ? selectedPeer.full_name : `# ${t.msgTeamGeneralRoom}`}
+              </Text>
+              <Text ff="monospace" size="11px" c="dimmed">
+                {selectedPeer ? selectedPeer.email : `#${PHASE4C_ROOMS.TENANT_GENERAL}`}
+              </Text>
+            </div>
+            <Badge
+              variant="light"
+              color="gray"
+              radius="xl"
+              size="xs"
+              leftSection={<Lock className="h-3 w-3" aria-hidden="true" />}
+            >
+              {t.isolationForcedBadge}
+            </Badge>
+          </Group>
+
+          <Divider />
+          <Box px="md" py={6} bg="var(--mantine-color-default-hover)">
+            <Text size="11px" c="dimmed">
+              {t.msgRealmTenantIsolatedNote}
+            </Text>
+          </Box>
+          <Divider />
+
+          <ScrollArea style={{ flex: 1 }} p="md" data-testid="tenant-chat-feed">
+            {chronologicalMessages.length === 0 ? (
+              <Text size="xs" c="dimmed" ta="center" py="xl">
+                {t.msgNoMessages}
+              </Text>
+            ) : (
+              <Stack gap="sm">
+                {chronologicalMessages.map((m) => {
+                  const isMine = m.sender_email === currentUserEmail;
+                  return (
+                    <Box
+                      key={m.id}
+                      data-testid={`tenant-msg-${m.id}`}
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: isMine ? "flex-end" : "flex-start",
+                      }}
+                    >
+                      <Paper
+                        radius="md"
+                        px="sm"
+                        py="xs"
+                        maw="85%"
+                        withBorder={!isMine}
+                        bg={
+                          isMine
+                            ? "var(--mantine-color-teal-filled)"
+                            : "var(--mantine-color-default-hover)"
+                        }
+                        c={isMine ? "white" : undefined}
+                      >
+                        <Group gap="xs" mb={2} wrap="wrap">
+                          <Text size="10px" fw={600} c={isMine ? "white" : undefined}>
+                            {m.sender_name} {isMine ? `(${t.msgYouBadge})` : ""}
+                          </Text>
+                          <Text ff="monospace" size="10px" c={isMine ? "gray.2" : "dimmed"}>
+                            {formatLocalizedDateTime(m.created_at, locale)}
+                          </Text>
+                        </Group>
+                        <Text
+                          size="xs"
+                          c={isMine ? "white" : undefined}
+                          style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}
+                        >
+                          {m.body}
+                        </Text>
+                      </Paper>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            )}
+          </ScrollArea>
+
+          <Divider />
+          <Box component="form" onSubmit={handleSubmit} p="sm">
+            <Group gap="xs" wrap="nowrap">
+              <TextInput
+                style={{ flex: 1 }}
+                size="xs"
+                value={draft}
+                onChange={(e) => setDraft(e.currentTarget.value)}
+                placeholder={t.msgInputPlaceholder}
+                data-testid="tenant-chat-input"
+              />
+              <Button
+                type="submit"
+                size="xs"
+                color="teal"
+                loading={sending}
+                disabled={sending || !draft.trim()}
+                data-testid="tenant-chat-send"
+                leftSection={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.msgSendBtn}
+              </Button>
+            </Group>
+          </Box>
+        </Paper>
+      </Grid.Col>
+    </Grid>
   );
 }

@@ -210,9 +210,8 @@ describe("PlatformConsoleView", () => {
 
     expect(await screen.findByText("INV-1PCT-KURO-202611")).toBeInTheDocument();
 
-    const overdueStatus = screen.getByText("overdue");
-    expect(overdueStatus.className).toContain("bg-red-50");
-    expect(overdueStatus.className).toContain("text-red-700");
+    const overdueStatus = screen.getByText("Overdue").closest("[data-status-color]");
+    expect(overdueStatus).toHaveAttribute("data-status-color", "red");
 
     fireEvent.click(screen.getByRole("button", { name: "Mark Overdue Invoices" }));
 

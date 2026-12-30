@@ -1,4 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
+import {
+  Badge,
+  Box,
+  Button,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  ScrollArea,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Save, Send, X } from "lucide-react";
 import {
   TICKET_CATEGORY_LABEL_KEY,
@@ -10,6 +26,7 @@ import {
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, SupportTicketDetail } from "~/core/schemas";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface PlatformTicketDetailPanelProps {
   detail: SupportTicketDetail;
@@ -25,7 +42,7 @@ interface PlatformTicketDetailPanelProps {
     resolution_summary: string;
     version_lock: number;
   }) => Promise<void>;
-  onReply: (body: string) => Promise<void>;
+  onReply: (body: string) => Promise<boolean>;
 }
 
 export function PlatformTicketDetailPanel({
@@ -38,7 +55,7 @@ export function PlatformTicketDetailPanel({
   onSave,
   onReply,
 }: PlatformTicketDetailPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { ticket, messages } = detail;
 
   const [status, setStatus] = useState(ticket.status);
@@ -86,184 +103,206 @@ export function PlatformTicketDetailPanel({
     e.preventDefault();
     const clean = replyBody.trim();
     if (!clean) return;
-    await onReply(clean);
-    setReplyBody("");
+    if (await onReply(clean)) setReplyBody("");
   }
 
   return (
-    <section
-      data-testid="platform-ticket-detail-panel"
-      className="space-y-4 rounded-xl border border-stone-300 bg-white p-5 shadow-xs"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-bold text-teal-800">
+    <Stack gap="md" component="section" data-testid="platform-ticket-detail-panel">
+      <Group justify="space-between" align="flex-start" gap="xs" wrap="wrap">
+        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+          <Group gap="xs" wrap="wrap">
+            <Badge variant="light" color="teal" size="xs" ff="monospace">
               {ticket.ticket_number}
-            </span>
-            <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-700">
+            </Badge>
+            <Badge variant="light" color="gray" size="xs" ff="monospace">
               {ticket.company_name} ({ticket.company_slug})
-            </span>
-            <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-600">
+            </Badge>
+            <Badge variant="light" color="gray" size="xs" ff="monospace">
               mod={ticket.module_code} · v{ticket.version_lock}
-            </span>
-          </div>
-          <h3 className="mt-1 text-base font-bold text-stone-900">{ticket.subject}</h3>
-          <p className="text-xs text-stone-500">
-            {ticket.created_by_email} · {labelCategory(ticket.category)}
-          </p>
-        </div>
-        <button
+            </Badge>
+          </Group>
+          <Title order={3} size="h5">
+            {ticket.subject}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {ticket.created_by_email} · {labelCategory(ticket.category)} ·{" "}
+            {formatLocalizedDateTime(ticket.created_at, locale)}
+          </Text>
+        </Stack>
+
+        <Button
           type="button"
+          variant="default"
+          size="xs"
           onClick={onClose}
           data-testid="platform-ticket-detail-close"
-          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+          leftSection={<X className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          <X className="h-3.5 w-3.5" />
           {t.kanbanCloseDetailBtn}
-        </button>
-      </div>
+        </Button>
+      </Group>
+
+      <Divider />
 
       {staleConflict && <StaleVersionBanner onReload={onReload} reloading={busy} />}
 
       {ticket.description && (
-        <div className="rounded-lg bg-stone-50 p-3 text-xs text-stone-700">
-          {ticket.description}
-        </div>
+        <Paper withBorder radius="md" p="sm">
+          <Text size="xs" lh={1.5}>
+            {ticket.description}
+          </Text>
+        </Paper>
       )}
 
-      <form
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        component="form"
         onSubmit={handleSave}
         data-testid="platform-ticket-edit-form"
-        className="grid gap-3 rounded-lg border border-stone-200 bg-stone-50 p-4 sm:grid-cols-3"
       >
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.kanbanStatusLabel}</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            data-testid="detail-status-select"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          >
-            {TICKET_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {labelStatus(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.kanbanPriorityLabel}</span>
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            data-testid="detail-priority-select"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          >
-            {TICKET_PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {labelPriority(p)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.kanbanAssigneeLabel}</span>
-          <select
-            value={assigneeId}
-            onChange={(e) => setAssigneeId(e.target.value)}
-            data-testid="detail-assignee-select"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          >
-            <option value="">{t.supportUnassigned}</option>
-            {assignees.map((a) => (
-              <option key={a.user_id} value={a.user_id}>
-                {a.full_name} ({a.email})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-xs sm:col-span-3">
-          <span className="font-medium text-stone-700">{t.supportResolutionLabel}</span>
-          <textarea
-            rows={2}
+        <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+            <NativeSelect
+              size="xs"
+              label={t.kanbanStatusLabel}
+              value={status}
+              onChange={(e) => setStatus(e.currentTarget.value)}
+              data-testid="detail-status-select"
+              data={TICKET_STATUSES.map((s) => ({ value: s, label: labelStatus(s) }))}
+            />
+
+            <NativeSelect
+              size="xs"
+              label={t.kanbanPriorityLabel}
+              value={priority}
+              onChange={(e) => setPriority(e.currentTarget.value)}
+              data-testid="detail-priority-select"
+              data={TICKET_PRIORITIES.map((p) => ({ value: p, label: labelPriority(p) }))}
+            />
+
+            <NativeSelect
+              size="xs"
+              label={t.kanbanAssigneeLabel}
+              value={assigneeId}
+              onChange={(e) => setAssigneeId(e.currentTarget.value)}
+              data-testid="detail-assignee-select"
+              data={[
+                { value: "", label: t.supportUnassigned },
+                ...assignees.map((a) => ({
+                  value: a.user_id,
+                  label: `${a.full_name} (${a.email})`,
+                })),
+              ]}
+            />
+          </SimpleGrid>
+
+          <Textarea
+            size="xs"
+            minRows={2}
+            label={t.supportResolutionLabel}
             value={resolution}
-            onChange={(e) => setResolution(e.target.value)}
+            onChange={(e) => setResolution(e.currentTarget.value)}
             placeholder={t.supportResolutionPlaceholder}
             data-testid="detail-resolution-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
           />
-        </label>
-        <div className="sm:col-span-3">
-          <button
-            type="submit"
-            disabled={busy}
-            data-testid="detail-save-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {t.kanbanSaveTicketBtn}
-          </button>
-        </div>
-      </form>
 
-      <div className="space-y-2.5">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+          <Box>
+            <Button
+              type="submit"
+              size="xs"
+              loading={busy}
+              disabled={busy}
+              data-testid="detail-save-btn"
+              leftSection={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.kanbanSaveTicketBtn}
+            </Button>
+          </Box>
+        </Stack>
+      </Paper>
+
+      <Stack gap="xs">
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed">
           {t.supportThreadHeading} ({messages.length})
-        </h4>
-        <div
-          data-testid="platform-ticket-thread"
-          className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-stone-200 p-3"
-        >
-          {messages.map((m) => {
-            const isPlatform = m.sender_realm === "platform";
-            return (
-              <div
-                key={m.id}
-                data-testid={`platform-thread-msg-${m.id}`}
-                className={`rounded-lg border p-2.5 text-xs ${
-                  isPlatform ? "border-teal-200 bg-teal-50/70" : "border-stone-200 bg-stone-50"
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
-                  <span className="font-semibold">
-                    {m.sender_name}{" "}
-                    <span className="font-mono text-stone-500">({m.sender_email})</span>
-                  </span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-semibold ${
-                      isPlatform ? "bg-teal-700 text-white" : "bg-stone-200 text-stone-700"
-                    }`}
-                  >
-                    {isPlatform ? t.supportRealmPlatformBadge : t.supportRealmTenantBadge}
-                  </span>
-                </div>
-                <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
-              </div>
-            );
-          })}
-        </div>
+        </Text>
 
-        <form onSubmit={handleReply} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={replyBody}
-            onChange={(e) => setReplyBody(e.target.value)}
-            placeholder={t.supportReplyPlaceholder}
-            data-testid="platform-ticket-reply-input"
-            className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs"
-          />
-          <button
-            type="submit"
-            disabled={busy || !replyBody.trim()}
-            data-testid="platform-ticket-reply-send"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-          >
-            <Send className="h-3.5 w-3.5" />
-            {t.supportReplyBtn}
-          </button>
-        </form>
-      </div>
-    </section>
+        <Paper withBorder radius="md" p="xs" data-testid="platform-ticket-thread">
+          <ScrollArea.Autosize mah={288}>
+            <Stack gap="xs" p={4}>
+              {messages.map((m) => {
+                const isPlatform = m.sender_realm === "platform";
+                return (
+                  <Paper
+                    key={m.id}
+                    withBorder
+                    radius="md"
+                    p="xs"
+                    data-testid={`platform-thread-msg-${m.id}`}
+                    style={
+                      isPlatform
+                        ? {
+                            borderColor: "var(--mantine-color-teal-5)",
+                            backgroundColor: "var(--mantine-color-teal-light)",
+                          }
+                        : undefined
+                    }
+                  >
+                    <Group justify="space-between" align="center" gap="xs" mb={4} wrap="wrap">
+                      <Group gap={6} wrap="wrap">
+                        <Text size="11px" fw={600}>
+                          {m.sender_name}
+                        </Text>
+                        <Text size="10px" ff="monospace" c="dimmed">
+                          ({m.sender_email})
+                        </Text>
+                        <Text size="10px" ff="monospace" c="dimmed">
+                          {formatLocalizedDateTime(m.created_at, locale)}
+                        </Text>
+                      </Group>
+                      <Badge
+                        size="xs"
+                        variant={isPlatform ? "filled" : "light"}
+                        color={isPlatform ? "teal" : "gray"}
+                      >
+                        {isPlatform ? t.supportRealmPlatformBadge : t.supportRealmTenantBadge}
+                      </Badge>
+                    </Group>
+                    <Text size="xs" lh={1.5} className="whitespace-pre-wrap">
+                      {m.body}
+                    </Text>
+                  </Paper>
+                );
+              })}
+            </Stack>
+          </ScrollArea.Autosize>
+        </Paper>
+
+        <Box component="form" onSubmit={handleReply}>
+          <Group gap="xs" wrap="nowrap">
+            <TextInput
+              flex={1}
+              size="xs"
+              value={replyBody}
+              onChange={(e) => setReplyBody(e.currentTarget.value)}
+              placeholder={t.platformReplyToTenantPlaceholder}
+              data-testid="platform-ticket-reply-input"
+            />
+            <Button
+              type="submit"
+              size="xs"
+              color="teal"
+              loading={busy}
+              disabled={busy || !replyBody.trim()}
+              data-testid="platform-ticket-reply-send"
+              leftSection={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.supportReplyBtn}
+            </Button>
+          </Group>
+        </Box>
+      </Stack>
+    </Stack>
   );
 }

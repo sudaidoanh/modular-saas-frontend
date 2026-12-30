@@ -58,4 +58,22 @@ describe("SandboxCheckoutView & checkout route meta", () => {
     expect(screen.getByText("Mã giao dịch (Intent)")).toBeInTheDocument();
     expect(screen.getByText("Khóa Idempotency")).toBeInTheDocument();
   });
+
+  it("renders a localized empty state with Back to Catalog CTA and ThemeToggle when visited directly without an order", () => {
+    window.localStorage.clear();
+    render(
+      <MemoryRouter initialEntries={["/checkout"]}>
+        <LocaleProvider>
+          <SandboxCheckoutView />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("theme-toggle-btn")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No Active Checkout Session" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Catalog" })).toHaveAttribute(
+      "href",
+      "/catalog"
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import { Badge, Button, Card, Divider, Group, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 import { ArrowRight, Building2 } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
@@ -28,73 +29,98 @@ export function ProductCard({
     !rawCta || (locale === "vi" && /^add to cart$/i.test(rawCta)) ? t.addToCartBtn : rawCta;
 
   return (
-    <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
-      <Link
-        to={productHref}
-        className="block overflow-hidden border-b border-stone-100 bg-stone-100"
+    <Card
+      withBorder
+      radius="md"
+      padding="md"
+      className="group flex min-w-0 flex-col justify-between"
+    >
+      <Card.Section
+        style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+        className="overflow-hidden"
       >
-        <img
-          src={productImg}
-          alt={product.name}
-          className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-          loading="lazy"
-        />
-      </Link>
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-[11px] text-stone-400">{product.sku}</span>
+        <Link to={productHref} className="block overflow-hidden">
+          <img
+            src={productImg}
+            alt={product.name}
+            className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+            loading="lazy"
+          />
+        </Link>
+      </Card.Section>
+
+      <Stack justify="space-between" gap="sm" mt="sm" className="flex-1">
+        <Stack gap={6}>
+          <Group justify="space-between" gap="xs" wrap="nowrap">
+            <Text size="xs" ff="monospace" c="dimmed" truncate>
+              {product.sku}
+            </Text>
             {product.category_name && (
-              <span className="shrink-0 rounded bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
+              <Badge variant="light" color="gray" size="xs" className="shrink-0">
                 {product.category_name}
-              </span>
+              </Badge>
             )}
-          </div>
-          <h3 className="mt-2 text-base font-semibold text-stone-900">
+          </Group>
+
+          <Title order={3} size="h5" lh={1.3}>
             <Link to={productHref} className="hover:underline">
               {product.name}
             </Link>
-          </h3>
-          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-stone-600">
+          </Title>
+
+          <Text size="xs" c="dimmed" lineClamp={2} lh={1.5}>
             {product.description}
-          </p>
+          </Text>
+
           {branchName && (
-            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-medium text-teal-800">
-              <Building2 className="h-3 w-3 shrink-0" /> {branchName}
-            </span>
+            <Badge
+              variant="light"
+              color="teal"
+              size="xs"
+              ff="monospace"
+              w="fit-content"
+              leftSection={<Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />}
+            >
+              {branchName}
+            </Badge>
           )}
-          <div className="mt-3">
+
+          <div>
             <Link
               to={productHref}
               className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
               style={{ color: accent }}
             >
               {t.viewDetailsBtn}
-              <ArrowRight className="h-3 w-3" />
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           </div>
-        </div>
+        </Stack>
 
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-stone-100 pt-3">
-          <div>
-            <p className="text-base font-bold text-stone-900">
-              {formatMoney(product.price_cents, product.currency)}
-            </p>
-            <p className="text-[11px] text-stone-500">
-              {product.stock_qty} {t.inStock}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onAddToCart(product)}
-            disabled={product.stock_qty <= 0}
-            className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
-            style={{ backgroundColor: accent }}
-          >
-            {resolvedCta}
-          </button>
+        <div>
+          <Divider mb="sm" />
+          <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
+            <div className="min-w-0">
+              <Text fw={700} size="md" lh={1.2}>
+                {formatMoney(product.price_cents, product.currency)}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {product.stock_qty} {t.inStock}
+              </Text>
+            </div>
+            <Button
+              type="button"
+              size="xs"
+              onClick={() => onAddToCart(product)}
+              disabled={product.stock_qty <= 0}
+              style={{ backgroundColor: accent, color: "#ffffff" }}
+              className="shrink-0"
+            >
+              {resolvedCta}
+            </Button>
+          </Group>
         </div>
-      </div>
-    </div>
+      </Stack>
+    </Card>
   );
 }

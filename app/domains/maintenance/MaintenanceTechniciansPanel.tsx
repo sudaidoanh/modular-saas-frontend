@@ -1,9 +1,23 @@
 import React, { useState } from "react";
+import {
+  Button,
+  Group,
+  NumberInput,
+  Paper,
+  PasswordInput,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Clock, ShieldOff, UserPlus } from "lucide-react";
 import { PHASE4C_DEFAULTS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { MaintenanceTechnician } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface MaintenanceTechniciansPanelProps {
   technicians: MaintenanceTechnician[];
@@ -19,12 +33,6 @@ interface MaintenanceTechniciansPanelProps {
   onRevoke: (userId: string) => Promise<void>;
 }
 
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleString();
-}
-
 export function MaintenanceTechniciansPanel({
   technicians,
   busy,
@@ -32,7 +40,7 @@ export function MaintenanceTechniciansPanel({
   onExtend,
   onRevoke,
 }: MaintenanceTechniciansPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -58,198 +66,229 @@ export function MaintenanceTechniciansPanel({
   }
 
   return (
-    <section
+    <Paper
+      component="section"
+      withBorder
+      radius="md"
+      p="lg"
       data-testid="maintenance-technicians-panel"
-      className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
     >
-      <div>
-        <h2 className="text-sm font-bold text-stone-900">{t.maintTechSectionTitle}</h2>
-        <p className="mt-0.5 text-xs text-stone-500">{t.maintTechSectionSubtitle}</p>
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        data-testid="create-technician-form"
-        className="grid gap-3 rounded-lg border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.maintTechEmailLabel}</span>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="tech@kuro.dev"
-            data-testid="tech-email-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          />
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.maintTechFullNameLabel}</span>
-          <input
-            type="text"
-            required
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="External Trace Engineer"
-            data-testid="tech-fullname-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          />
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.maintTechPasswordLabel}</span>
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Min 8 chars"
-            data-testid="tech-password-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          />
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.maintTechTtlDaysLabel}</span>
-          <input
-            type="number"
-            required
-            min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
-            max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
-            value={ttlDays}
-            onChange={(e) => setTtlDays(Number(e.target.value) || PHASE4C_DEFAULTS.TECH_TTL_DAYS)}
-            data-testid="tech-ttl-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          />
-        </label>
-        <label className="space-y-1 text-xs">
-          <span className="font-medium text-stone-700">{t.maintTechNotesLabel}</span>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Order sync trace"
-            data-testid="tech-notes-input"
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          />
-        </label>
-        <div className="flex items-end sm:col-span-2 lg:col-span-5">
-          <button
-            type="submit"
-            disabled={busy}
-            data-testid="create-tech-submit-btn"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            {t.maintCreateTechBtn}
-          </button>
+      <Stack gap="md">
+        <div>
+          <Title order={2} size="h5">
+            {t.maintTechSectionTitle}
+          </Title>
+          <Text size="xs" c="dimmed" mt={2}>
+            {t.maintTechSectionSubtitle}
+          </Text>
         </div>
-      </form>
 
-      {technicians.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-stone-200 p-4 text-center text-xs text-stone-500">
-          {t.maintTechEmpty}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-stone-200 text-[11px] uppercase text-stone-500">
-                <th className="py-2 pr-3">{t.maintColTechnician}</th>
-                <th className="py-2 pr-3">{t.maintColStatus}</th>
-                <th className="py-2 pr-3">{t.maintColExpires}</th>
-                <th className="py-2 text-right">{t.maintColActions}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {technicians.map((tech) => {
-                const statusBadge = tech.is_revoked
-                  ? { label: t.maintTechStatusRevoked, cls: "bg-red-50 text-red-700" }
-                  : tech.is_expired
-                    ? { label: t.maintTechStatusExpired, cls: "bg-amber-50 text-amber-800" }
-                    : { label: t.maintTechStatusActive, cls: "bg-emerald-50 text-emerald-700" };
-                const nextDays = extendDaysByUser[tech.user_id] ?? PHASE4C_DEFAULTS.TECH_TTL_DAYS;
-                return (
-                  <tr key={tech.user_id} data-testid={`tech-row-${tech.user_id}`}>
-                    <td className="py-2.5 pr-3">
-                      <p className="font-semibold text-stone-900">{tech.full_name}</p>
-                      <p className="font-mono text-[11px] text-stone-500">{tech.email}</p>
-                      {tech.notes && <p className="text-[11px] text-stone-500">{tech.notes}</p>}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span
-                        className={`inline-flex rounded px-2 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}
-                      >
-                        {statusBadge.label}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono text-[11px] text-stone-600">
-                      {formatDate(tech.expires_at)}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      {!tech.is_revoked && tech.status !== "revoked" && (
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          <input
-                            type="number"
-                            min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
-                            max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
-                            value={nextDays}
-                            onChange={(e) =>
-                              setExtendDaysByUser((prev) => ({
-                                ...prev,
-                                [tech.user_id]: Number(e.target.value) || 1,
-                              }))
-                            }
-                            aria-label={t.maintTechTtlDaysLabel}
-                            className="w-14 rounded border border-stone-300 px-1.5 py-1 text-center text-xs"
-                          />
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void onExtend(tech.user_id, nextDays)}
-                            data-testid={`extend-tech-${tech.user_id}`}
-                            className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                          >
-                            <Clock className="h-3 w-3" />
-                            {t.maintTechExtendBtn}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setRevokeTarget(tech)}
-                            data-testid={`revoke-tech-${tech.user_id}`}
-                            className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-                          >
-                            <ShieldOff className="h-3 w-3" />
-                            {t.maintTechRevokeBtn}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <Paper
+          component="form"
+          withBorder
+          radius="md"
+          p="md"
+          bg="var(--mantine-color-default-hover)"
+          onSubmit={handleSubmit}
+          data-testid="create-technician-form"
+        >
+          <Stack gap="sm">
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }} spacing="sm">
+              <TextInput
+                type="email"
+                size="xs"
+                required
+                withAsterisk={false}
+                label={t.maintTechEmailLabel}
+                value={email}
+                onChange={(e) => setEmail(e.currentTarget.value)}
+                placeholder="tech@kuro.dev"
+                data-testid="tech-email-input"
+              />
+              <TextInput
+                size="xs"
+                required
+                withAsterisk={false}
+                label={t.maintTechFullNameLabel}
+                value={fullName}
+                onChange={(e) => setFullName(e.currentTarget.value)}
+                placeholder={t.cartNamePlaceholder}
+                data-testid="tech-fullname-input"
+              />
+              <PasswordInput
+                size="xs"
+                required
+                withAsterisk={false}
+                minLength={8}
+                label={t.maintTechPasswordLabel}
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+                placeholder="••••••••"
+                data-testid="tech-password-input"
+              />
+              <NumberInput
+                size="xs"
+                required
+                withAsterisk={false}
+                label={t.maintTechTtlDaysLabel}
+                min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
+                max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
+                allowDecimal={false}
+                value={ttlDays}
+                onChange={(val) =>
+                  setTtlDays(
+                    typeof val === "number" ? val : Number(val) || PHASE4C_DEFAULTS.TECH_TTL_DAYS
+                  )
+                }
+                data-testid="tech-ttl-input"
+              />
+              <TextInput
+                size="xs"
+                label={t.maintTechNotesLabel}
+                value={notes}
+                onChange={(e) => setNotes(e.currentTarget.value)}
+                placeholder={t.maintTechNotesLabel}
+                data-testid="tech-notes-input"
+              />
+            </SimpleGrid>
 
-      <ConfirmDangerModal
-        open={Boolean(revokeTarget)}
-        title={t.maintTechRevokeTitle}
-        description={
-          revokeTarget ? `${t.maintTechRevokeDesc} (${revokeTarget.email})` : t.maintTechRevokeDesc
-        }
-        confirmLabel={t.maintTechRevokeBtn}
-        loading={busy}
-        onConfirm={async () => {
-          if (!revokeTarget) return;
-          const targetId = revokeTarget.user_id;
-          await onRevoke(targetId);
-          setRevokeTarget(null);
-        }}
-        onCancel={() => setRevokeTarget(null)}
-      />
-    </section>
+            <Group justify="flex-start">
+              <Button
+                type="submit"
+                size="xs"
+                loading={busy}
+                disabled={busy}
+                data-testid="create-tech-submit-btn"
+                leftSection={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.maintCreateTechBtn}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
+
+        {technicians.length === 0 ? (
+          <Paper withBorder radius="md" p="md" style={{ borderStyle: "dashed" }}>
+            <Text size="xs" c="dimmed" ta="center">
+              {t.maintTechEmpty}
+            </Text>
+          </Paper>
+        ) : (
+          <Table.ScrollContainer minWidth={620}>
+            <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.maintColTechnician}</Table.Th>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.maintColStatus}</Table.Th>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.maintColExpires}</Table.Th>
+                  <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                    {t.maintColActions}
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {technicians.map((tech) => {
+                  const statusValue = tech.is_revoked
+                    ? "revoked"
+                    : tech.is_expired
+                      ? "expired"
+                      : "active";
+                  const nextDays = extendDaysByUser[tech.user_id] ?? PHASE4C_DEFAULTS.TECH_TTL_DAYS;
+                  return (
+                    <Table.Tr key={tech.user_id} data-testid={`tech-row-${tech.user_id}`}>
+                      <Table.Td>
+                        <Text fw={600} size="xs">
+                          {tech.full_name}
+                        </Text>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          {tech.email}
+                        </Text>
+                        {tech.notes && (
+                          <Text size="11px" c="dimmed">
+                            {tech.notes}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <StatusBadge value={statusValue} size="xs" />
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          {formatLocalizedDateTime(tech.expires_at, locale)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        {!tech.is_revoked && tech.status !== "revoked" && (
+                          <Group justify="flex-end" gap="xs" wrap="nowrap">
+                            <NumberInput
+                              size="xs"
+                              w={68}
+                              min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
+                              max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
+                              allowDecimal={false}
+                              hideControls
+                              value={nextDays}
+                              onChange={(val) =>
+                                setExtendDaysByUser((prev) => ({
+                                  ...prev,
+                                  [tech.user_id]: typeof val === "number" ? val : Number(val) || 1,
+                                }))
+                              }
+                              aria-label={t.maintTechTtlDaysLabel}
+                            />
+                            <Button
+                              type="button"
+                              variant="default"
+                              size="compact-xs"
+                              disabled={busy}
+                              onClick={() => void onExtend(tech.user_id, nextDays)}
+                              data-testid={`extend-tech-${tech.user_id}`}
+                              leftSection={<Clock className="h-3 w-3" aria-hidden="true" />}
+                            >
+                              {t.maintTechExtendBtn}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="light"
+                              color="red"
+                              size="compact-xs"
+                              disabled={busy}
+                              onClick={() => setRevokeTarget(tech)}
+                              data-testid={`revoke-tech-${tech.user_id}`}
+                              leftSection={<ShieldOff className="h-3 w-3" aria-hidden="true" />}
+                            >
+                              {t.maintTechRevokeBtn}
+                            </Button>
+                          </Group>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        )}
+
+        <ConfirmDangerModal
+          open={Boolean(revokeTarget)}
+          title={t.maintTechRevokeTitle}
+          description={
+            revokeTarget
+              ? `${t.maintTechRevokeDesc} (${revokeTarget.email})`
+              : t.maintTechRevokeDesc
+          }
+          confirmLabel={t.maintTechRevokeBtn}
+          loading={busy}
+          onConfirm={async () => {
+            if (!revokeTarget) return;
+            const targetId = revokeTarget.user_id;
+            await onRevoke(targetId);
+            setRevokeTarget(null);
+          }}
+          onCancel={() => setRevokeTarget(null)}
+        />
+      </Stack>
+    </Paper>
   );
 }

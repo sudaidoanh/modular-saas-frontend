@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { Alert, Box, Button, Center, Container, Group, Loader, Stack, Text } from "@mantine/core";
 import {
   generateIdempotencyKey,
   isConflictError,
@@ -30,6 +32,7 @@ import { PlatformOverviewKpis } from "./PlatformOverviewKpis";
 export function PlatformConsoleView() {
   const { user, token, loading, logout } = useAuth();
   const { t } = useLocale();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<PlatformConsoleTab>("overview");
   const [overview, setOverview] = useState<PlatformOverview | null>(null);
   const [migrations, setMigrations] = useState<PlatformMigrationsStatus | null>(null);
@@ -64,6 +67,11 @@ export function PlatformConsoleView() {
     setOnboardIdempotencyKey(generateIdempotencyKey("company-provision"));
   };
 
+  function handleLogout() {
+    logout();
+    navigate(APP_ROUTES.LOGIN);
+  }
+
   const load = useCallback(async () => {
     if (!token) return;
     setError("");
@@ -88,30 +96,39 @@ export function PlatformConsoleView() {
     }
   }, [token, isPlatformOperator, load]);
 
-  if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  if (loading) {
+    return (
+      <Center p="xl">
+        <Loader size="sm" />
+        <Text size="sm" c="dimmed" ml="sm">
+          Loading...
+        </Text>
+      </Center>
+    );
+  }
   if (!token || !user) return <LoginView redirectTo={APP_ROUTES.HOME} />;
 
   if (!isPlatformOperator) {
     return (
-      <div className="mx-auto max-w-lg p-10">
-        <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
-          <p className="font-semibold">Platform Admin role required (`platform@nexus.dev`).</p>
-          <div className="flex gap-2">
-            <button
-              onClick={logout}
-              className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white"
-            >
+      <Center p="xl">
+        <Alert
+          color="yellow"
+          variant="light"
+          radius="md"
+          maw={520}
+          w="100%"
+          title="Platform Admin role required (`platform@nexus.dev`)."
+        >
+          <Group gap="xs" mt="sm">
+            <Button type="button" size="xs" onClick={handleLogout}>
               {t.signOut}
-            </button>
-            <a
-              href={hubUrl(APP_ROUTES.HOME)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium"
-            >
+            </Button>
+            <Button component="a" href={hubUrl(APP_ROUTES.HOME)} variant="default" size="xs">
               {t.platformHub}
-            </a>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Group>
+        </Alert>
+      </Center>
     );
   }
 
@@ -240,7 +257,7 @@ export function PlatformConsoleView() {
   }
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
+    <Box mih="100vh" className="max-w-full overflow-x-clip">
       <PlatformConsoleHeader
         activeTab={activeTab}
         connected={notifSocket.connected}
@@ -249,89 +266,91 @@ export function PlatformConsoleView() {
         onMarkAllRead={notifSocket.markAllRead}
         onTabChange={setActiveTab}
         onRefresh={load}
-        onLogout={logout}
+        onLogout={handleLogout}
       />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {activeTab === "kanban" ? (
-          <PlatformKanbanPanel
-            token={token}
-            lastNotification={notifSocket.notifications[0] ?? null}
-          />
-        ) : activeTab === "chat" ? (
-          <PlatformMessagesPanel
-            token={token}
-            currentUserEmail={user.email}
-            lastNotification={notifSocket.notifications[0] ?? null}
-          />
-        ) : (
-          <>
-            <PlatformOverviewKpis
-              overview={overview}
-              busy={busy}
-              onMarkOverdue={runMarkOverdueInvoices}
-              onCloseMonthAll={requestCloseMonthAll}
+      <Container component="main" size="xl" py={{ base: "md", sm: "xl" }}>
+        <Stack gap="lg">
+          {activeTab === "kanban" ? (
+            <PlatformKanbanPanel
+              token={token}
+              lastNotification={notifSocket.notifications[0] ?? null}
             />
+          ) : activeTab === "chat" ? (
+            <PlatformMessagesPanel
+              token={token}
+              currentUserEmail={user.email}
+              lastNotification={notifSocket.notifications[0] ?? null}
+            />
+          ) : (
+            <>
+              <PlatformOverviewKpis
+                overview={overview}
+                busy={busy}
+                onMarkOverdue={runMarkOverdueInvoices}
+                onCloseMonthAll={requestCloseMonthAll}
+              />
 
-            {staleConflict && <StaleVersionBanner onReload={load} reloading={busy} />}
+              {staleConflict && <StaleVersionBanner onReload={load} reloading={busy} />}
 
-            {msg && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                {msg}
-              </div>
-            )}
-            {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                {error}
-              </div>
-            )}
+              {msg && (
+                <Alert color="teal" variant="light" radius="md" py="xs">
+                  <Text size="xs">{msg}</Text>
+                </Alert>
+              )}
+              {error && (
+                <Alert color="red" variant="light" radius="md" py="xs">
+                  <Text size="xs">{error}</Text>
+                </Alert>
+              )}
 
-            {overview && (
-              <>
-                <PlatformCompaniesPanel
-                  overview={overview}
-                  busy={busy}
-                  slug={slug}
-                  name={name}
-                  ownerEmail={ownerEmail}
-                  industry={industry}
-                  planCode={planCode}
-                  onSlugChange={(v) => {
-                    setSlug(v);
-                    resetOnboardKey();
-                  }}
-                  onNameChange={(v) => {
-                    setName(v);
-                    resetOnboardKey();
-                  }}
-                  onOwnerEmailChange={(v) => {
-                    setOwnerEmail(v);
-                    resetOnboardKey();
-                  }}
-                  onIndustryChange={(v) => {
-                    setIndustry(v);
-                    resetOnboardKey();
-                  }}
-                  onPlanCodeChange={(v) => {
-                    setPlanCode(v);
-                    resetOnboardKey();
-                  }}
-                  onToggleCompanyStatus={toggleCompanyStatus}
-                  onOnboardCompany={onboardCompany}
-                />
+              {overview && (
+                <>
+                  <PlatformCompaniesPanel
+                    overview={overview}
+                    busy={busy}
+                    slug={slug}
+                    name={name}
+                    ownerEmail={ownerEmail}
+                    industry={industry}
+                    planCode={planCode}
+                    onSlugChange={(v) => {
+                      setSlug(v);
+                      resetOnboardKey();
+                    }}
+                    onNameChange={(v) => {
+                      setName(v);
+                      resetOnboardKey();
+                    }}
+                    onOwnerEmailChange={(v) => {
+                      setOwnerEmail(v);
+                      resetOnboardKey();
+                    }}
+                    onIndustryChange={(v) => {
+                      setIndustry(v);
+                      resetOnboardKey();
+                    }}
+                    onPlanCodeChange={(v) => {
+                      setPlanCode(v);
+                      resetOnboardKey();
+                    }}
+                    onToggleCompanyStatus={toggleCompanyStatus}
+                    onOnboardCompany={onboardCompany}
+                  />
 
-                <PlatformOpsPanel
-                  overview={overview}
-                  migrations={migrations}
-                  outboxQueues={outboxQueues}
-                  busy={busy}
-                  onRunPendingMigrations={runPendingMigrations}
-                />
-              </>
-            )}
-          </>
-        )}
-      </main>
+                  <PlatformOpsPanel
+                    overview={overview}
+                    migrations={migrations}
+                    outboxQueues={outboxQueues}
+                    busy={busy}
+                    onRunPendingMigrations={runPendingMigrations}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </Stack>
+      </Container>
 
       <LiveToastStack toasts={notifSocket.toasts} onDismiss={notifSocket.dismissToast} />
 
@@ -345,6 +364,6 @@ export function PlatformConsoleView() {
         onConfirm={confirmCloseMonthAll}
         onCancel={() => setCloseMonthConfirmOpen(false)}
       />
-    </div>
+    </Box>
   );
 }

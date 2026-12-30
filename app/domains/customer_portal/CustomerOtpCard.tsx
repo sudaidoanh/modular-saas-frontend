@@ -1,4 +1,5 @@
 import React from "react";
+import { Alert, Anchor, Badge, Button, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { CheckCircle2, ExternalLink, KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { SEO_DEFAULTS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -10,6 +11,7 @@ interface CustomerOtpCardProps {
   sandboxHint: string | null;
   requestingOtp: boolean;
   verifyingOtp: boolean;
+  accent?: string;
   onEmailChange: (value: string) => void;
   onOtpCodeChange: (value: string) => void;
   onRequestOtp: (e: React.FormEvent) => void;
@@ -23,130 +25,159 @@ export function CustomerOtpCard({
   sandboxHint,
   requestingOtp,
   verifyingOtp,
+  accent = SEO_DEFAULTS.DEFAULT_ACCENT,
   onEmailChange,
   onOtpCodeChange,
   onRequestOtp,
   onVerifyOtp,
 }: CustomerOtpCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const step1Label = locale === "vi" ? "Bước 1 · Mã OTP" : "Step 1 · OTP";
+  const step2Label = locale === "vi" ? "Bước 2 · Mã 6 chữ số" : "Step 2 · 6-Digit Code";
+  const otpInputLabel = locale === "vi" ? "Mã xác thực 6 chữ số" : "6-Digit Verification Code";
+  const otpSentText = locale === "vi" ? "Đã gửi mã xác thực tới" : "Verification code sent to";
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-7">
-        <div className="mb-5 space-y-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-teal-800">
-            <Mail className="h-3 w-3" /> Step 1 · OTP
-          </span>
-          <h2 className="text-lg font-bold text-stone-900">{t.myPortalTitle}</h2>
-          <p className="text-xs leading-relaxed text-stone-600">{t.myPortalSubtitle}</p>
-        </div>
-
-        <form onSubmit={onRequestOtp} className="space-y-4">
-          <div>
-            <label
-              htmlFor="customer-portal-email"
-              className="mb-1.5 block text-xs font-semibold text-stone-700"
+    <Stack maw={520} mx="auto" w="100%" gap="lg">
+      <Paper component="section" withBorder radius="lg" p={{ base: "md", sm: "xl" }}>
+        <Stack gap="md">
+          <Stack gap={6}>
+            <Badge
+              variant="light"
+              color="teal"
+              size="sm"
+              ff="monospace"
+              w="fit-content"
+              leftSection={<Mail className="h-3 w-3" aria-hidden="true" />}
             >
-              Email
-            </label>
-            <input
-              id="customer-portal-email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="buyer@example.com"
-              value={email}
-              onChange={(e) => onEmailChange(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+              {step1Label}
+            </Badge>
+            <Text size="sm" c="dimmed" lh={1.6}>
+              {t.myPortalSubtitle}
+            </Text>
+          </Stack>
 
-          <button
-            type="submit"
-            disabled={requestingOtp}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
-          >
-            <Mail className="h-4 w-4" />
-            {t.myPortalRequestOtpBtn}
-          </button>
-        </form>
+          <form onSubmit={onRequestOtp}>
+            <Stack gap="md">
+              <TextInput
+                id="customer-portal-email"
+                type="email"
+                required
+                autoComplete="email"
+                label={t.emailLabel}
+                placeholder="buyer@example.com"
+                value={email}
+                onChange={(e) => onEmailChange(e.currentTarget.value)}
+              />
 
-        {otpSent && (
-          <div
-            data-testid="otp-requested-notice"
-            className="mt-5 space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900"
-          >
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-              <div className="space-y-1">
-                <p className="font-semibold">
-                  Verification code sent to <span className="font-mono">{email.trim()}</span>
-                </p>
-                <a
+              <Button
+                type="submit"
+                fullWidth
+                loading={requestingOtp}
+                leftSection={<Mail className="h-4 w-4" aria-hidden="true" />}
+                style={{ backgroundColor: accent, color: "#ffffff" }}
+              >
+                {t.myPortalRequestOtpBtn}
+              </Button>
+            </Stack>
+          </form>
+
+          {otpSent && (
+            <Alert
+              color="teal"
+              variant="light"
+              radius="md"
+              icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              data-testid="otp-requested-notice"
+            >
+              <Stack gap="xs">
+                <Text size="xs" fw={600}>
+                  {otpSentText}{" "}
+                  <Text component="span" ff="monospace">
+                    {email.trim()}
+                  </Text>
+                </Text>
+                <Anchor
                   href={SEO_DEFAULTS.DEFAULT_MAILPIT_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-teal-800 underline hover:text-teal-900"
+                  size="xs"
+                  fw={600}
+                  className="inline-flex items-center gap-1"
                 >
                   {t.mailpitInbox}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            </div>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </Anchor>
 
-            {sandboxHint && (
-              <div
-                data-testid="otp-sandbox-hint"
-                className="rounded-lg border border-emerald-300 bg-white px-3 py-2 font-mono text-xs text-stone-800"
-              >
-                Sandbox OTP: <strong className="text-teal-800">{sandboxHint}</strong>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+                {sandboxHint && (
+                  <Paper withBorder radius="sm" px="sm" py={6} data-testid="otp-sandbox-hint">
+                    <Text size="xs" ff="monospace">
+                      Sandbox OTP:{" "}
+                      <Text component="strong" fw={700} c="teal">
+                        {sandboxHint}
+                      </Text>
+                    </Text>
+                  </Paper>
+                )}
+              </Stack>
+            </Alert>
+          )}
+        </Stack>
+      </Paper>
 
       {otpSent && (
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-7">
-          <div className="mb-4 space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-stone-700">
-              <KeyRound className="h-3 w-3" /> Step 2 · 6-Digit Code
-            </span>
-            <h3 className="text-base font-bold text-stone-900">{t.myPortalVerifyBtn}</h3>
-          </div>
-
-          <form onSubmit={onVerifyOtp} className="space-y-4">
-            <div>
-              <label
-                htmlFor="customer-portal-otp"
-                className="mb-1.5 block text-xs font-semibold text-stone-700"
+        <Paper component="section" withBorder radius="lg" p={{ base: "md", sm: "xl" }}>
+          <Stack gap="md">
+            <Stack gap={6}>
+              <Badge
+                variant="light"
+                color="gray"
+                size="sm"
+                ff="monospace"
+                w="fit-content"
+                leftSection={<KeyRound className="h-3 w-3" aria-hidden="true" />}
               >
-                6-Digit Verification Code
-              </label>
-              <input
-                id="customer-portal-otp"
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                placeholder="123456"
-                value={otpCode}
-                onChange={(e) => onOtpCodeChange(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-base tracking-[0.3em] text-stone-900 placeholder:tracking-normal placeholder:text-stone-400 focus:border-teal-600 focus:outline-none"
-              />
-            </div>
+                {step2Label}
+              </Badge>
+              <Title order={2} size="h4">
+                {t.myPortalVerifyBtn}
+              </Title>
+            </Stack>
 
-            <button
-              type="submit"
-              disabled={verifyingOtp}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              {t.myPortalVerifyBtn}
-            </button>
-          </form>
-        </section>
+            <form onSubmit={onVerifyOtp}>
+              <Stack gap="md">
+                <TextInput
+                  id="customer-portal-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  label={otpInputLabel}
+                  placeholder="123456"
+                  value={otpCode}
+                  onChange={(e) => onOtpCodeChange(e.currentTarget.value)}
+                  styles={{
+                    input: {
+                      fontFamily: "var(--mantine-font-family-monospace)",
+                      letterSpacing: "0.3em",
+                      fontSize: "1rem",
+                    },
+                  }}
+                />
+
+                <Button
+                  type="submit"
+                  fullWidth
+                  loading={verifyingOtp}
+                  leftSection={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {t.myPortalVerifyBtn}
+                </Button>
+              </Stack>
+            </form>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

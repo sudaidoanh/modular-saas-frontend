@@ -1,10 +1,12 @@
-import { Building2, Kanban, MessageSquare, RefreshCw } from "lucide-react";
+import { Box, Button, Container, Group, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Building2, Kanban, LogOut, MessageSquare, RefreshCw } from "lucide-react";
 import { APP_ROUTES, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { NotificationEvent } from "~/core/schemas";
 import { hubUrl } from "~/core/tenant/tenantHost";
 import { NotificationBell } from "~/core/ui/NotificationBell";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 
 export type PlatformConsoleTab = "overview" | "kanban" | "chat";
 
@@ -18,6 +20,11 @@ interface PlatformConsoleHeaderProps {
   onRefresh: () => void;
   onLogout: () => void;
 }
+
+const HEADER_STYLE = {
+  backgroundColor: "var(--mantine-color-body)",
+  borderBottom: "1px solid var(--mantine-color-default-border)",
+} as const;
 
 export function PlatformConsoleHeader({
   activeTab,
@@ -33,93 +40,107 @@ export function PlatformConsoleHeader({
 
   return (
     <>
-      <header className="max-w-full overflow-x-clip border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-white">
-              <Building2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold text-stone-900">{t.platformTitle}</h1>
-              <p className="truncate font-mono text-xs text-stone-500">
-                {SUBDOMAINS.PLATFORM}
-                {SUBDOMAINS.LOCALHOST_SUFFIX}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <NotificationBell
-              connected={connected}
-              notifications={notifications}
-              unreadCount={unreadCount}
-              onMarkAllRead={onMarkAllRead}
-            />
-            <LanguageSwitcher />
-            <a
-              href={hubUrl(APP_ROUTES.HOME)}
-              className="shrink-0 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.platformHub}
-            </a>
-            <button
-              type="button"
-              onClick={onRefresh}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5 shrink-0" /> {t.refresh}
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="shrink-0 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-medium text-white"
-            >
-              {t.signOut}
-            </button>
-          </div>
-        </div>
-      </header>
+      <Box
+        component="header"
+        className="sticky top-0 z-30 max-w-full overflow-x-clip"
+        style={HEADER_STYLE}
+      >
+        <Container size="xl" py="sm">
+          <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+              <ThemeIcon color="teal" variant="filled" size="lg" radius="md" className="shrink-0">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </ThemeIcon>
+              <Box miw={0}>
+                <Title order={1} size="sm" lineClamp={1}>
+                  {t.platformTitle}
+                </Title>
+                <Text size="xs" ff="monospace" c="dimmed" truncate>
+                  {SUBDOMAINS.PLATFORM}
+                  {SUBDOMAINS.LOCALHOST_SUFFIX}
+                </Text>
+              </Box>
+            </Group>
 
-      <div className="mx-auto flex max-w-6xl flex-wrap gap-2 px-4 pt-5 sm:px-6">
-        <button
-          type="button"
-          onClick={() => onTabChange("overview")}
-          data-testid="platform-tab-overview"
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "overview"
-              ? "bg-stone-900 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
+            <Group gap={6} wrap="wrap" align="center">
+              <NotificationBell
+                connected={connected}
+                notifications={notifications}
+                unreadCount={unreadCount}
+                onMarkAllRead={onMarkAllRead}
+              />
+              <ThemeToggle />
+              <LanguageSwitcher />
+              <Button
+                component="a"
+                href={hubUrl(APP_ROUTES.HOME)}
+                variant="default"
+                size="xs"
+                px="xs"
+              >
+                {t.platformHub}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="xs"
+                px="xs"
+                onClick={onRefresh}
+                leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.refresh}
+              </Button>
+              <Button
+                type="button"
+                variant="light"
+                color="red"
+                size="xs"
+                px="xs"
+                onClick={onLogout}
+                leftSection={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.signOut}
+              </Button>
+            </Group>
+          </Group>
+        </Container>
+      </Box>
+
+      <Container size="xl" pt="md">
+        <Tabs
+          value={activeTab}
+          onChange={(val) => {
+            if (val === "overview" || val === "kanban" || val === "chat") {
+              onTabChange(val);
+            }
+          }}
+          variant="pills"
         >
-          <Building2 className="h-3.5 w-3.5" />
-          {t.platformTabOverview}
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange("kanban")}
-          data-testid="platform-tab-kanban"
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "kanban"
-              ? "bg-teal-700 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
-        >
-          <Kanban className="h-3.5 w-3.5" />
-          {t.platformTabKanban}
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange("chat")}
-          data-testid="platform-tab-chat"
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "chat"
-              ? "bg-stone-900 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
-        >
-          <MessageSquare className="h-3.5 w-3.5" />
-          {t.platformTabChat}
-        </button>
-      </div>
+          <Tabs.List>
+            <Tabs.Tab
+              value="overview"
+              data-testid="platform-tab-overview"
+              leftSection={<Building2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.platformTabOverview}
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="kanban"
+              data-testid="platform-tab-kanban"
+              leftSection={<Kanban className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.platformTabKanban}
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="chat"
+              data-testid="platform-tab-chat"
+              leftSection={<MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.platformTabChat}
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+      </Container>
     </>
   );
 }

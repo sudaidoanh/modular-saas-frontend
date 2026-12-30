@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Badge, Button, Group, Stack, Text, ThemeIcon, Title } from "@mantine/core";
 import { RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import { maintenanceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -11,6 +12,7 @@ import type {
   TraceDataResponse,
   TraceLogsResponse,
 } from "~/core/schemas";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { MaintenanceInspectorPanel } from "./MaintenanceInspectorPanel";
 import { MaintenanceRequestsPanel } from "./MaintenanceRequestsPanel";
@@ -19,7 +21,7 @@ import { MaintenanceTechniciansPanel } from "./MaintenanceTechniciansPanel";
 export function MaintenanceTraceView() {
   const { dashboard, lastNotification } = useOutletContext<AdminOutletContext>();
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   const perms = new Set(dashboard.actor.permissions);
   const canManage = perms.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE);
@@ -50,9 +52,9 @@ export function MaintenanceTraceView() {
       setTechnicians(techList);
       setRequests(reqList);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load maintenance data");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     }
-  }, [token, canManage, canTrace]);
+  }, [token, canManage, canTrace, t.auditLoadFailed]);
 
   useEffect(() => {
     void loadAll();
@@ -78,12 +80,12 @@ export function MaintenanceTraceView() {
         setTraceData(dataRes);
         setTraceLogs(logsRes);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to inspect module");
+        setError(err instanceof Error ? err.message : t.auditLoadFailed);
       } finally {
         setInspectLoading(false);
       }
     },
-    [token]
+    [token, t.auditLoadFailed]
   );
 
   async function handleCreateTech(payload: {
@@ -102,7 +104,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintTechCreatedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to create technician");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -118,7 +120,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintTechExtendedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to extend expiry");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -134,7 +136,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintTechRevokedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to revoke technician");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -154,7 +156,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintReqSubmittedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit access request");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -170,7 +172,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintReqApprovedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to approve request");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -186,7 +188,7 @@ export function MaintenanceTraceView() {
       setMsg(t.maintReqRejectedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to reject request");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -202,66 +204,75 @@ export function MaintenanceTraceView() {
       setMsg(t.maintReqRevokedSuccess);
       await loadAll();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to revoke grant");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="space-y-6" data-testid="maintenance-trace-view">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
-            <Wrench className="h-5 w-5" />
-          </div>
+    <Stack gap="lg" data-testid="maintenance-trace-view">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
+        <Group align="flex-start" gap="sm" wrap="nowrap">
+          <ThemeIcon variant="light" color="teal" size="lg" radius="md">
+            <Wrench className="h-5 w-5" aria-hidden="true" />
+          </ThemeIcon>
           <div>
-            <h1 className="text-lg font-bold text-stone-900">{t.maintTitle}</h1>
-            <p className="mt-0.5 text-xs text-stone-600">{t.maintSubtitle}</p>
+            <Title order={1} size="h2">
+              {t.maintTitle}
+            </Title>
+            <Text size="xs" c="dimmed" mt={2}>
+              {t.maintSubtitle}
+            </Text>
           </div>
-        </div>
-        <button
+        </Group>
+        <Button
           type="button"
+          variant="default"
+          size="xs"
+          leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() => void loadAll()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
           {t.refresh}
-        </button>
-      </div>
+        </Button>
+      </Group>
 
       {isTempTech && (
-        <div
+        <Alert
           data-testid="tech-readonly-banner"
-          className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+          color="yellow"
+          variant="light"
+          radius="md"
+          icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
+          title={t.maintReadOnlyBannerTitle}
         >
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-            <div>
-              <p className="text-sm font-bold">{t.maintReadOnlyBannerTitle}</p>
-              <p className="mt-0.5 text-xs text-amber-900">{t.maintReadOnlyBannerDesc}</p>
-            </div>
-          </div>
-          {dashboard.actor.expires_at && (
-            <span
-              data-testid="tech-expiry-badge"
-              className="rounded-lg bg-amber-100 px-2.5 py-1 font-mono text-xs font-semibold text-amber-950"
-            >
-              {t.maintAccountExpiresLabel}: {new Date(dashboard.actor.expires_at).toLocaleString()}
-            </span>
-          )}
-        </div>
+          <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+            <Text size="xs">{t.maintReadOnlyBannerDesc}</Text>
+            {dashboard.actor.expires_at && (
+              <Badge
+                data-testid="tech-expiry-badge"
+                variant="default"
+                radius="sm"
+                ff="monospace"
+                size="sm"
+              >
+                {t.maintAccountExpiresLabel}:{" "}
+                {formatLocalizedDateTime(dashboard.actor.expires_at, locale)}
+              </Badge>
+            )}
+          </Group>
+        </Alert>
       )}
 
       {msg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+        <Alert color="teal" variant="light" radius="md">
           {msg}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       {canManage && (
@@ -302,6 +313,6 @@ export function MaintenanceTraceView() {
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

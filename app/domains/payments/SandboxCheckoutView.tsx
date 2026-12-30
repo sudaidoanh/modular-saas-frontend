@@ -1,14 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  Box,
+  Button,
+  Code,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { Link, useLocation } from "react-router";
-import { CheckCircle2, CreditCard, ExternalLink, RefreshCw, ShieldAlert } from "lucide-react";
+import {
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  RefreshCw,
+  ShieldAlert,
+  ShoppingBag,
+} from "lucide-react";
 import { paymentsApi } from "~/core/api/domainApis";
 import { APP_ROUTES, SEO_DEFAULTS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 
 interface CheckoutState {
   flowType?: "order" | "lookup";
+  brand?: string;
   order?: {
     order_id: string;
     order_number: string;
@@ -19,7 +42,7 @@ interface CheckoutState {
 }
 
 export function SandboxCheckoutView() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const location = useLocation();
   const state = (location.state || {}) as CheckoutState;
   const order = state.order;
@@ -28,19 +51,57 @@ export function SandboxCheckoutView() {
   const [logs, setLogs] = useState<Array<Record<string, unknown>>>([]);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title = state.brand ? `${t.checkoutTitle} — ${state.brand}` : t.checkoutTitle;
+  }, [t.checkoutTitle, state.brand, locale]);
+
   if (!order) {
     return (
-      <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 px-4 py-12">
-        <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
-          <LanguageSwitcher />
-          <Link
-            to={APP_ROUTES.HOME}
-            className="inline-block rounded-lg bg-stone-900 px-4 py-2 text-xs font-medium text-white"
-          >
-            {t.backToPortal}
-          </Link>
-        </div>
-      </div>
+      <Box mih="100vh" className="max-w-full overflow-x-clip">
+        <Container size="sm" py="xl">
+          <Paper withBorder radius="lg" p="xl">
+            <Stack gap="lg">
+              <Group justify="space-between" align="center" wrap="wrap">
+                <Group gap="xs">
+                  <ThemeIcon size="md" radius="md" variant="light" color="teal">
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  </ThemeIcon>
+                  <Text size="sm" fw={700}>
+                    {t.checkoutTitle}
+                  </Text>
+                </Group>
+                <Group gap="xs">
+                  <ThemeToggle />
+                  <LanguageSwitcher />
+                </Group>
+              </Group>
+
+              <Divider />
+
+              <Stack align="center" gap="md" py="md" ta="center">
+                <ThemeIcon size={52} radius="xl" variant="light" color="teal">
+                  <ShoppingBag className="h-6 w-6" aria-hidden="true" />
+                </ThemeIcon>
+                <Title order={2} size="h3">
+                  {t.checkoutEmptyTitle}
+                </Title>
+                <Text size="sm" c="dimmed" maw={420}>
+                  {t.checkoutEmptyDescription}
+                </Text>
+                <Group gap="sm" justify="center" wrap="wrap" mt="xs">
+                  <Button component={Link} to={APP_ROUTES.PUBLIC_CATALOG}>
+                    {t.checkoutBackToCatalog}
+                  </Button>
+                  <Button component={Link} to={APP_ROUTES.HOME} variant="default">
+                    {t.backToPortal}
+                  </Button>
+                </Group>
+              </Stack>
+            </Stack>
+          </Paper>
+        </Container>
+      </Box>
     );
   }
 
@@ -66,96 +127,140 @@ export function SandboxCheckoutView() {
   }
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 px-4 py-8 sm:py-12">
-      <div className="mx-auto max-w-2xl space-y-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white">
-              <CreditCard className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold text-stone-900">{t.checkoutTitle}</h1>
-              <p className="font-mono text-xs text-stone-500">{t.checkoutSubtitle}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <LanguageSwitcher />
-            <Link
-              to={APP_ROUTES.HOME}
-              className="whitespace-nowrap text-xs font-medium text-stone-600 underline"
-            >
-              {t.backToPortal}
-            </Link>
-          </div>
-        </div>
+    <Box mih="100vh" className="max-w-full overflow-x-clip">
+      <Container size="sm" py={{ base: "lg", sm: "xl" }}>
+        <Paper withBorder radius="lg" p={{ base: "md", sm: "xl" }}>
+          <Stack gap="lg">
+            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+              <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+                <ThemeIcon size="lg" radius="md" color="teal">
+                  <CreditCard className="h-5 w-5" aria-hidden="true" />
+                </ThemeIcon>
+                <div className="min-w-0">
+                  <Title order={1} size="h3">
+                    {t.checkoutTitle}
+                  </Title>
+                  {state.brand && (
+                    <Text size="xs" c="dimmed" truncate>
+                      {state.brand}
+                    </Text>
+                  )}
+                </div>
+              </Group>
 
-        <div className="grid gap-3 rounded-xl bg-stone-50 p-4 text-xs sm:grid-cols-2">
-          <div className="min-w-0">
-            <span className="text-stone-500">{t.checkoutOrderLabel}</span>
-            <p className="break-all font-mono font-semibold text-stone-900">{order.order_number}</p>
-          </div>
-          <div className="min-w-0">
-            <span className="text-stone-500">{t.checkoutTotalLabel}</span>
-            <p className="text-base font-bold text-stone-900">{formatMoney(order.total_cents)}</p>
-          </div>
-          <div className="min-w-0">
-            <span className="text-stone-500">{t.checkoutIntentLabel}</span>
-            <p className="break-all font-mono text-stone-700">{order.intent_id}</p>
-          </div>
-          <div className="min-w-0">
-            <span className="text-stone-500">{t.checkoutIdempotencyLabel}</span>
-            <p className="break-all font-mono text-stone-700">{idemKey}</p>
-          </div>
-        </div>
+              <Group gap="xs" wrap="wrap">
+                <ThemeToggle />
+                <LanguageSwitcher />
+                <Button component={Link} to={APP_ROUTES.HOME} variant="default" size="xs">
+                  {t.backToPortal}
+                </Button>
+              </Group>
+            </Group>
 
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => simulate("payment.succeeded")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" /> {t.approvePayment}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => simulate("payment.succeeded")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5 shrink-0" /> {t.replayWebhook}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => simulate("payment.refunded", `${idemKey}-refund`)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-          >
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {t.simulateRefund}
-          </button>
-          <a
-            href={SEO_DEFAULTS.DEFAULT_MAILPIT_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-          >
-            {t.checkMailpit} <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-          </a>
-        </div>
+            <Paper withBorder radius="md" p="md">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <div className="min-w-0">
+                  <Text size="xs" c="dimmed">
+                    {t.checkoutOrderLabel}
+                  </Text>
+                  <Text size="sm" fw={700} ff="monospace" className="break-all" mt={2}>
+                    {order.order_number}
+                  </Text>
+                </div>
+                <div className="min-w-0">
+                  <Text size="xs" c="dimmed">
+                    {t.checkoutTotalLabel}
+                  </Text>
+                  <Text size="lg" fw={700} mt={2}>
+                    {formatMoney(order.total_cents)}
+                  </Text>
+                </div>
+              </SimpleGrid>
+            </Paper>
 
-        {logs.length > 0 && (
-          <div className="space-y-2">
-            {logs.map((entry, idx) => (
-              <pre
-                key={idx}
-                className="max-w-full overflow-x-auto rounded-lg bg-stone-900 p-3 font-mono text-xs text-emerald-300"
+            <Group gap="xs" wrap="wrap">
+              <Button
+                type="button"
+                color="teal"
+                size="xs"
+                loading={busy}
+                onClick={() => simulate("payment.succeeded")}
+                leftSection={<CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
               >
-                {JSON.stringify(entry, null, 2)}
-              </pre>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+                {t.approvePayment}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="xs"
+                disabled={busy}
+                onClick={() => simulate("payment.succeeded")}
+                leftSection={<RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+              >
+                {t.replayWebhook}
+              </Button>
+              <Button
+                type="button"
+                variant="light"
+                color="orange"
+                size="xs"
+                disabled={busy}
+                onClick={() => simulate("payment.refunded", `${idemKey}-refund`)}
+                leftSection={<ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+              >
+                {t.simulateRefund}
+              </Button>
+              <Button
+                component="a"
+                href={SEO_DEFAULTS.DEFAULT_MAILPIT_URL}
+                target="_blank"
+                rel="noreferrer"
+                variant="default"
+                size="xs"
+                rightSection={<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+              >
+                {t.checkMailpit}
+              </Button>
+            </Group>
+
+            {logs.length > 0 && (
+              <Stack gap="xs">
+                {logs.map((entry, idx) => (
+                  <Code key={idx} block>
+                    {JSON.stringify(entry, null, 2)}
+                  </Code>
+                ))}
+              </Stack>
+            )}
+
+            <Divider />
+
+            <Stack gap="xs">
+              <Text size="xs" c="dimmed">
+                {t.checkoutSubtitle}
+              </Text>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+                <div className="min-w-0">
+                  <Text size="xs" c="dimmed">
+                    {t.checkoutIntentLabel}
+                  </Text>
+                  <Text size="xs" ff="monospace" c="dimmed" className="break-all">
+                    {order.intent_id}
+                  </Text>
+                </div>
+                <div className="min-w-0">
+                  <Text size="xs" c="dimmed">
+                    {t.checkoutIdempotencyLabel}
+                  </Text>
+                  <Text size="xs" ff="monospace" c="dimmed" className="break-all">
+                    {idemKey}
+                  </Text>
+                </div>
+              </SimpleGrid>
+            </Stack>
+          </Stack>
+        </Paper>
+      </Container>
+    </Box>
   );
 }

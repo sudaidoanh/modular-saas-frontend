@@ -191,4 +191,13 @@ describe("ProductDetailView & BlogDetailView", () => {
     expect(screen.getByRole("heading", { name: "Áo thun Kuro Cao cấp" })).toBeInTheDocument();
     expect(screen.getByText("Cotton hữu cơ dày dặn")).toBeInTheDocument();
   });
+
+  it("hides internal schema_name, shows ThemeToggle + Cart button, and uses capitalized Stock header", () => {
+    renderProduct(makeDetail("https://cdn.example.com/kuro-tee.jpg", 10));
+
+    expect(screen.queryByText(/company_kuro_group/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("theme-toggle-btn")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cart" })).toHaveAttribute("href", "/?openCart=1");
+    expect(screen.getByRole("columnheader", { name: "Stock" })).toBeInTheDocument();
+  });
 });

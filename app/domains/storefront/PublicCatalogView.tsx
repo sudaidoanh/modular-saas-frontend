@@ -1,4 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Alert,
+  Button,
+  Container,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { useNavigate, useSearchParams } from "react-router";
 import { Search } from "lucide-react";
 import { commerceApi, portalApi } from "~/core/api/domainApis";
@@ -177,11 +190,13 @@ export function PublicCatalogView({
 
   if (!portal) {
     return (
-      <div className="mx-auto max-w-xl p-10">
-        <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-600">
-          {t.recordNotFound}
-        </div>
-      </div>
+      <Container size="sm" py="xl">
+        <Paper withBorder radius="md" p="xl" ta="center">
+          <Text size="sm" c="dimmed">
+            {t.recordNotFound}
+          </Text>
+        </Paper>
+      </Container>
     );
   }
 
@@ -192,96 +207,106 @@ export function PublicCatalogView({
     <TenantPublicShell
       portal={portal}
       activePath={APP_ROUTES.PUBLIC_CATALOG}
+      pageTitle={t.publicCatalogTitle}
       cartCount={cartCount}
       onOpenCart={() => setCartOpen(true)}
       showCartButton
     >
-      <section className="space-y-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-stone-900">
-              {t.publicCatalogTitle}
-            </h1>
-            <p className="mt-1 text-xs text-stone-500">{t.publicCatalogSubtitle}</p>
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={t.catalogSearchPlaceholder}
-                aria-label={t.catalogSearchPlaceholder}
-                className="w-full rounded-full border border-stone-300 bg-white py-1.5 pr-3 pl-8 text-xs text-stone-800 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
-              />
-            </div>
-            {portal.branches.length > 0 && (
-              <select
-                value={branchId}
-                aria-label={t.allBranches}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  setPage(1);
-                }}
-                className="max-w-full rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700"
-              >
-                <option value="">{t.allBranches}</option>
-                {portal.branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.city})
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+      <Stack component="section" gap="md">
+        <div>
+          <Title order={1} size="h2">
+            {t.publicCatalogTitle}
+          </Title>
+          <Text size="xs" c="dimmed" mt={2}>
+            {t.publicCatalogSubtitle}
+          </Text>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+        <Group gap="sm" align="stretch" wrap="wrap">
+          <TextInput
+            type="search"
+            size="sm"
+            flex={1}
+            miw={{ base: "100%", sm: 280 }}
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.currentTarget.value);
+              setPage(1);
+            }}
+            placeholder={t.catalogSearchPlaceholder}
+            aria-label={t.catalogSearchPlaceholder}
+            leftSection={<Search className="h-4 w-4" aria-hidden="true" />}
+          />
+          {portal.branches.length > 0 && (
+            <NativeSelect
+              size="sm"
+              miw={{ base: "100%", sm: 220 }}
+              value={branchId}
+              aria-label={t.allBranches}
+              onChange={(e) => {
+                setBranchId(e.currentTarget.value);
+                setPage(1);
+              }}
+              data={[
+                { value: "", label: t.allBranches },
+                ...portal.branches.map((b) => ({
+                  value: b.id,
+                  label: `${b.name} (${b.city})`,
+                })),
+              ]}
+            />
+          )}
+        </Group>
+
+        <Group gap="xs" wrap="wrap">
+          <Button
             type="button"
+            radius="xl"
+            size="compact-xs"
+            variant={activeCategory === "" ? "filled" : "default"}
+            style={
+              activeCategory === "" ? { backgroundColor: accent, color: "#ffffff" } : undefined
+            }
             onClick={() => selectCategory("")}
-            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
-              activeCategory === ""
-                ? "bg-stone-900 text-white"
-                : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
-            }`}
           >
             {t.publicCatalogAllCategories}
-          </button>
+          </Button>
           {visibleCategories.map((cat) => (
-            <button
+            <Button
               key={cat.id}
               type="button"
-              onClick={() => selectCategory(cat.slug)}
-              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
+              radius="xl"
+              size="compact-xs"
+              variant={activeCategory === cat.slug ? "filled" : "default"}
+              style={
                 activeCategory === cat.slug
-                  ? "text-white"
-                  : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
-              }`}
-              style={activeCategory === cat.slug ? { backgroundColor: accent } : undefined}
+                  ? { backgroundColor: accent, color: "#ffffff" }
+                  : undefined
+              }
+              onClick={() => selectCategory(cat.slug)}
             >
               {cat.name}
-            </button>
+            </Button>
           ))}
-        </div>
+        </Group>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            {error}
-          </div>
+          <Alert color="red" variant="light" radius="md">
+            <Text size="xs">{error}</Text>
+          </Alert>
         )}
 
         {items.length === 0 ? (
-          <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
-            {loading ? t.loadingRecord : t.publicCatalogEmpty}
-          </div>
+          <Paper withBorder radius="md" p="xl" ta="center">
+            <Text size="sm" c="dimmed">
+              {loading ? t.loadingRecord : t.publicCatalogEmpty}
+            </Text>
+          </Paper>
         ) : (
-          <div
-            className={`grid gap-5 sm:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-70" : ""}`}
+          <SimpleGrid
+            cols={{ base: 1, sm: 2, xl: 3 }}
+            spacing="md"
+            style={loading ? { opacity: 0.7 } : undefined}
           >
             {items.map((p) => (
               <ProductCard
@@ -292,7 +317,7 @@ export function PublicCatalogView({
                 onAddToCart={addToCart}
               />
             ))}
-          </div>
+          </SimpleGrid>
         )}
 
         <PaginationBar
@@ -307,7 +332,7 @@ export function PublicCatalogView({
             setPage(1);
           }}
         />
-      </section>
+      </Stack>
 
       {cartOpen && (
         <StorefrontCartDrawer

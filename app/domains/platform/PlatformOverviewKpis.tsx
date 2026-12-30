@@ -1,3 +1,4 @@
+import { Button, Card, Group, SimpleGrid, Stack, Text } from "@mantine/core";
 import { AlertTriangle, CalendarCheck2 } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PlatformOverview } from "~/core/schemas";
@@ -19,58 +20,76 @@ export function PlatformOverviewKpis({
   const { t } = useLocale();
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-2xl text-xs text-stone-600">{t.platformSubtitle}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+    <Stack gap="md">
+      <Group justify="space-between" align="center" gap="md" wrap="wrap">
+        <Text size="xs" c="dimmed" maw={640}>
+          {t.platformSubtitle}
+        </Text>
+        <Group gap="xs" wrap="wrap">
+          <Button
             type="button"
+            color="red"
+            variant="light"
+            size="xs"
             disabled={busy}
             onClick={onMarkOverdue}
-            className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+            leftSection={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <AlertTriangle className="h-4 w-4" />
             {t.platformMarkOverdueBtn}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             data-testid="platform-close-month-btn"
+            color="teal"
+            size="xs"
             disabled={busy}
             onClick={onCloseMonthAll}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            leftSection={<CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <CalendarCheck2 className="h-4 w-4" />
             {t.platformCloseAllBtn}
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Group>
+      </Group>
 
       {overview && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <p className="text-xs text-stone-500">{t.platformActiveCompanies}</p>
-            <p className="mt-1 text-2xl font-bold">{overview.companies.length}</p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <p className="text-xs text-stone-500">{t.platformMrr}</p>
-            <p className="mt-1 text-2xl font-bold">
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+          <Card withBorder radius="md" p="md">
+            <Text size="xs" c="dimmed">
+              {t.platformActiveCompanies}
+            </Text>
+            <Text size="xl" fw={700} mt={4}>
+              {overview.companies.length}
+            </Text>
+          </Card>
+
+          <Card withBorder radius="md" p="md">
+            <Text size="xs" c="dimmed">
+              {t.platformMrr}
+            </Text>
+            <Text size="xl" fw={700} mt={4}>
               {formatMoney(overview.revenue.subscription_mrr_cents)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <p className="text-xs text-stone-500">{t.platformCommissionCollected}</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
+            </Text>
+          </Card>
+
+          <Card withBorder radius="md" p="md">
+            <Text size="xs" c="dimmed">
+              {t.platformCommissionCollected}
+            </Text>
+            <Text size="xl" fw={700} c="teal" mt={4}>
               {formatMoney(overview.revenue.commission_collected_cents)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <p className="text-xs text-stone-500">{t.platformCommissionOutstanding}</p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">
+            </Text>
+          </Card>
+
+          <Card withBorder radius="md" p="md">
+            <Text size="xs" c="dimmed">
+              {t.platformCommissionOutstanding}
+            </Text>
+            <Text size="xl" fw={700} c="orange" mt={4}>
               {formatMoney(overview.revenue.commission_outstanding_cents)}
-            </p>
-          </div>
-        </div>
+            </Text>
+          </Card>
+        </SimpleGrid>
       )}
-    </>
+    </Stack>
   );
 }

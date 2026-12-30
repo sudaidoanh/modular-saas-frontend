@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Badge, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
@@ -50,57 +51,74 @@ export function StorefrontCatalogSection({
   );
 
   return (
-    <section id="catalog" className="space-y-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <Stack component="section" id="catalog" gap="md">
+      <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-stone-900">{featuredTitle}</h2>
-            <span
+          <Group gap="xs" wrap="wrap">
+            <Title order={2} size="h3">
+              {featuredTitle}
+            </Title>
+            <Badge
+              variant="light"
+              color="gray"
+              size="sm"
+              ff="monospace"
               data-testid="catalog-count"
-              className="rounded-full bg-stone-200/80 px-2.5 py-0.5 font-mono text-xs font-medium text-stone-700"
             >
               {totalProducts}
-            </span>
-          </div>
-          <p className="text-xs text-stone-500">{featured?.subtitle || displayTagline}</p>
+            </Badge>
+          </Group>
+          <Text size="xs" c="dimmed" mt={2}>
+            {featured?.subtitle || displayTagline}
+          </Text>
         </div>
 
-        <Link
+        <Button
+          component={Link}
           to={APP_ROUTES.PUBLIC_CATALOG}
+          variant="default"
+          size="xs"
           data-testid="view-all-catalog-link"
-          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 sm:self-auto"
+          rightSection={<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         >
           {t.viewAllCatalogBtn} ({totalProducts})
-          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-        </Link>
-      </div>
+        </Button>
+      </Group>
 
       {visibleCategories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
+        <Group gap="xs" wrap="wrap">
+          <Button
+            component={Link}
             to={APP_ROUTES.PUBLIC_CATALOG}
-            className="whitespace-nowrap rounded-full bg-stone-900 px-3 py-1 text-xs font-medium text-white"
+            radius="xl"
+            size="compact-xs"
+            style={{ backgroundColor: accent, color: "#ffffff" }}
           >
             {t.allCategories}
-          </Link>
+          </Button>
           {visibleCategories.map((cat) => (
-            <Link
+            <Button
               key={cat.id}
+              component={Link}
               to={`${APP_ROUTES.PUBLIC_CATALOG}?category=${encodeURIComponent(cat.slug)}`}
-              className="whitespace-nowrap rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
+              variant="default"
+              radius="xl"
+              size="compact-xs"
             >
               {cat.name}
-            </Link>
+            </Button>
           ))}
-        </div>
+        </Group>
       )}
 
       {featuredProducts.length === 0 ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
-          {t.publicCatalogEmpty}
-        </div>
+        <Paper withBorder radius="md" p="xl" ta="center">
+          <Text size="sm" c="dimmed">
+            {t.publicCatalogEmpty}
+          </Text>
+        </Paper>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <SimpleGrid cols={{ base: 1, sm: 2, xl: 4 }} spacing="md">
           {featuredProducts.map((p) => (
             <ProductCard
               key={p.id}
@@ -111,8 +129,8 @@ export function StorefrontCatalogSection({
               onAddToCart={onAddToCart}
             />
           ))}
-        </div>
+        </SimpleGrid>
       )}
-    </section>
+    </Stack>
   );
 }
