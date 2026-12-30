@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.8.0...modular-saas-frontend-v0.9.0) (2026-12-30)
+
+
+### Features
+
+* Phase 4A realm isolation UI, module-grouped sidebar, module marketplace & retention banner ([#17](https://github.com/sudaidoanh/modular-saas-frontend/issues/17)) ([cd4085f](https://github.com/sudaidoanh/modular-saas-frontend/commit/cd4085f90a0f9bcc672fe1e5685df93d643e311c))
+* Phase 4B real-time WebSocket notification bell, live toasts & dynamic outbox queue UI ([#19](https://github.com/sudaidoanh/modular-saas-frontend/issues/19)) ([229a4b5](https://github.com/sudaidoanh/modular-saas-frontend/commit/229a4b5d2265bf6d35eeddd33be15cfd27773bfa))
+* Phase 4C Trace & Maintain UI, Tenant/Platform messaging & Support Kanban board ([#20](https://github.com/sudaidoanh/modular-saas-frontend/issues/20)) ([24b28ae](https://github.com/sudaidoanh/modular-saas-frontend/commit/24b28aed8de4e640b11b5650d1910e78fe26fc23))
+
 ## [0.8.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.7.0...modular-saas-frontend-v0.8.0) (2026-12-30)
 
 
