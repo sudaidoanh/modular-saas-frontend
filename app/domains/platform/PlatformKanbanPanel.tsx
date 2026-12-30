@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Kanban, RefreshCw, Search } from "lucide-react";
 import { isConflictError, platformSupportApi } from "~/core/api/domainApis";
-import { TICKET_PRIORITIES, TICKET_STATUSES } from "~/core/constants";
+import {
+  TICKET_PRIORITIES,
+  TICKET_PRIORITY_BADGE,
+  TICKET_PRIORITY_LABEL_KEY,
+  TICKET_STATUS_LABEL_KEY,
+  TICKET_STATUSES,
+} from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TranslationDictionary } from "~/core/i18n/types";
 import type {
   NotificationEvent,
   PlatformKanbanResponse,
@@ -18,22 +23,6 @@ interface PlatformKanbanPanelProps {
   lastNotification?: NotificationEvent | null;
 }
 
-const STATUS_LABEL_KEY: Record<string, keyof TranslationDictionary> = {
-  new: "ticketStatusNew",
-  triaging: "ticketStatusTriaging",
-  investigating: "ticketStatusInvestigating",
-  waiting_tenant: "ticketStatusWaitingTenant",
-  resolved: "ticketStatusResolved",
-  closed: "ticketStatusClosed",
-};
-
-const PRIORITY_BADGE: Record<string, string> = {
-  low: "bg-stone-100 text-stone-700",
-  medium: "bg-sky-50 text-sky-800",
-  high: "bg-amber-50 text-amber-800",
-  urgent: "bg-red-50 text-red-700",
-};
-
 export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanPanelProps) {
   const { t } = useLocale();
   const [board, setBoard] = useState<PlatformKanbanResponse | null>(null);
@@ -44,8 +33,17 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
   const [staleConflict, setStaleConflict] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const lastProcessedNotifIdRef = useRef<string | null>(null);
+  const selectedTicketIdRef = useRef<string | null>(null);
 
-  const labelStatus = (s: string) => (STATUS_LABEL_KEY[s] ? t[STATUS_LABEL_KEY[s]] : s);
+  const labelStatus = (s: string) => {
+    const key = TICKET_STATUS_LABEL_KEY[s as keyof typeof TICKET_STATUS_LABEL_KEY];
+    return key ? t[key] : s;
+  };
+  const labelPriority = (p: string) => {
+    const key = TICKET_PRIORITY_LABEL_KEY[p as keyof typeof TICKET_PRIORITY_LABEL_KEY];
+    return key ? t[key] : p;
+  };
 
   const loadBoard = useCallback(async () => {
     setError("");
@@ -76,11 +74,17 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
   }, [loadBoard]);
 
   useEffect(() => {
-    if (lastNotification?.event_type?.startsWith("support.")) {
+    selectedTicketIdRef.current = selectedDetail?.ticket.id ?? null;
+  }, [selectedDetail?.ticket.id]);
+
+  useEffect(() => {
+    if (!lastNotification || lastNotification.id === lastProcessedNotifIdRef.current) return;
+    lastProcessedNotifIdRef.current = lastNotification.id;
+    if (lastNotification.event_type?.startsWith("support.")) {
       void loadBoard();
-      if (selectedDetail) void reloadDetail(selectedDetail.ticket.id);
+      if (selectedTicketIdRef.current) void reloadDetail(selectedTicketIdRef.current);
     }
-  }, [lastNotification, loadBoard, reloadDetail, selectedDetail]);
+  }, [lastNotification, loadBoard, reloadDetail]);
 
   async function handleQuickMove(ticket: SupportTicket, nextStatus: string) {
     if (nextStatus === ticket.status) return;
@@ -173,7 +177,7 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
             <option value="">{t.kanbanAllPriorities}</option>
             {TICKET_PRIORITIES.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {labelPriority(p)}
               </option>
             ))}
           </select>
@@ -252,10 +256,11 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
                           </span>
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                              PRIORITY_BADGE[ticket.priority] ?? "bg-stone-100 text-stone-700"
+                              TICKET_PRIORITY_BADGE[ticket.priority] ??
+                              "bg-stone-100 text-stone-700"
                             }`}
                           >
-                            {ticket.priority}
+                            {labelPriority(ticket.priority)}
                           </span>
                         </div>
                         <p className="mt-1 text-xs font-semibold text-stone-900 hover:underline">

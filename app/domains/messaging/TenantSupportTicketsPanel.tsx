@@ -1,8 +1,15 @@
 import React, { useState } from "react";
 import { LifeBuoy, PlusCircle, Send } from "lucide-react";
-import { SUPPORT_TICKET_MODULES, TICKET_CATEGORIES, TICKET_PRIORITIES } from "~/core/constants";
+import {
+  SUPPORT_TICKET_MODULES,
+  TICKET_CATEGORIES,
+  TICKET_CATEGORY_LABEL_KEY,
+  TICKET_PRIORITIES,
+  TICKET_PRIORITY_BADGE,
+  TICKET_PRIORITY_LABEL_KEY,
+  TICKET_STATUS_LABEL_KEY,
+} from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TranslationDictionary } from "~/core/i18n/types";
 import type { SupportTicket, SupportTicketDetail } from "~/core/schemas";
 
 interface TenantSupportTicketsPanelProps {
@@ -19,22 +26,6 @@ interface TenantSupportTicketsPanelProps {
   onSelectTicket: (ticketId: string) => void;
   onReplyTicket: (ticketId: string, body: string) => Promise<void>;
 }
-
-const STATUS_LABEL_KEY: Record<string, keyof TranslationDictionary> = {
-  new: "ticketStatusNew",
-  triaging: "ticketStatusTriaging",
-  investigating: "ticketStatusInvestigating",
-  waiting_tenant: "ticketStatusWaitingTenant",
-  resolved: "ticketStatusResolved",
-  closed: "ticketStatusClosed",
-};
-
-const PRIORITY_STYLE: Record<string, string> = {
-  low: "bg-stone-100 text-stone-700",
-  medium: "bg-sky-50 text-sky-800",
-  high: "bg-amber-50 text-amber-800",
-  urgent: "bg-red-50 text-red-700",
-};
 
 export function TenantSupportTicketsPanel({
   tickets,
@@ -72,7 +63,18 @@ export function TenantSupportTicketsPanel({
     setReplyBody("");
   }
 
-  const labelStatus = (s: string) => (STATUS_LABEL_KEY[s] ? t[STATUS_LABEL_KEY[s]] : s);
+  const labelStatus = (s: string) => {
+    const key = TICKET_STATUS_LABEL_KEY[s as keyof typeof TICKET_STATUS_LABEL_KEY];
+    return key ? t[key] : s;
+  };
+  const labelPriority = (p: string) => {
+    const key = TICKET_PRIORITY_LABEL_KEY[p as keyof typeof TICKET_PRIORITY_LABEL_KEY];
+    return key ? t[key] : p;
+  };
+  const labelCategory = (c: string) => {
+    const key = TICKET_CATEGORY_LABEL_KEY[c as keyof typeof TICKET_CATEGORY_LABEL_KEY];
+    return key ? t[key] : c;
+  };
 
   return (
     <div data-testid="tenant-support-tickets-panel" className="space-y-5">
@@ -109,7 +111,7 @@ export function TenantSupportTicketsPanel({
             >
               {TICKET_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {labelCategory(c)}
                 </option>
               ))}
             </select>
@@ -124,7 +126,7 @@ export function TenantSupportTicketsPanel({
             >
               {TICKET_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {labelPriority(p)}
                 </option>
               ))}
             </select>
@@ -197,10 +199,11 @@ export function TenantSupportTicketsPanel({
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                           selected
                             ? "bg-white/20 text-white"
-                            : (PRIORITY_STYLE[ticket.priority] ?? "bg-stone-100 text-stone-700")
+                            : (TICKET_PRIORITY_BADGE[ticket.priority] ??
+                              "bg-stone-100 text-stone-700")
                         }`}
                       >
-                        {ticket.priority}
+                        {labelPriority(ticket.priority)}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs font-semibold">{ticket.subject}</p>

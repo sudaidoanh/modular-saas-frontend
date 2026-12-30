@@ -22,9 +22,10 @@ export function MaintenanceInspectorPanel({
   onRefresh,
 }: MaintenanceInspectorPanelProps) {
   const { t } = useLocale();
-  const isReadOnlyVerified = Boolean(
-    traceData?.read_only_transaction || traceLogs?.read_only_transaction
-  );
+  const isReadOnlyVerified =
+    inspectorTab === "data"
+      ? Boolean(traceData?.read_only_transaction)
+      : Boolean(traceLogs?.read_only_transaction);
 
   return (
     <section

@@ -159,8 +159,8 @@ export const DashboardResponseSchema = z.object({
     role: z.string(),
     branch_scope_id: z.string().nullable(),
     permissions: z.array(z.string()),
-    is_temp_maintenance: z.boolean().optional(),
-    expires_at: z.string().nullable().optional(),
+    is_temp_maintenance: z.boolean().optional().default(false),
+    expires_at: z.string().nullable().optional().default(null),
   }),
 });
 export type DashboardResponse = z.infer<typeof DashboardResponseSchema>;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { LifeBuoy, MessageSquare, RefreshCw } from "lucide-react";
 import { tenantMessagingApi } from "~/core/api/domainApis";
@@ -29,6 +29,7 @@ export function TenantMessagesView() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const lastProcessedNotifIdRef = useRef<string | null>(null);
 
   const loadChat = useCallback(async () => {
     if (!token) return;
@@ -73,7 +74,9 @@ export function TenantMessagesView() {
   }, [isTempTech, activeTab, loadTickets]);
 
   useEffect(() => {
-    const evType = lastNotification?.event_type ?? "";
+    if (!lastNotification || lastNotification.id === lastProcessedNotifIdRef.current) return;
+    lastProcessedNotifIdRef.current = lastNotification.id;
+    const evType = lastNotification.event_type ?? "";
     if (evType.startsWith("message.tenant")) {
       void loadChat();
     } else if (evType.startsWith("support.") && !isTempTech) {

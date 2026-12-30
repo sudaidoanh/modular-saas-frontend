@@ -138,6 +138,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       PERMISSIONS.ORDERS_MANAGE,
       PERMISSIONS.JOBS_IMPORT,
     ],
+    is_temp_maintenance: false,
+    expires_at: null,
   },
 };
 

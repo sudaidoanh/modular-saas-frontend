@@ -136,7 +136,7 @@ export const platformSupportApi = {
       priority?: string;
       assignee_user_id?: string | null;
       resolution_summary?: string;
-      version_lock?: number;
+      version_lock: number;
     }
   ) =>
     httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {

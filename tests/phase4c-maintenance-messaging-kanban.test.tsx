@@ -25,10 +25,12 @@ import {
   type DashboardResponse,
   type MaintenanceAccessRequest,
   type MaintenanceTechnician,
+  type NotificationEvent,
   type PlatformKanbanResponse,
   type SupportTicket,
   type SupportTicketDetail,
 } from "~/core/schemas";
+import { NotificationBell } from "~/core/ui/NotificationBell";
 import { DemoRoleButtons } from "~/domains/identity/DemoRoleButtons";
 import { AdminShellView, type AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { AdminSidebarContent } from "~/domains/isolation/AdminSidebarContent";
@@ -783,6 +785,9 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     expect(screen.queryByRole("link", { name: "Branches" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Catalog" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Billing & 1% Fee" })).not.toBeInTheDocument();
+    // NotificationBell hides Mark All Read for temporary read-only technician
+    fireEvent.click(screen.getByTestId("notification-bell-btn"));
+    expect(screen.queryByTestId("notification-mark-read-btn")).not.toBeInTheDocument();
     shellRender.unmount();
 
     // DemoRoleButtons shows BOTH platform@nexus.dev and ops@nexus.dev on platform hostMode
@@ -853,6 +858,101 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
 
     fireEvent.click(screen.getByTestId("platform-tab-chat"));
     expect(await screen.findByTestId("platform-messages-panel")).toBeInTheDocument();
+  });
+
+  it("dedupes lastNotification in PlatformKanbanPanel without infinite refetch loop, hides Update TTL on revoked techs, and guards NotificationBell markAllRead", async () => {
+    const kanbanData: PlatformKanbanResponse = {
+      columns: {
+        new: [SAMPLE_TICKET],
+        triaging: [],
+        investigating: [],
+        waiting_tenant: [],
+        resolved: [],
+        closed: [],
+      },
+      column_counts: {
+        new: 1,
+        triaging: 0,
+        investigating: 0,
+        waiting_tenant: 0,
+        resolved: 0,
+        closed: 0,
+      },
+      assignees: [],
+      tickets: [SAMPLE_TICKET],
+      total: 1,
+    };
+    const notif1: NotificationEvent = {
+      id: "notif-support-1",
+      channel: "platform",
+      event_type: "support.ticket_updated",
+      severity: "info",
+      title: "Ticket Updated",
+      message: "SUP-2026-0001 updated",
+      metadata: {},
+      read: false,
+      created_at: "2026-12-30T10:30:00Z",
+    };
+
+    mockPlatformGetKanban.mockResolvedValue(kanbanData);
+    mockPlatformGetTicketDetail.mockResolvedValue(SAMPLE_TICKET_DETAIL);
+
+    const { rerender, unmount } = render(
+      <LocaleProvider>
+        <PlatformKanbanPanel token="platform-jwt" lastNotification={null} />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByTestId("kanban-ticket-tkt-1")).toHaveTextContent("High");
+    fireEvent.click(screen.getByTestId("kanban-open-tkt-1"));
+    expect(await screen.findByTestId("platform-ticket-detail-panel")).toBeInTheDocument();
+
+    // Type unsaved resolution edit
+    const resInput = screen.getByTestId("detail-resolution-input") as HTMLTextAreaElement;
+    fireEvent.change(resInput, { target: { value: "Unsaved draft note" } });
+
+    const callsBeforeNotif = mockPlatformGetTicketDetail.mock.calls.length;
+    rerender(
+      <LocaleProvider>
+        <PlatformKanbanPanel token="platform-jwt" lastNotification={notif1} />
+      </LocaleProvider>
+    );
+
+    await waitFor(() => {
+      expect(mockPlatformGetTicketDetail).toHaveBeenCalledTimes(callsBeforeNotif + 1);
+    });
+    // Wait a tick and verify NO infinite refetch loop happened
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(mockPlatformGetTicketDetail).toHaveBeenCalledTimes(callsBeforeNotif + 1);
+    // Unsaved draft preserved because (id, version_lock) did not change
+    expect(resInput.value).toBe("Unsaved draft note");
+    unmount();
+
+    // Revoked technician row hides Update TTL controls
+    mockListTechnicians.mockResolvedValue([
+      { ...SAMPLE_TECH, user_id: "tech-revoked", status: "revoked", is_revoked: true },
+    ]);
+    mockListRequests.mockResolvedValue([]);
+    const maintRender = renderWithOutletContext(buildDashboard(), <MaintenanceTraceView />);
+    expect(await screen.findByTestId("tech-row-tech-revoked")).toBeInTheDocument();
+    expect(screen.queryByTestId("extend-tech-tech-revoked")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("revoke-tech-tech-revoked")).not.toBeInTheDocument();
+    maintRender.unmount();
+
+    // NotificationBell respects canMarkAllRead=false
+    render(
+      <LocaleProvider>
+        <NotificationBell
+          connected={true}
+          notifications={[notif1]}
+          unreadCount={1}
+          onMarkAllRead={vi.fn()}
+          canMarkAllRead={false}
+        />
+      </LocaleProvider>
+    );
+    fireEvent.click(screen.getByTestId("notification-bell-btn"));
+    expect(screen.queryByTestId("notification-mark-read-btn")).not.toBeInTheDocument();
   });
 
   it("parses Phase 4C Zod schemas cleanly", () => {

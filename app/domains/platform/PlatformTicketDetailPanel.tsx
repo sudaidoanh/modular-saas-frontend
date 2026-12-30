@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Save, Send, X } from "lucide-react";
-import { TICKET_PRIORITIES, TICKET_STATUSES } from "~/core/constants";
+import {
+  TICKET_CATEGORY_LABEL_KEY,
+  TICKET_PRIORITIES,
+  TICKET_PRIORITY_LABEL_KEY,
+  TICKET_STATUS_LABEL_KEY,
+  TICKET_STATUSES,
+} from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TranslationDictionary } from "~/core/i18n/types";
 import type { ChatContact, SupportTicketDetail } from "~/core/schemas";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 
@@ -23,15 +28,6 @@ interface PlatformTicketDetailPanelProps {
   onReply: (body: string) => Promise<void>;
 }
 
-const STATUS_LABEL_KEY: Record<string, keyof TranslationDictionary> = {
-  new: "ticketStatusNew",
-  triaging: "ticketStatusTriaging",
-  investigating: "ticketStatusInvestigating",
-  waiting_tenant: "ticketStatusWaitingTenant",
-  resolved: "ticketStatusResolved",
-  closed: "ticketStatusClosed",
-};
-
 export function PlatformTicketDetailPanel({
   detail,
   assignees,
@@ -50,8 +46,25 @@ export function PlatformTicketDetailPanel({
   const [assigneeId, setAssigneeId] = useState<string>(ticket.assignee_user_id ?? "");
   const [resolution, setResolution] = useState(ticket.resolution_summary ?? "");
   const [replyBody, setReplyBody] = useState("");
+  const syncedKeyRef = useRef(`${ticket.id}:${ticket.version_lock}`);
+
+  const labelStatus = (s: string) => {
+    const key = TICKET_STATUS_LABEL_KEY[s as keyof typeof TICKET_STATUS_LABEL_KEY];
+    return key ? t[key] : s;
+  };
+  const labelPriority = (p: string) => {
+    const key = TICKET_PRIORITY_LABEL_KEY[p as keyof typeof TICKET_PRIORITY_LABEL_KEY];
+    return key ? t[key] : p;
+  };
+  const labelCategory = (c: string) => {
+    const key = TICKET_CATEGORY_LABEL_KEY[c as keyof typeof TICKET_CATEGORY_LABEL_KEY];
+    return key ? t[key] : c;
+  };
 
   useEffect(() => {
+    const nextKey = `${ticket.id}:${ticket.version_lock}`;
+    if (nextKey === syncedKeyRef.current) return;
+    syncedKeyRef.current = nextKey;
     setStatus(ticket.status);
     setPriority(ticket.priority);
     setAssigneeId(ticket.assignee_user_id ?? "");
@@ -97,7 +110,7 @@ export function PlatformTicketDetailPanel({
           </div>
           <h3 className="mt-1 text-base font-bold text-stone-900">{ticket.subject}</h3>
           <p className="text-xs text-stone-500">
-            {ticket.created_by_email} · {ticket.category}
+            {ticket.created_by_email} · {labelCategory(ticket.category)}
           </p>
         </div>
         <button
@@ -134,7 +147,7 @@ export function PlatformTicketDetailPanel({
           >
             {TICKET_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {STATUS_LABEL_KEY[s] ? t[STATUS_LABEL_KEY[s]] : s}
+                {labelStatus(s)}
               </option>
             ))}
           </select>
@@ -149,7 +162,7 @@ export function PlatformTicketDetailPanel({
           >
             {TICKET_PRIORITIES.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {labelPriority(p)}
               </option>
             ))}
           </select>

@@ -42,7 +42,7 @@ export const SupportTicketSchema = z.object({
   assignee_email: z.string().nullable().optional().default(null),
   assignee_name: z.string().nullable().optional().default(null),
   resolution_summary: z.string().optional().default(""),
-  version_lock: z.number().int().optional().default(1),
+  version_lock: z.number().int().min(1),
   created_at: z.string().nullable().optional().default(null),
   updated_at: z.string().nullable().optional().default(null),
 });

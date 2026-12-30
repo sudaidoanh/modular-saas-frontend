@@ -187,32 +187,32 @@ export function MaintenanceTechniciansPanel({
                       {formatDate(tech.expires_at)}
                     </td>
                     <td className="py-2.5 text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <input
-                          type="number"
-                          min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
-                          max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
-                          value={nextDays}
-                          onChange={(e) =>
-                            setExtendDaysByUser((prev) => ({
-                              ...prev,
-                              [tech.user_id]: Number(e.target.value) || 1,
-                            }))
-                          }
-                          aria-label={t.maintTechTtlDaysLabel}
-                          className="w-14 rounded border border-stone-300 px-1.5 py-1 text-center text-xs"
-                        />
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void onExtend(tech.user_id, nextDays)}
-                          data-testid={`extend-tech-${tech.user_id}`}
-                          className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                        >
-                          <Clock className="h-3 w-3" />
-                          {t.maintTechExtendBtn}
-                        </button>
-                        {!tech.is_revoked && (
+                      {!tech.is_revoked && tech.status !== "revoked" && (
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <input
+                            type="number"
+                            min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
+                            max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
+                            value={nextDays}
+                            onChange={(e) =>
+                              setExtendDaysByUser((prev) => ({
+                                ...prev,
+                                [tech.user_id]: Number(e.target.value) || 1,
+                              }))
+                            }
+                            aria-label={t.maintTechTtlDaysLabel}
+                            className="w-14 rounded border border-stone-300 px-1.5 py-1 text-center text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void onExtend(tech.user_id, nextDays)}
+                            data-testid={`extend-tech-${tech.user_id}`}
+                            className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                          >
+                            <Clock className="h-3 w-3" />
+                            {t.maintTechExtendBtn}
+                          </button>
                           <button
                             type="button"
                             disabled={busy}
@@ -223,8 +223,8 @@ export function MaintenanceTechniciansPanel({
                             <ShieldOff className="h-3 w-3" />
                             {t.maintTechRevokeBtn}
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -245,8 +245,8 @@ export function MaintenanceTechniciansPanel({
         onConfirm={async () => {
           if (!revokeTarget) return;
           const targetId = revokeTarget.user_id;
-          setRevokeTarget(null);
           await onRevoke(targetId);
+          setRevokeTarget(null);
         }}
         onCancel={() => setRevokeTarget(null)}
       />

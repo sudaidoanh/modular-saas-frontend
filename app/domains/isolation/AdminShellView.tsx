@@ -47,13 +47,17 @@ const SIDEBAR_PERMISSION_GATE: Record<string, readonly string[]> = {
   maintenance: [PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE, PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
 };
 
+const MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS = new Set(["dashboard", "messages", "maintenance"]);
+
 function canViewSidebarItem(
   itemId: string,
   actorPermissions: Set<string>,
   isTempMaintenance: boolean
 ): boolean {
-  if (itemId === "dashboard" || itemId === "messages") return true;
-  if (itemId === "team") return !isTempMaintenance;
+  if (isTempMaintenance) {
+    return MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS.has(itemId);
+  }
+  if (itemId === "dashboard" || itemId === "messages" || itemId === "team") return true;
   const requiredAny = SIDEBAR_PERMISSION_GATE[itemId];
   if (!requiredAny || requiredAny.length === 0) return true;
   return requiredAny.some((perm) => actorPermissions.has(perm));
@@ -349,6 +353,7 @@ export function AdminShellView() {
               notifications={notifSocket.notifications}
               unreadCount={notifSocket.unreadCount}
               onMarkAllRead={notifSocket.markAllRead}
+              canMarkAllRead={!isTempMaintenance}
             />
           </div>
           {(dashboard.retention_notices?.length ?? 0) > 0 && (

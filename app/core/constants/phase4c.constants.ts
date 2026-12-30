@@ -77,3 +77,34 @@ export const PLATFORM_EXTRA_DEMO_ACCOUNTS = [
     scopeKey: "scopePlatformOps",
   },
 ] as const;
+
+export const TICKET_STATUS_LABEL_KEY = {
+  new: "ticketStatusNew",
+  triaging: "ticketStatusTriaging",
+  investigating: "ticketStatusInvestigating",
+  waiting_tenant: "ticketStatusWaitingTenant",
+  resolved: "ticketStatusResolved",
+  closed: "ticketStatusClosed",
+} as const;
+
+export const TICKET_PRIORITY_LABEL_KEY = {
+  low: "ticketPriorityLow",
+  medium: "ticketPriorityMedium",
+  high: "ticketPriorityHigh",
+  urgent: "ticketPriorityUrgent",
+} as const;
+
+export const TICKET_CATEGORY_LABEL_KEY = {
+  bug: "ticketCategoryBug",
+  investigation: "ticketCategoryInvestigation",
+  billing: "ticketCategoryBilling",
+  module_help: "ticketCategoryModuleHelp",
+  security: "ticketCategorySecurity",
+} as const;
+
+export const TICKET_PRIORITY_BADGE: Record<string, string> = {
+  low: "bg-stone-100 text-stone-700",
+  medium: "bg-sky-50 text-sky-800",
+  high: "bg-amber-50 text-amber-800",
+  urgent: "bg-red-50 text-red-700",
+};
