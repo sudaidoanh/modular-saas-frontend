@@ -251,13 +251,55 @@ describe("Frontend architecture rule enforcement", () => {
     expect(byFile.filter((v) => v.file === "app/core/api/orders.api.ts")).toHaveLength(1);
   });
 
-  it("does not falsely flag custom object.fetch() methods or strings containing 'fetch'", () => {
+  it("enforces FE_ARCH101 on cast/unwrapped, free-identifier, and destructured fetch bypasses", () => {
+    const rootDir = createFixtureTree({
+      "app/core/api/bypasses.api.ts": [
+        `export async function runBypasses() {`,
+        `  await (fetch as typeof fetch)("/api/1");`,
+        `  await (fetch satisfies typeof fetch)("/api/2");`,
+        `  await fetch!("/api/3");`,
+        `  await (<typeof fetch>fetch)("/api/4");`,
+        `  await (window).fetch("/api/5");`,
+        `  await (globalThis as typeof globalThis).fetch("/api/6");`,
+        `  await globalThis!.fetch("/api/7");`,
+        `  const f = fetch;`,
+        `  await f("/api/8");`,
+        `  await fetch.call(globalThis, "/api/9");`,
+        `  await fetch.bind(null)("/api/10");`,
+        `  await (0, fetch)("/api/11");`,
+        `  await Reflect.apply(fetch, null, ["/api/12"]);`,
+        `  const { fetch: gf } = globalThis;`,
+        `  const { fetch: wf } = window;`,
+        `  const { ["fetch"]: sf } = (self as typeof self);`,
+        `  void gf; void wf; void sf;`,
+        `}`,
+      ].join("\n"),
+    });
+
+    const result = scanTree(rootDir);
+    const fetchViolations = result.violations.filter((v) => v.rule === "FE_ARCH101");
+    expect(fetchViolations).toHaveLength(15);
+  });
+
+  it("does not falsely flag shadowed fetch, member names, type positions, or custom object destructuring", () => {
     const rootDir = createFixtureTree({
       "app/domains/team/TeamAdminView.tsx": [
-        `const client = { fetch: () => "ok" };`,
+        `type FetchFn = typeof fetch;`,
+        `interface Client { fetch: () => string; }`,
+        `const client: Client = { fetch: () => "ok" };`,
+        `function withParam(fetch: (u: string) => string) {`,
+        `  return fetch("/local");`,
+        `}`,
+        `function withLocalVar() {`,
+        `  const fetch = () => "local";`,
+        `  return fetch();`,
+        `}`,
         `export function TeamAdminView() {`,
+        `  const { fetch: customFetch } = client;`,
         `  const res = client.fetch();`,
         `  const msg = "fetch failed";`,
+        `  const fnRef: FetchFn | null = null;`,
+        `  void customFetch; void withParam; void withLocalVar; void fnRef;`,
         `  return <div>{res}{msg}</div>;`,
         `}`,
       ].join("\n"),
@@ -267,7 +309,7 @@ describe("Frontend architecture rule enforcement", () => {
     expect(result.violations).toEqual([]);
   });
 
-  it("enforces FE_ARCH102 on direct, aliased, dynamic zod imports and inline z.<builder> calls", () => {
+  it("enforces FE_ARCH102 on direct, aliased, dynamic, and import-equals zod imports and inline z.<builder> calls", () => {
     const rootDir = createFixtureTree({
       "app/root.tsx": `import { z } from "zod";\nexport const s = z.string();\n`,
       "app/routes/login.tsx": `import * as schemaLib from "zod";\nexport const x = schemaLib;\n`,
@@ -277,6 +319,7 @@ describe("Frontend architecture rule enforcement", () => {
         `export const B = z.coerce.number();`,
       ].join("\n"),
       "app/domains/team/validators.ts": `export async function load() { return import("zod"); }\n`,
+      "app/core/constants/routes.constants.ts": `import zodLib = require("zod");\nexport const ref = zodLib;\n`,
     });
 
     const result = scanTree(rootDir);
@@ -285,24 +328,37 @@ describe("Frontend architecture rule enforcement", () => {
     expect(zodViolations.some((v) => v.file === "app/routes/login.tsx")).toBe(true);
     expect(zodViolations.filter((v) => v.file === "app/core/api/auth.api.ts")).toHaveLength(2);
     expect(zodViolations.some((v) => v.file === "app/domains/team/validators.ts")).toBe(true);
+    expect(zodViolations.some((v) => v.file === "app/core/constants/routes.constants.ts")).toBe(
+      true
+    );
   });
 
-  it("enforces FE_ARCH103 when route_module imports httpClient directly", () => {
+  it("enforces FE_ARCH103 on app_entry and route_module importing httpClient (including Vite ?query/#hash and import-equals)", () => {
     const rootDir = createFixtureTree({
-      "app/routes/admin.team.tsx": [
+      "app/root.tsx": [
         `import { httpRequest } from "~/core/api/httpClient";`,
+        `export default function Root() { void httpRequest; return null; }`,
+      ].join("\n"),
+      "app/routes/admin.team.tsx": [
+        `import { httpRequest } from "~/core/api/httpClient?raw";`,
         `export async function loader() { return httpRequest("/api/team"); }`,
         `export default function Route() { return null; }`,
       ].join("\n"),
       "app/routes/admin.billing.tsx": [
-        `import { httpRequest } from "../core/api/httpClient";`,
+        `import { httpRequest } from "../core/api/httpClient.ts#frag";`,
         `export async function loader() { return httpRequest("/api/billing"); }`,
         `export default function Route() { return null; }`,
+      ].join("\n"),
+      "app/routes.ts": [
+        `import httpClient = require("~/core/api/httpClient");`,
+        `export default [httpClient];`,
       ].join("\n"),
     });
 
     const result = scanTree(rootDir);
     expect(result.violations.map((v) => [v.file, v.rule])).toEqual([
+      ["app/root.tsx", "FE_ARCH103"],
+      ["app/routes.ts", "FE_ARCH103"],
       ["app/routes/admin.billing.tsx", "FE_ARCH103"],
       ["app/routes/admin.team.tsx", "FE_ARCH103"],
     ]);
@@ -416,27 +472,36 @@ describe("Frontend architecture rule enforcement", () => {
     expect(result.violations.some((v) => v.rule === "FE_ARCH101")).toBe(true);
   });
 
-  it("enforces FE_ARCH501 on core_i18n and core_support cross-layer imports", () => {
+  it("enforces FE_ARCH501 on core_i18n and core_support cross-layer and httpClient imports", () => {
     const rootDir = createFixtureTree({
       "app/core/i18n/LocaleContext.tsx": [
         `import { TeamAdminView } from "~/domains/team/TeamAdminView";`,
-        `export const x = TeamAdminView;`,
+        `import { httpRequest } from "../api/httpClient";`,
+        `export const x = { TeamAdminView, httpRequest };`,
       ].join("\n"),
       "app/core/auth/AuthContext.tsx": [
         `import Home from "../../routes/home";`,
-        `export const y = Home;`,
+        `import { httpRequest } from "~/core/api/httpClient";`,
+        `export const y = { Home, httpRequest };`,
       ].join("\n"),
       "app/core/seo/buildMeta.ts": [
         `import { isEmail } from "~/domains/team/validators";`,
         `export const z = isEmail;`,
+      ].join("\n"),
+      "app/core/tenant/tenantHost.ts": [
+        `import { httpRequest } from "../api/httpClient?raw";`,
+        `export const t = httpRequest;`,
       ].join("\n"),
     });
 
     const result = scanTree(rootDir);
     expect(result.violations.map((v) => [v.file, v.rule])).toEqual([
       ["app/core/auth/AuthContext.tsx", "FE_ARCH501"],
+      ["app/core/auth/AuthContext.tsx", "FE_ARCH501"],
+      ["app/core/i18n/LocaleContext.tsx", "FE_ARCH501"],
       ["app/core/i18n/LocaleContext.tsx", "FE_ARCH501"],
       ["app/core/seo/buildMeta.ts", "FE_ARCH501"],
+      ["app/core/tenant/tenantHost.ts", "FE_ARCH501"],
     ]);
   });
 

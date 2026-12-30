@@ -68,7 +68,7 @@ const ROLE_DEFINITIONS = [
     forbidFetch: true,
     forbidZod: true,
     forbidReact: false,
-    forbidHttpClientRule: null,
+    forbidHttpClientRule: "FE_ARCH103",
     forbidImportLayers: [],
     barrel: null,
   },
@@ -164,7 +164,7 @@ const ROLE_DEFINITIONS = [
     forbidFetch: true,
     forbidZod: true,
     forbidReact: false,
-    forbidHttpClientRule: null,
+    forbidHttpClientRule: "FE_ARCH501",
     forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes"] }],
     barrel: null,
   },
@@ -175,7 +175,7 @@ const ROLE_DEFINITIONS = [
     forbidFetch: true,
     forbidZod: true,
     forbidReact: false,
-    forbidHttpClientRule: null,
+    forbidHttpClientRule: "FE_ARCH501",
     forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes"] }],
     barrel: null,
   },
@@ -238,24 +238,31 @@ function getLineNumber(sourceFile, node) {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
 }
 
-function unwrapParentheses(expr) {
+function unwrapExpression(expr) {
   let current = expr;
-  while (ts.isParenthesizedExpression(current)) {
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isTypeAssertionExpression(current)
+  ) {
     current = current.expression;
   }
   return current;
 }
 
 function resolveInternalTarget(relPath, specifier) {
-  if (specifier.startsWith("~/")) {
-    return stripKnownExtension(path.posix.normalize(`app/${specifier.slice(2)}`));
+  const cleanSpecifier = specifier.replace(/[?#].*$/, "");
+  if (cleanSpecifier.startsWith("~/")) {
+    return stripKnownExtension(path.posix.normalize(`app/${cleanSpecifier.slice(2)}`));
   }
-  if (specifier === "app" || specifier.startsWith("app/")) {
-    return stripKnownExtension(path.posix.normalize(specifier));
+  if (cleanSpecifier === "app" || cleanSpecifier.startsWith("app/")) {
+    return stripKnownExtension(path.posix.normalize(cleanSpecifier));
   }
-  if (specifier.startsWith(".")) {
+  if (cleanSpecifier.startsWith(".")) {
     const dir = path.posix.dirname(relPath);
-    return stripKnownExtension(path.posix.normalize(path.posix.join(dir, specifier)));
+    return stripKnownExtension(path.posix.normalize(path.posix.join(dir, cleanSpecifier)));
   }
   return null;
 }
@@ -299,25 +306,315 @@ function isHttpClientTarget(internalTarget) {
 }
 
 function isGlobalFetchAccess(node) {
-  if (
-    ts.isPropertyAccessExpression(node) &&
-    node.name.text === "fetch" &&
-    ts.isIdentifier(node.expression) &&
-    GLOBAL_FETCH_HOSTS.has(node.expression.text)
-  ) {
-    return `${node.expression.text}.fetch`;
+  if (ts.isPropertyAccessExpression(node) && node.name.text === "fetch") {
+    const host = unwrapExpression(node.expression);
+    if (ts.isIdentifier(host) && GLOBAL_FETCH_HOSTS.has(host.text)) {
+      return `${host.text}.fetch`;
+    }
   }
-  if (
-    ts.isElementAccessExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    GLOBAL_FETCH_HOSTS.has(node.expression.text) &&
-    node.argumentExpression &&
-    ts.isStringLiteralLike(node.argumentExpression) &&
-    node.argumentExpression.text === "fetch"
-  ) {
-    return `${node.expression.text}["fetch"]`;
+  if (ts.isElementAccessExpression(node) && node.argumentExpression) {
+    const host = unwrapExpression(node.expression);
+    const arg = unwrapExpression(node.argumentExpression);
+    if (
+      ts.isIdentifier(host) &&
+      GLOBAL_FETCH_HOSTS.has(host.text) &&
+      ts.isStringLiteralLike(arg) &&
+      arg.text === "fetch"
+    ) {
+      return `${host.text}["fetch"]`;
+    }
   }
   return null;
+}
+
+function getPropertyNameText(nameNode) {
+  if (ts.isIdentifier(nameNode) || ts.isStringLiteralLike(nameNode)) {
+    return nameNode.text;
+  }
+  if (ts.isComputedPropertyName(nameNode)) {
+    const expr = unwrapExpression(nameNode.expression);
+    if (ts.isStringLiteralLike(expr)) {
+      return expr.text;
+    }
+  }
+  return null;
+}
+
+function findGlobalFetchDestructuringHost(node) {
+  if (
+    (ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
+    ts.isObjectBindingPattern(node.name) &&
+    node.initializer
+  ) {
+    const init = unwrapExpression(node.initializer);
+    if (ts.isIdentifier(init) && GLOBAL_FETCH_HOSTS.has(init.text)) {
+      const hasFetchBinding = node.name.elements.some((el) => {
+        if (el.propertyName) {
+          return getPropertyNameText(el.propertyName) === "fetch";
+        }
+        return ts.isIdentifier(el.name) && el.name.text === "fetch";
+      });
+      if (hasFetchBinding) {
+        return init.text;
+      }
+    }
+  }
+
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    ts.isObjectLiteralExpression(node.left)
+  ) {
+    const rhs = unwrapExpression(node.right);
+    if (ts.isIdentifier(rhs) && GLOBAL_FETCH_HOSTS.has(rhs.text)) {
+      const hasFetchProp = node.left.properties.some((prop) => {
+        if (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) {
+          return getPropertyNameText(prop.name) === "fetch";
+        }
+        return false;
+      });
+      if (hasFetchProp) {
+        return rhs.text;
+      }
+    }
+  }
+
+  return null;
+}
+
+function collectBindingIdentifiers(bindingName, targetSet) {
+  if (ts.isIdentifier(bindingName)) {
+    targetSet.add(bindingName.text);
+    return;
+  }
+  if (ts.isObjectBindingPattern(bindingName) || ts.isArrayBindingPattern(bindingName)) {
+    for (const element of bindingName.elements) {
+      if (ts.isBindingElement(element)) {
+        collectBindingIdentifiers(element.name, targetSet);
+      }
+    }
+  }
+}
+
+function collectHoistedVarBindings(container, targetSet) {
+  function walk(node) {
+    if (ts.isVariableStatement(node)) {
+      const flags = node.declarationList.flags;
+      const isBlockScoped = Boolean(flags & (ts.NodeFlags.Let | ts.NodeFlags.Const));
+      if (!isBlockScoped) {
+        for (const decl of node.declarationList.declarations) {
+          collectBindingIdentifiers(decl.name, targetSet);
+        }
+      }
+    }
+    if (ts.isFunctionLike(node) && node !== container) {
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  ts.forEachChild(container, walk);
+}
+
+function collectStatementListBindings(statements, targetSet) {
+  for (const stmt of statements) {
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        collectBindingIdentifiers(decl.name, targetSet);
+      }
+    } else if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      targetSet.add(stmt.name.text);
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      targetSet.add(stmt.name.text);
+    } else if (ts.isEnumDeclaration(stmt)) {
+      targetSet.add(stmt.name.text);
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      if (stmt.importClause.name) {
+        targetSet.add(stmt.importClause.name.text);
+      }
+      const named = stmt.importClause.namedBindings;
+      if (named) {
+        if (ts.isNamespaceImport(named)) {
+          targetSet.add(named.name.text);
+        } else if (ts.isNamedImports(named)) {
+          for (const spec of named.elements) {
+            targetSet.add(spec.name.text);
+          }
+        }
+      }
+    } else if (ts.isImportEqualsDeclaration(stmt)) {
+      targetSet.add(stmt.name.text);
+    }
+  }
+}
+
+function createScopeForNode(node) {
+  if (ts.isSourceFile(node)) {
+    const scope = new Set();
+    collectStatementListBindings(node.statements, scope);
+    collectHoistedVarBindings(node, scope);
+    return scope;
+  }
+  if (ts.isBlock(node) || ts.isModuleBlock(node)) {
+    const scope = new Set();
+    collectStatementListBindings(node.statements, scope);
+    return scope;
+  }
+  if (ts.isCaseClause(node) || ts.isDefaultClause(node)) {
+    const scope = new Set();
+    collectStatementListBindings(node.statements, scope);
+    return scope;
+  }
+  if (ts.isFunctionLike(node)) {
+    const scope = new Set();
+    for (const param of node.parameters) {
+      collectBindingIdentifiers(param.name, scope);
+    }
+    if ((ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) && node.name) {
+      scope.add(node.name.text);
+    }
+    if (node.body) {
+      collectHoistedVarBindings(node.body, scope);
+    }
+    return scope;
+  }
+  if (ts.isCatchClause(node)) {
+    const scope = new Set();
+    if (node.variableDeclaration) {
+      collectBindingIdentifiers(node.variableDeclaration.name, scope);
+    }
+    return scope;
+  }
+  if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node)) {
+    const scope = new Set();
+    if (node.initializer && ts.isVariableDeclarationList(node.initializer)) {
+      for (const decl of node.initializer.declarations) {
+        collectBindingIdentifiers(decl.name, scope);
+      }
+    }
+    return scope;
+  }
+  return null;
+}
+
+function isShadowed(identifierName, scopeStack) {
+  for (let i = scopeStack.length - 1; i >= 0; i -= 1) {
+    if (scopeStack[i].has(identifierName)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isInTypePosition(node) {
+  let current = node.parent;
+  while (current) {
+    if (
+      ts.isTypeNode(current) ||
+      ts.isInterfaceDeclaration(current) ||
+      ts.isTypeAliasDeclaration(current) ||
+      ts.isTypeParameterDeclaration(current) ||
+      ts.isPropertySignature(current) ||
+      ts.isMethodSignature(current) ||
+      ts.isIndexSignatureDeclaration(current) ||
+      ts.isCallSignatureDeclaration(current) ||
+      ts.isConstructSignatureDeclaration(current)
+    ) {
+      return true;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
+function isAssignmentTargetObjectLiteral(objLiteral) {
+  let current = objLiteral;
+  while (current.parent) {
+    const parent = current.parent;
+    if (ts.isParenthesizedExpression(parent)) {
+      current = parent;
+      continue;
+    }
+    if (
+      ts.isBinaryExpression(parent) &&
+      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      parent.left === current
+    ) {
+      return true;
+    }
+    if (
+      (ts.isForInStatement(parent) || ts.isForOfStatement(parent)) &&
+      parent.initializer === current
+    ) {
+      return true;
+    }
+    if (ts.isPropertyAssignment(parent) && parent.initializer === current) {
+      current = parent.parent;
+      continue;
+    }
+    if (ts.isArrayLiteralExpression(parent)) {
+      current = parent;
+      continue;
+    }
+    return false;
+  }
+  return false;
+}
+
+function isFreeValueIdentifier(node) {
+  if (!ts.isIdentifier(node)) {
+    return false;
+  }
+  if (isInTypePosition(node)) {
+    return false;
+  }
+  const parent = node.parent;
+  if (!parent) {
+    return false;
+  }
+
+  if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) {
+    const objLiteral = parent.parent;
+    if (ts.isObjectLiteralExpression(objLiteral) && isAssignmentTargetObjectLiteral(objLiteral)) {
+      return false;
+    }
+    return true;
+  }
+
+  if (
+    (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+    (ts.isQualifiedName(parent) && parent.right === node) ||
+    (ts.isPropertyAssignment(parent) && parent.name === node) ||
+    (ts.isMethodDeclaration(parent) && parent.name === node) ||
+    (ts.isPropertyDeclaration(parent) && parent.name === node) ||
+    (ts.isGetAccessorDeclaration(parent) && parent.name === node) ||
+    (ts.isSetAccessorDeclaration(parent) && parent.name === node) ||
+    (ts.isEnumMember(parent) && parent.name === node) ||
+    (ts.isJsxAttribute(parent) && parent.name === node) ||
+    (ts.isJsxOpeningElement(parent) && parent.tagName === node) ||
+    (ts.isJsxClosingElement(parent) && parent.tagName === node) ||
+    (ts.isJsxSelfClosingElement(parent) && parent.tagName === node) ||
+    (ts.isVariableDeclaration(parent) && parent.name === node) ||
+    (ts.isParameter(parent) && parent.name === node) ||
+    (ts.isBindingElement(parent) && (parent.name === node || parent.propertyName === node)) ||
+    (ts.isFunctionDeclaration(parent) && parent.name === node) ||
+    (ts.isFunctionExpression(parent) && parent.name === node) ||
+    (ts.isClassDeclaration(parent) && parent.name === node) ||
+    (ts.isClassExpression(parent) && parent.name === node) ||
+    (ts.isEnumDeclaration(parent) && parent.name === node) ||
+    (ts.isModuleDeclaration(parent) && parent.name === node) ||
+    (ts.isImportClause(parent) && parent.name === node) ||
+    (ts.isNamespaceImport(parent) && parent.name === node) ||
+    (ts.isImportSpecifier(parent) && (parent.name === node || parent.propertyName === node)) ||
+    (ts.isImportEqualsDeclaration(parent) && parent.name === node) ||
+    (ts.isExportSpecifier(parent) && (parent.name === node || parent.propertyName === node)) ||
+    (ts.isNamespaceExport(parent) && parent.name === node) ||
+    (ts.isLabeledStatement(parent) && parent.label === node) ||
+    (ts.isBreakOrContinueStatement(parent) && parent.label === node)
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -486,111 +783,160 @@ export function scanFile(filePath, relPath) {
 
   checkBarrelStatements(sourceFile, context);
 
-  const reportedFetchAccessNodes = new Set();
+  const reportedFetchNodes = new Set();
+  const scopeStack = [];
 
   function visit(node) {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
-      checkModuleSpecifier(node.moduleSpecifier.text, node, context);
-    } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      checkModuleSpecifier(node.moduleSpecifier.text, node, context);
-    } else if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteralLike(node.argument.literal)
-    ) {
-      checkModuleSpecifier(node.argument.literal.text, node, context);
-    } else if (ts.isCallExpression(node)) {
-      // Dynamic import("...")
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-        const firstArg = node.arguments[0];
-        if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          checkModuleSpecifier(firstArg.text, node, context);
+    const newScope = createScopeForNode(node);
+    if (newScope) {
+      scopeStack.push(newScope);
+    }
+
+    try {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
+        checkModuleSpecifier(node.moduleSpecifier.text, node, context);
+      } else if (
+        ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference)
+      ) {
+        const refExpr = unwrapExpression(node.moduleReference.expression);
+        if (ts.isStringLiteralLike(refExpr)) {
+          checkModuleSpecifier(refExpr.text, node, context);
         }
-      }
-
-      const callee = unwrapParentheses(node.expression);
-
-      // CommonJS require("...")
-      if (ts.isIdentifier(callee) && callee.text === "require") {
-        const firstArg = node.arguments[0];
-        if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          checkModuleSpecifier(firstArg.text, node, context);
+      } else if (
+        ts.isExportDeclaration(node) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteralLike(node.moduleSpecifier)
+      ) {
+        checkModuleSpecifier(node.moduleSpecifier.text, node, context);
+      } else if (
+        ts.isImportTypeNode(node) &&
+        ts.isLiteralTypeNode(node.argument) &&
+        ts.isStringLiteralLike(node.argument.literal)
+      ) {
+        checkModuleSpecifier(node.argument.literal.text, node, context);
+      } else if (ts.isCallExpression(node)) {
+        // Dynamic import("...")
+        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+          const firstArg = node.arguments[0];
+          if (firstArg && ts.isStringLiteralLike(firstArg)) {
+            checkModuleSpecifier(firstArg.text, node, context);
+          }
         }
-      }
 
-      // Direct fetch(...) or global fetch(...) call
-      if (roleDef.forbidFetch) {
-        if (ts.isIdentifier(callee) && callee.text === "fetch") {
-          violations.push({
-            file: normalizedRelPath,
-            line: getLineNumber(sourceFile, node),
-            rule: "FE_ARCH101",
-            role: roleDef.name,
-            message: `Direct fetch() call is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
-          });
-        } else {
-          const globalFetchLabel = isGlobalFetchAccess(callee);
-          if (globalFetchLabel) {
-            reportedFetchAccessNodes.add(callee);
+        const callee = unwrapExpression(node.expression);
+
+        // CommonJS require("...")
+        if (ts.isIdentifier(callee) && callee.text === "require") {
+          const firstArg = node.arguments[0];
+          if (firstArg && ts.isStringLiteralLike(firstArg)) {
+            checkModuleSpecifier(firstArg.text, node, context);
+          }
+        }
+
+        // Direct fetch(...) or global fetch(...) call
+        if (roleDef.forbidFetch) {
+          if (
+            ts.isIdentifier(callee) &&
+            callee.text === "fetch" &&
+            !isShadowed("fetch", scopeStack)
+          ) {
+            reportedFetchNodes.add(callee);
             violations.push({
               file: normalizedRelPath,
               line: getLineNumber(sourceFile, node),
               rule: "FE_ARCH101",
               role: roleDef.name,
-              message: `Direct ${globalFetchLabel}() call is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
+              message: `Direct fetch() call is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
+            });
+          } else {
+            const globalFetchLabel = isGlobalFetchAccess(callee);
+            if (globalFetchLabel) {
+              reportedFetchNodes.add(callee);
+              violations.push({
+                file: normalizedRelPath,
+                line: getLineNumber(sourceFile, node),
+                rule: "FE_ARCH101",
+                role: roleDef.name,
+                message: `Direct ${globalFetchLabel}() call is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
+              });
+            }
+          }
+        }
+
+        // Inline z.<builder>(...) schema construction
+        if (roleDef.forbidZod && ts.isPropertyAccessExpression(callee)) {
+          const receiver = unwrapExpression(callee.expression);
+          if (
+            ts.isIdentifier(receiver) &&
+            receiver.text === "z" &&
+            ZOD_BUILDER_METHODS.has(callee.name.text)
+          ) {
+            violations.push({
+              file: normalizedRelPath,
+              line: getLineNumber(sourceFile, node),
+              rule: "FE_ARCH102",
+              role: roleDef.name,
+              message: `Inline zod builder "z.${callee.name.text}()" is forbidden in role "${roleDef.name}". Define schemas in app/core/schemas/*.schema.ts.`,
+            });
+          } else if (
+            ts.isPropertyAccessExpression(receiver) &&
+            ts.isIdentifier(unwrapExpression(receiver.expression)) &&
+            unwrapExpression(receiver.expression).text === "z" &&
+            receiver.name.text === "coerce"
+          ) {
+            violations.push({
+              file: normalizedRelPath,
+              line: getLineNumber(sourceFile, node),
+              rule: "FE_ARCH102",
+              role: roleDef.name,
+              message: `Inline zod builder "z.coerce.${callee.name.text}()" is forbidden in role "${roleDef.name}". Define schemas in app/core/schemas/*.schema.ts.`,
+            });
+          }
+        }
+      } else if (roleDef.forbidFetch && !reportedFetchNodes.has(node)) {
+        const globalFetchLabel = isGlobalFetchAccess(node);
+        if (globalFetchLabel) {
+          violations.push({
+            file: normalizedRelPath,
+            line: getLineNumber(sourceFile, node),
+            rule: "FE_ARCH101",
+            role: roleDef.name,
+            message: `Direct reference to ${globalFetchLabel} is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
+          });
+        } else {
+          const destructuredHost = findGlobalFetchDestructuringHost(node);
+          if (destructuredHost) {
+            violations.push({
+              file: normalizedRelPath,
+              line: getLineNumber(sourceFile, node),
+              rule: "FE_ARCH101",
+              role: roleDef.name,
+              message: `Destructuring fetch from ${destructuredHost} is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
+            });
+          } else if (
+            ts.isIdentifier(node) &&
+            node.text === "fetch" &&
+            isFreeValueIdentifier(node) &&
+            !isShadowed("fetch", scopeStack)
+          ) {
+            violations.push({
+              file: normalizedRelPath,
+              line: getLineNumber(sourceFile, node),
+              rule: "FE_ARCH101",
+              role: roleDef.name,
+              message: `Direct reference to global fetch is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
             });
           }
         }
       }
 
-      // Inline z.<builder>(...) schema construction
-      if (roleDef.forbidZod && ts.isPropertyAccessExpression(callee)) {
-        const receiver = unwrapParentheses(callee.expression);
-        if (
-          ts.isIdentifier(receiver) &&
-          receiver.text === "z" &&
-          ZOD_BUILDER_METHODS.has(callee.name.text)
-        ) {
-          violations.push({
-            file: normalizedRelPath,
-            line: getLineNumber(sourceFile, node),
-            rule: "FE_ARCH102",
-            role: roleDef.name,
-            message: `Inline zod builder "z.${callee.name.text}()" is forbidden in role "${roleDef.name}". Define schemas in app/core/schemas/*.schema.ts.`,
-          });
-        } else if (
-          ts.isPropertyAccessExpression(receiver) &&
-          ts.isIdentifier(unwrapParentheses(receiver.expression)) &&
-          unwrapParentheses(receiver.expression).text === "z" &&
-          receiver.name.text === "coerce"
-        ) {
-          violations.push({
-            file: normalizedRelPath,
-            line: getLineNumber(sourceFile, node),
-            rule: "FE_ARCH102",
-            role: roleDef.name,
-            message: `Inline zod builder "z.coerce.${callee.name.text}()" is forbidden in role "${roleDef.name}". Define schemas in app/core/schemas/*.schema.ts.`,
-          });
-        }
-      }
-    } else if (roleDef.forbidFetch && !reportedFetchAccessNodes.has(node)) {
-      const globalFetchLabel = isGlobalFetchAccess(node);
-      if (globalFetchLabel) {
-        violations.push({
-          file: normalizedRelPath,
-          line: getLineNumber(sourceFile, node),
-          rule: "FE_ARCH101",
-          role: roleDef.name,
-          message: `Direct reference to ${globalFetchLabel} is forbidden in role "${roleDef.name}". Route HTTP calls through app/core/api/httpClient.ts.`,
-        });
+      ts.forEachChild(node, visit);
+    } finally {
+      if (newScope) {
+        scopeStack.pop();
       }
     }
-
-    ts.forEachChild(node, visit);
   }
 
   visit(sourceFile);
