@@ -11,6 +11,19 @@ permissions:
   contents: read
 
 jobs:
+  architecture-gate:
+    name: Architecture & File-Role Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Enforce strict frontend file-role & layer boundaries
+        run: npm run arch:check
+
   format-and-lint:
     name: Format & Lint (Prettier + ESLint)
     runs-on: ubuntu-latest

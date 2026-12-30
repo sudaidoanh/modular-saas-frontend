@@ -24,7 +24,8 @@ interface ArchitectureScannerModule {
   scanTree: (rootDir: string, scopes?: string[]) => ScanTreeResult;
 }
 
-const scannerScriptPath = path.resolve(process.cwd(), "scripts", "check-architecture.mjs");
+const REPO_ROOT = path.resolve(process.cwd());
+const scannerScriptPath = path.resolve(REPO_ROOT, "scripts", "check-architecture.mjs");
 const scanner = (await import(pathToFileURL(scannerScriptPath).href)) as ArchitectureScannerModule;
 const { classifyFile, scanFile, scanTree } = scanner;
 
@@ -598,5 +599,17 @@ describe("Frontend architecture scanner CLI and scope handling", () => {
     const res = runScannerCli(["--root", rootDir, "--scope", "app/does-not-exist"]);
     expect(res.status).toBe(2);
     expect(res.stderr).toContain("app/does-not-exist");
+  });
+});
+
+describe("Repository-wide frontend architecture gate", () => {
+  it("passes the full app/ tree with zero architecture violations", () => {
+    const result = scanTree(REPO_ROOT);
+    const formattedViolations = result.violations.map(
+      (v) => `${v.file}:${v.line} [${v.rule}] (${v.role}) ${v.message}`
+    );
+
+    expect(result.filesScanned).toBeGreaterThanOrEqual(65);
+    expect(formattedViolations).toEqual([]);
   });
 });
