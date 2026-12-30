@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { Eye, RotateCcw, Search } from "lucide-react";
 import { commerceApi, generateIdempotencyKey } from "~/core/api/domainApis";
@@ -38,8 +38,8 @@ export function OrdersAdminView() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refundTarget, setRefundTarget] = useState<Order | null>(null);
-  const [refundIdempotencyKey, setRefundIdempotencyKey] = useState("");
   const [refunding, setRefunding] = useState(false);
+  const pendingRefundKeysRef = useRef<Map<string, string>>(new Map());
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -60,8 +60,13 @@ export function OrdersAdminView() {
   function openRefundConfirm(order: Order) {
     setError("");
     setNotice("");
+    if (!pendingRefundKeysRef.current.has(order.id)) {
+      pendingRefundKeysRef.current.set(
+        order.id,
+        generateIdempotencyKey(`order-refund-${order.id}`)
+      );
+    }
     setRefundTarget(order);
-    setRefundIdempotencyKey(generateIdempotencyKey(`order-refund-${order.id}`));
   }
 
   async function confirmQuickRefund() {
@@ -70,6 +75,12 @@ export function OrdersAdminView() {
     if (remainingCents <= 0) {
       setRefundTarget(null);
       return;
+    }
+
+    let idempotencyKey = pendingRefundKeysRef.current.get(refundTarget.id);
+    if (!idempotencyKey) {
+      idempotencyKey = generateIdempotencyKey(`order-refund-${refundTarget.id}`);
+      pendingRefundKeysRef.current.set(refundTarget.id, idempotencyKey);
     }
 
     setRefunding(true);
@@ -84,8 +95,9 @@ export function OrdersAdminView() {
           reason: "Admin full refund",
           restock_items: false,
         },
-        refundIdempotencyKey
+        idempotencyKey
       );
+      pendingRefundKeysRef.current.delete(refundTarget.id);
       setNotice(
         `${t.refundTitle} — ${refundTarget.order_number} (${formatMoney(
           remainingCents,

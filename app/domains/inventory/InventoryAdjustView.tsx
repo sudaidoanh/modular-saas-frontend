@@ -28,7 +28,6 @@ export function InventoryAdjustView() {
   const [mode, setMode] = useState<"target" | "delta">("target");
   const [targetQty, setTargetQty] = useState("");
   const [deltaQty, setDeltaQty] = useState("0");
-  const [notes, setNotes] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     generateIdempotencyKey("inventory-adjust")
   );
@@ -272,23 +271,6 @@ export function InventoryAdjustView() {
               />
             </div>
           )}
-
-          <div>
-            <label htmlFor="adjust-notes" className="mb-1 block text-xs font-medium text-stone-700">
-              {t.inventoryNotesLabel}
-            </label>
-            <input
-              id="adjust-notes"
-              type="text"
-              value={notes}
-              onChange={(e) => {
-                setNotes(e.target.value);
-                resetKey();
-              }}
-              placeholder="Cycle count reconciliation memo (optional)"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-            />
-          </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
             <Link

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "~/core/api/httpClient";
@@ -267,29 +267,54 @@ describe("OrdersAdminView & OrderDetailView", () => {
     expect(screen.getByTestId("order-refunded-ord-partial")).toHaveTextContent("$35.00");
   });
 
-  it("gates list quick-refund behind ConfirmDangerModal and sends Idempotency-Key", async () => {
+  it("gates list quick-refund behind ConfirmDangerModal, cancels safely, and reuses the same Idempotency-Key across retry after failure", async () => {
+    mockRefundOrder.mockRejectedValueOnce(new Error("Gateway timeout"));
+
     renderOrdersList();
 
     expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
     expect(mockRefundOrder).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
+    // (a) Cancelling ConfirmDangerModal must NOT invoke refundOrder
+    fireEvent.click(within(dialog).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockRefundOrder).not.toHaveBeenCalled();
+
+    // First attempt fails with transient timeout
+    fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm Refund" })
+    );
+
+    expect(await screen.findByText("Gateway timeout")).toBeInTheDocument();
+    expect(mockRefundOrder).toHaveBeenCalledTimes(1);
+    const firstAttemptKey = mockRefundOrder.mock.calls[0][3] as string;
+    expect(firstAttemptKey).toMatch(/^order-refund-ord-paid-/);
+
+    // (b) Reopening modal and retrying MUST reuse the exact same Idempotency-Key
+    fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm Refund" })
+    );
 
     await waitFor(() => {
-      expect(mockRefundOrder).toHaveBeenCalledWith(
-        "test-jwt-token",
-        "ord-paid",
-        {
-          amount_cents: 10000,
-          reason: "Admin full refund",
-          restock_items: false,
-        },
-        expect.stringMatching(/^order-refund-ord-paid-/)
-      );
+      expect(mockRefundOrder).toHaveBeenCalledTimes(2);
     });
+    expect(mockRefundOrder).toHaveBeenNthCalledWith(
+      2,
+      "test-jwt-token",
+      "ord-paid",
+      {
+        amount_cents: 10000,
+        reason: "Admin full refund",
+        restock_items: false,
+      },
+      firstAttemptKey
+    );
     expect(await screen.findByTestId("orders-notice")).toHaveTextContent("ORD-1001");
   });
 
