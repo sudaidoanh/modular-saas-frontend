@@ -1,11 +1,26 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Button,
+  Center,
+  Container,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { teamApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, ASSIGNABLE_ROLES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TeamMember } from "~/core/schemas";
+import { StatusBadge, translateEnum } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function TeamMemberEditView() {
@@ -63,104 +78,114 @@ export function TeamMemberEditView() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <Link
-          to={APP_ROUTES.ADMIN_TEAM}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold text-stone-900">{t.editTeamMemberTitle}</h1>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
-      ) : !member ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.recordNotFound}
-        </div>
-      ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <div className="rounded-lg border border-stone-100 bg-stone-50 p-3.5">
-            <p className="text-sm font-semibold text-stone-900">{member.full_name}</p>
-            <p className="font-mono text-xs text-stone-500">{member.email}</p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="member-edit-role"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Role
-              </label>
-              <select
-                id="member-edit-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
-              >
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="member-edit-branch"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.branchScopeBadge}
-              </label>
-              <select
-                id="member-edit-branch"
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
-              >
-                <option value="">{t.teamScopeAllBranches}</option>
-                {dashboard.branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
+    <Container size="sm" px={0}>
+      <Stack gap="lg">
+        <Stack gap={6}>
+          <div>
+            <Button
+              component={Link}
               to={APP_ROUTES.ADMIN_TEAM}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              variant="subtle"
+              color="gray"
+              size="compact-xs"
+              leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-team-member-edit"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : t.actionSave}
-            </button>
+              {t.backToList}
+            </Button>
           </div>
-        </form>
-      )}
-    </div>
+          <Title order={1} size="h2">
+            {t.editTeamMemberTitle}
+          </Title>
+        </Stack>
+
+        {error && (
+          <Alert color="red" variant="light" radius="md">
+            {error}
+          </Alert>
+        )}
+
+        {loading ? (
+          <Paper withBorder radius="md" p="xl">
+            <Center>
+              <Text size="xs" c="dimmed">
+                {t.loadingRecord}
+              </Text>
+            </Center>
+          </Paper>
+        ) : !member ? (
+          <Paper withBorder radius="md" p="xl">
+            <Center>
+              <Text size="xs" c="dimmed">
+                {t.recordNotFound}
+              </Text>
+            </Center>
+          </Paper>
+        ) : (
+          <Paper withBorder radius="md" p="lg">
+            <form onSubmit={handleSubmit}>
+              <Stack gap="md">
+                <Paper withBorder radius="md" p="sm">
+                  <Group justify="space-between" wrap="wrap" gap="xs">
+                    <div>
+                      <Text size="sm" fw={600}>
+                        {member.full_name}
+                      </Text>
+                      <Text size="xs" ff="monospace" c="dimmed">
+                        {member.email}
+                      </Text>
+                    </div>
+                    <StatusBadge value={member.role} kind="role" size="sm" />
+                  </Group>
+                </Paper>
+
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                  <NativeSelect
+                    id="member-edit-role"
+                    label={t.colRole}
+                    value={role}
+                    onChange={(e) => setRole(e.currentTarget.value)}
+                    data={ASSIGNABLE_ROLES.map((r) => ({
+                      value: r,
+                      label: translateEnum(r, t),
+                    }))}
+                  />
+
+                  <NativeSelect
+                    id="member-edit-branch"
+                    label={t.branchScopeBadge}
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.currentTarget.value)}
+                    data={[
+                      { value: "", label: t.teamScopeAllBranches },
+                      ...dashboard.branches.map((branch) => ({
+                        value: branch.id,
+                        label: branch.name,
+                      })),
+                    ]}
+                  />
+                </SimpleGrid>
+
+                <Divider />
+
+                <Group justify="flex-end" gap="xs">
+                  <Button component={Link} to={APP_ROUTES.ADMIN_TEAM} variant="default" size="xs">
+                    {t.actionCancel}
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={saving}
+                    disabled={saving}
+                    data-testid="submit-team-member-edit"
+                    size="xs"
+                  >
+                    {saving ? t.saving : t.actionSave}
+                  </Button>
+                </Group>
+              </Stack>
+            </form>
+          </Paper>
+        )}
+      </Stack>
+    </Container>
   );
 }

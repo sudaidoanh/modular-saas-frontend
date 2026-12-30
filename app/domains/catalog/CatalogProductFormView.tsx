@@ -1,5 +1,20 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { commerceApi, generateIdempotencyKey, isConflictError } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -140,101 +155,103 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
   const bind =
     (setter: (v: string) => void) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-      setter(e.target.value);
+      setter(e.currentTarget.value);
       resetCreateKey();
     };
 
+  const branchOptions = [
+    { value: "", label: t.allBranches },
+    ...dashboard.branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
+  ];
+
+  const categoryOptions = [
+    { value: "", label: t.fieldNoCategory },
+    ...categories.map((c) => ({ value: c.id, label: c.name })),
+  ];
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
+    <Stack gap="lg" maw={768} mx="auto">
+      <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+        <Stack gap={6}>
+          <Button
+            component={Link}
             to={APP_ROUTES.ADMIN_CATALOG}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+            variant="subtle"
+            color="gray"
+            size="compact-xs"
+            px={0}
+            w="fit-content"
+            leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-stone-900">
+            {t.backToList}
+          </Button>
+          <Title order={1} size="h3">
             {mode === "create" ? t.createProductTitle : t.editProductTitle}
-          </h1>
-        </div>
+          </Title>
+        </Stack>
         {mode === "edit" && (
-          <span
+          <Badge
             data-testid="product-form-version"
-            className="rounded-lg bg-teal-50 px-3 py-1 font-mono text-xs font-semibold text-teal-800"
+            variant="light"
+            color="teal"
+            ff="monospace"
+            size="md"
           >
             {t.versionLockLabel}: v{versionLock}
-          </span>
+          </Badge>
         )}
-      </div>
+      </Group>
 
       {staleConflict && <StaleVersionBanner onReload={loadRecord} reloading={loading} />}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder p="xl" radius="md" ta="center">
+          <Text size="xs" c="dimmed">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="product-sku"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                SKU
-              </label>
-              <input
+        <Paper component="form" onSubmit={handleSubmit} withBorder p="lg" radius="md">
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <TextInput
                 id="product-sku"
+                label={t.colSku}
                 value={sku}
                 onChange={bind(setSku)}
                 placeholder="SKU-001"
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                withAsterisk={false}
+                size="xs"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="product-name"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Product Name
-              </label>
-              <input
+              <TextInput
                 id="product-name"
+                label={t.fieldProductName}
                 value={name}
                 onChange={bind(setName)}
                 placeholder="Single Origin Reserve"
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                withAsterisk={false}
+                size="xs"
               />
-            </div>
+            </SimpleGrid>
 
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="product-description"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Description
-              </label>
-              <textarea
-                id="product-description"
-                rows={3}
-                value={description}
-                onChange={bind(setDescription)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
+            <Textarea
+              id="product-description"
+              label={t.colDescription}
+              rows={3}
+              value={description}
+              onChange={bind(setDescription)}
+              size="xs"
+            />
 
             <ImageUrlField
               inputId="product-image-url"
@@ -242,7 +259,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               value={imageUrl}
               fallbackUrl={CURATED_IMAGES.PRODUCT_COAT}
               placeholder="/images/product-coat.svg"
-              alt={name || "Product preview"}
+              alt={name || t.fieldProductName}
               previewTestId="product-image-preview"
               errorTestId="product-image-url-error"
               error={imageUrlError}
@@ -254,158 +271,108 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               }}
             />
 
-            <div>
-              <label
-                htmlFor="product-branch"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.branchLabel}
-              </label>
-              <select
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <NativeSelect
                 id="product-branch"
+                label={t.branchLabel}
                 value={branchId}
                 onChange={bind(setBranchId)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
-              >
-                <option value="">{t.allBranches}</option>
-                {dashboard.branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.code})
-                  </option>
-                ))}
-              </select>
-            </div>
+                data={branchOptions}
+                size="xs"
+              />
 
-            <div>
-              <label
-                htmlFor="product-category"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Category
-              </label>
-              <select
+              <NativeSelect
                 id="product-category"
+                label={t.colCategory}
                 value={categoryId}
                 onChange={bind(setCategoryId)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
-              >
-                <option value="">No category</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                data={categoryOptions}
+                size="xs"
+              />
 
-            <div>
-              <label
-                htmlFor="product-price"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.catalogPriceLabel}
-              </label>
-              <input
+              <TextInput
                 id="product-price"
                 type="number"
                 step="0.01"
                 min="0"
+                label={t.catalogPriceLabel}
                 value={priceDollars}
                 onChange={bind(setPriceDollars)}
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                withAsterisk={false}
+                size="xs"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="product-stock"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.catalogStockLabel}
-              </label>
-              <input
+              <TextInput
                 id="product-stock"
                 type="number"
                 min="0"
                 step="1"
+                label={t.catalogStockLabel}
                 value={stockQty}
                 onChange={bind(setStockQty)}
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                withAsterisk={false}
+                size="xs"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="product-seo-title"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.seoTitleLabel}
-              </label>
-              <input
+              <TextInput
                 id="product-seo-title"
+                label={t.seoTitleLabel}
                 value={seoTitle}
                 onChange={bind(setSeoTitle)}
-                placeholder="Optional SEO title"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                size="xs"
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="product-seo-description"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.seoDescLabel}
-              </label>
-              <input
+              <TextInput
                 id="product-seo-description"
+                label={t.seoDescLabel}
                 value={seoDescription}
                 onChange={bind(setSeoDescription)}
-                placeholder="Optional SEO description"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                size="xs"
               />
-            </div>
-          </div>
+            </SimpleGrid>
 
-          <LocalizedFieldsInput
-            value={translations}
-            onChange={(next) => {
-              setTranslations(next);
-              resetCreateKey();
-            }}
-            fields={[
-              { key: "name", label: "Product Name", placeholder: name },
-              {
-                key: "description",
-                label: "Description",
-                multiline: true,
-                placeholder: description,
-              },
-              { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
-              { key: "seo_description", label: t.seoDescLabel, placeholder: seoDescription },
-            ]}
-          />
+            <LocalizedFieldsInput
+              value={translations}
+              onChange={(next) => {
+                setTranslations(next);
+                resetCreateKey();
+              }}
+              fields={[
+                { key: "name", label: t.fieldProductName, placeholder: name },
+                {
+                  key: "description",
+                  label: t.colDescription,
+                  multiline: true,
+                  placeholder: description,
+                },
+                { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
+                { key: "seo_description", label: t.seoDescLabel, placeholder: seoDescription },
+              ]}
+            />
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
-              to={APP_ROUTES.ADMIN_CATALOG}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-product-form"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : mode === "create" ? t.addProduct : t.actionSave}
-            </button>
-          </div>
-        </form>
+            <Divider />
+
+            <Group justify="flex-end" gap="xs" wrap="wrap">
+              <Button component={Link} to={APP_ROUTES.ADMIN_CATALOG} variant="default" size="xs">
+                {t.actionCancel}
+              </Button>
+              <Button
+                type="submit"
+                size="xs"
+                loading={saving}
+                disabled={saving}
+                data-testid="submit-product-form"
+              >
+                {saving ? t.saving : mode === "create" ? t.addProduct : t.actionSave}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

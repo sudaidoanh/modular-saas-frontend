@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { IsolationProofCard } from "~/domains/isolation/IsolationProofView";
 
@@ -41,6 +42,6 @@ describe("IsolationProofCard", () => {
     expect(screen.getByText("company_kuro_group")).toBeInTheDocument();
     expect(screen.getByText("app_runtime")).toBeInTheDocument();
     expect(screen.getByText("0 rows")).toBeInTheDocument();
-    expect(screen.getAllByText("FORCED")).toHaveLength(2);
+    expect(screen.getAllByText("FORCE RLS")).toHaveLength(2);
   });
 });

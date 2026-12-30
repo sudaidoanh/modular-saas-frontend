@@ -1,6 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Tabs,
+  Text,
+  Title,
+} from "@mantine/core";
+import { DateInput } from "@mantine/dates";
+import { AlertTriangle, Calendar, CheckCircle2, ShieldAlert } from "lucide-react";
 import { accountingApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PAGINATION, PERMISSIONS } from "~/core/constants";
@@ -108,23 +121,30 @@ export function AccountingLedgerView() {
 
   if (!canRead) {
     return (
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.accountingTitle}</h1>
-          <p className="text-xs text-stone-500">{t.accountingSubtitle}</p>
-        </div>
-        <div
+      <Stack gap="md">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.accountingTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.accountingSubtitle}
+          </Text>
+        </Stack>
+        <Alert
           data-testid="accounting-permission-denied"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950"
+          color="yellow"
+          variant="light"
+          icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <p>
+          <Text size="xs">
             {t.permissionRequiredPrefix}{" "}
-            <span className="font-mono font-semibold">{PERMISSIONS.ACCOUNTING_READ}</span>{" "}
+            <Text span ff="monospace" fw={600}>
+              {PERMISSIONS.ACCOUNTING_READ}
+            </Text>{" "}
             {t.accountingPermissionRequiredSuffix}
-          </p>
-        </div>
-      </div>
+          </Text>
+        </Alert>
+      </Stack>
     );
   }
 
@@ -195,205 +215,187 @@ export function AccountingLedgerView() {
     }
   }
 
-  const tabs: Array<{ id: AccountingTab; label: string; count?: number }> = [
-    { id: "trial_balance", label: t.accountingTabTrialBalance },
-    { id: "pnl", label: t.accountingTabPnL },
-    { id: "balance_sheet", label: t.accountingTabBalanceSheet },
-    { id: "period_locks", label: t.accountingTabPeriodLocks, count: periodLocks.length },
+  const branchOptions = [
+    { value: "", label: t.allBranches },
+    ...dashboard.branches.map((branch) => ({
+      value: branch.id,
+      label: `${branch.name} (${branch.code})`,
+    })),
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.accountingTitle}</h1>
-          <p className="text-xs text-stone-500">{t.accountingSubtitle}</p>
-        </div>
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.accountingTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.accountingSubtitle}
+          </Text>
+        </Stack>
         {data && (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${
-              data.balanced ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-800"
-            }`}
+          <Badge
+            variant="light"
+            color={data.balanced ? "teal" : "red"}
+            size="md"
+            radius="xl"
+            leftSection={
+              data.balanced ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              )
+            }
           >
-            {data.balanced ? (
-              <CheckCircle2 className="h-4 w-4" />
-            ) : (
-              <AlertTriangle className="h-4 w-4" />
-            )}
             {data.balanced ? t.accountingBalanced : t.accountingUnbalanced}
-          </span>
+          </Badge>
         )}
-      </div>
+      </Group>
 
-      <section className="grid items-end gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-3">
-        <div>
-          <label
-            htmlFor="accounting-filter-branch"
-            className="mb-1 block text-[11px] font-medium text-stone-600"
-          >
-            {t.branchLabel}
-          </label>
-          <select
+      <Paper withBorder p="md">
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+          <NativeSelect
             id="accounting-filter-branch"
             data-testid="accounting-filter-branch"
+            size="xs"
+            label={t.branchLabel}
             value={filterBranchId}
+            data={branchOptions}
             onChange={(e) => {
-              setFilterBranchId(e.target.value);
+              setFilterBranchId(e.currentTarget.value);
               setJournalsPage(1);
               resetJournalKey();
             }}
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-          >
-            <option value="">{t.allBranches}</option>
-            {dashboard.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name} ({branch.code})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label
-            htmlFor="accounting-filter-date-from"
-            className="mb-1 block text-[11px] font-medium text-stone-600"
-          >
-            Date From
-          </label>
-          <input
+          />
+          <DateInput
             id="accounting-filter-date-from"
             data-testid="accounting-filter-date-from"
-            type="date"
-            value={dateFrom}
-            onChange={(e) => {
-              setDateFrom(e.target.value);
+            size="xs"
+            label={t.fieldDateFrom}
+            valueFormat="YYYY-MM-DD"
+            placeholder="YYYY-MM-DD"
+            clearable
+            leftSection={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}
+            value={dateFrom || null}
+            onChange={(val) => {
+              setDateFrom(val ?? "");
               setJournalsPage(1);
             }}
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
           />
-        </div>
-        <div>
-          <label
-            htmlFor="accounting-filter-date-to"
-            className="mb-1 block text-[11px] font-medium text-stone-600"
-          >
-            Date To
-          </label>
-          <input
+          <DateInput
             id="accounting-filter-date-to"
             data-testid="accounting-filter-date-to"
-            type="date"
-            value={dateTo}
-            onChange={(e) => {
-              setDateTo(e.target.value);
+            size="xs"
+            label={t.fieldDateTo}
+            valueFormat="YYYY-MM-DD"
+            placeholder="YYYY-MM-DD"
+            clearable
+            leftSection={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}
+            value={dateTo || null}
+            onChange={(val) => {
+              setDateTo(val ?? "");
               setJournalsPage(1);
             }}
-            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
           />
-        </div>
-      </section>
-
-      <div
-        role="tablist"
-        aria-label="Accounting Reports"
-        className="flex flex-wrap gap-2 border-b border-stone-200 pb-2"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                isActive
-                  ? "bg-stone-900 text-white"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              {tab.label}
-              {tab.count !== undefined && tab.count > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                    isActive ? "bg-white/20 text-white" : "bg-stone-100 text-stone-600"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        </SimpleGrid>
+      </Paper>
 
       {msg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-          {msg}
-        </div>
+        <Alert color="teal" variant="light">
+          <Text size="xs">{msg}</Text>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
+        <Alert color="red" variant="light">
+          <Text size="xs">{error}</Text>
+        </Alert>
       )}
 
-      {activeTab === "trial_balance" && data && (
-        <AccountingTrialBalancePanel
-          data={data}
-          journals={journals}
-          journalsTotal={journalsTotal}
-          journalsPage={journalsPage}
-          journalsPageSize={journalsPageSize}
-          canWrite={canWrite}
-          description={description}
-          debitAccount={debitAccount}
-          creditAccount={creditAccount}
-          amountDollars={amountDollars}
-          onDescriptionChange={(v) => {
-            setDescription(v);
-            resetJournalKey();
-          }}
-          onDebitAccountChange={(v) => {
-            setDebitAccount(v);
-            resetJournalKey();
-          }}
-          onCreditAccountChange={(v) => {
-            setCreditAccount(v);
-            resetJournalKey();
-          }}
-          onAmountDollarsChange={(v) => {
-            setAmountDollars(v);
-            resetJournalKey();
-          }}
-          onJournalsPageChange={setJournalsPage}
-          onJournalsPageSizeChange={(nextSize) => {
-            setJournalsPageSize(nextSize);
-            setJournalsPage(1);
-          }}
-          onPostManual={postManual}
-        />
-      )}
+      <Tabs
+        value={activeTab}
+        onChange={(val) => {
+          if (val) setActiveTab(val as AccountingTab);
+        }}
+        keepMounted={false}
+      >
+        <Tabs.List aria-label={t.accountingTitle}>
+          <Tabs.Tab value="trial_balance">{t.accountingTabTrialBalance}</Tabs.Tab>
+          <Tabs.Tab value="pnl">{t.accountingTabPnL}</Tabs.Tab>
+          <Tabs.Tab value="balance_sheet">{t.accountingTabBalanceSheet}</Tabs.Tab>
+          <Tabs.Tab
+            value="period_locks"
+            rightSection={
+              periodLocks.length > 0 ? (
+                <Badge size="xs" variant="light" circle>
+                  {periodLocks.length}
+                </Badge>
+              ) : undefined
+            }
+          >
+            {t.accountingTabPeriodLocks}
+          </Tabs.Tab>
+        </Tabs.List>
 
-      {activeTab === "pnl" && statements && (
-        <AccountingStatementsPanel mode="pnl" statements={statements} />
-      )}
+        <Tabs.Panel value="trial_balance" pt="md">
+          {data && (
+            <AccountingTrialBalancePanel
+              data={data}
+              journals={journals}
+              journalsTotal={journalsTotal}
+              journalsPage={journalsPage}
+              journalsPageSize={journalsPageSize}
+              canWrite={canWrite}
+              description={description}
+              debitAccount={debitAccount}
+              creditAccount={creditAccount}
+              amountDollars={amountDollars}
+              onDescriptionChange={(v) => {
+                setDescription(v);
+                resetJournalKey();
+              }}
+              onDebitAccountChange={(v) => {
+                setDebitAccount(v);
+                resetJournalKey();
+              }}
+              onCreditAccountChange={(v) => {
+                setCreditAccount(v);
+                resetJournalKey();
+              }}
+              onAmountDollarsChange={(v) => {
+                setAmountDollars(v);
+                resetJournalKey();
+              }}
+              onJournalsPageChange={setJournalsPage}
+              onJournalsPageSizeChange={(nextSize) => {
+                setJournalsPageSize(nextSize);
+                setJournalsPage(1);
+              }}
+              onPostManual={postManual}
+            />
+          )}
+        </Tabs.Panel>
 
-      {activeTab === "balance_sheet" && statements && (
-        <AccountingStatementsPanel mode="balance_sheet" statements={statements} />
-      )}
+        <Tabs.Panel value="pnl" pt="md">
+          {statements && <AccountingStatementsPanel mode="pnl" statements={statements} />}
+        </Tabs.Panel>
 
-      {activeTab === "period_locks" && (
-        <AccountingPeriodsPanel
-          canWrite={canWrite}
-          periodLocks={periodLocks}
-          lockMonth={lockMonth}
-          lockBusy={lockBusy}
-          onLockMonthChange={setLockMonth}
-          onLockPeriod={onLockPeriod}
-          onUnlockPeriod={onUnlockPeriod}
-        />
-      )}
-    </div>
+        <Tabs.Panel value="balance_sheet" pt="md">
+          {statements && <AccountingStatementsPanel mode="balance_sheet" statements={statements} />}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="period_locks" pt="md">
+          <AccountingPeriodsPanel
+            canWrite={canWrite}
+            periodLocks={periodLocks}
+            lockMonth={lockMonth}
+            lockBusy={lockBusy}
+            onLockMonthChange={setLockMonth}
+            onLockPeriod={onLockPeriod}
+            onUnlockPeriod={onUnlockPeriod}
+          />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
   );
 }

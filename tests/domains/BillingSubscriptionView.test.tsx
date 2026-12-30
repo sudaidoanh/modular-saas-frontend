@@ -259,7 +259,10 @@ describe("BillingSubscriptionView", () => {
 
     const overdueBadge = screen.getByTestId("overdue-badge-inv-overdue");
     expect(overdueBadge).toHaveTextContent("Overdue");
-    expect(overdueBadge.className).toContain("red");
+    expect(overdueBadge.querySelector("[data-status-color]")).toHaveAttribute(
+      "data-status-color",
+      "red"
+    );
 
     const payBtn = screen.getByRole("button", { name: "Pay 1% Invoice (Owner)" });
     fireEvent.click(payBtn);

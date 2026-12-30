@@ -1,3 +1,17 @@
+import {
+  ActionIcon,
+  Badge,
+  Button,
+  Checkbox,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { PanelLeft, Plus, Trash2 } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -16,6 +30,19 @@ export interface LayoutMenusPanelProps {
   onShowStorefrontSidebarChange: (next: boolean) => void;
   onStorefrontSidebarChange: (next: SidebarItem[]) => void;
   onPanelsChange: (next: DashboardPanel[]) => void;
+}
+
+const MONO_STYLE = {
+  input: {
+    fontFamily: "var(--mantine-font-family-monospace)",
+    fontSize: "var(--mantine-font-size-xs)",
+  },
+};
+
+const FLEX_STYLE = { flex: 1, minWidth: 0 };
+
+function patchAt<T>(items: T[], idx: number, patch: Partial<T>): T[] {
+  return items.map((item, i) => (i === idx ? { ...item, ...patch } : item));
 }
 
 export function LayoutMenusPanel({
@@ -43,229 +70,250 @@ export function LayoutMenusPanel({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2">
-            <PanelLeft className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-            <div>
-              <h2 className="text-sm font-semibold text-stone-900">{t.storefrontSidebarTitle}</h2>
-              <p className="text-xs text-stone-500">{t.storefrontSidebarHint}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700">
-              <input
-                type="checkbox"
+    <Stack gap="lg">
+      <Paper withBorder radius="md" p="lg" component="section">
+        <Stack gap="sm">
+          <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
+            <Group gap="xs" align="flex-start" wrap="nowrap">
+              <PanelLeft className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
+              <div>
+                <Title order={2} size="sm">
+                  {t.storefrontSidebarTitle}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {t.storefrontSidebarHint}
+                </Text>
+              </div>
+            </Group>
+            <Group gap="md" wrap="wrap">
+              <Checkbox
+                size="xs"
+                label={t.showStorefrontSidebarLabel}
                 checked={showStorefrontSidebar}
-                onChange={(e) => onShowStorefrontSidebarChange(e.target.checked)}
+                onChange={(e) => onShowStorefrontSidebarChange(e.currentTarget.checked)}
               />
-              {t.showStorefrontSidebarLabel}
-            </label>
-            <button
-              type="button"
-              onClick={addStorefrontSidebarItem}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <Plus className="h-3 w-3" /> {t.addSidebarItemBtn}
-            </button>
-          </div>
-        </div>
-
-        {storefrontSidebar.length > 0 && (
-          <div className="grid gap-2 md:grid-cols-2">
-            {storefrontSidebar.map((item, idx) => (
-              <div key={item.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  aria-label={`Enable ${item.label || item.id}`}
-                  checked={item.enabled}
-                  onChange={(e) =>
-                    onStorefrontSidebarChange(
-                      storefrontSidebar.map((x, i) =>
-                        i === idx ? { ...x, enabled: e.target.checked } : x
-                      )
-                    )
-                  }
-                />
-                <input
-                  aria-label={`Sidebar label ${idx + 1}`}
-                  value={item.label}
-                  onChange={(e) =>
-                    onStorefrontSidebarChange(
-                      storefrontSidebar.map((x, i) =>
-                        i === idx ? { ...x, label: e.target.value } : x
-                      )
-                    )
-                  }
-                  className="w-1/2 rounded border border-stone-300 px-2.5 py-1 text-xs"
-                />
-                <input
-                  aria-label={`Sidebar path ${idx + 1}`}
-                  value={item.path}
-                  onChange={(e) =>
-                    onStorefrontSidebarChange(
-                      storefrontSidebar.map((x, i) =>
-                        i === idx ? { ...x, path: e.target.value } : x
-                      )
-                    )
-                  }
-                  className="w-1/2 rounded border border-stone-300 px-2.5 py-1 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove ${item.label || item.id}`}
-                  onClick={() =>
-                    onStorefrontSidebarChange(storefrontSidebar.filter((_, i) => i !== idx))
-                  }
-                  className="text-stone-400 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-stone-900">Custom Storefront Menu</h2>
-          <button
-            type="button"
-            onClick={() => onMenuChange([...menu, { label: "New Link", href: "#catalog" }])}
-            className="inline-flex items-center gap-1 rounded border border-stone-300 px-2 py-1 text-xs"
-          >
-            <Plus className="h-3 w-3" /> Add
-          </button>
-        </div>
-        <div className="grid gap-2 md:grid-cols-2">
-          {menu.map((m, idx) => (
-            <div key={idx} className="flex gap-2">
-              <input
-                value={m.label}
-                onChange={(e) =>
-                  onMenuChange(
-                    menu.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x))
-                  )
-                }
-                className="w-1/2 rounded border border-stone-300 px-2.5 py-1 text-xs"
-              />
-              <input
-                value={m.href}
-                onChange={(e) =>
-                  onMenuChange(menu.map((x, i) => (i === idx ? { ...x, href: e.target.value } : x)))
-                }
-                className="w-1/2 rounded border border-stone-300 px-2.5 py-1 font-mono text-xs"
-              />
-              <button
+              <Button
                 type="button"
-                onClick={() => onMenuChange(menu.filter((_, i) => i !== idx))}
-                className="text-stone-400 hover:text-red-600"
+                variant="default"
+                size="xs"
+                leftSection={<Plus className="h-3 w-3" aria-hidden="true" />}
+                onClick={addStorefrontSidebarItem}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
+                {t.addSidebarItemBtn}
+              </Button>
+            </Group>
+          </Group>
 
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-2">
-        <h2 className="text-sm font-semibold text-stone-900">Custom Homepage Sections</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          {blocks.map((b, idx) => (
-            <div
-              key={b.id}
-              className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3"
+          {storefrontSidebar.length > 0 && (
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs">
+              {storefrontSidebar.map((item, idx) => (
+                <Group key={item.id} gap="xs" wrap="nowrap">
+                  <Checkbox
+                    size="xs"
+                    aria-label={`Enable ${item.label || item.id}`}
+                    checked={item.enabled}
+                    onChange={(e) =>
+                      onStorefrontSidebarChange(
+                        patchAt(storefrontSidebar, idx, { enabled: e.currentTarget.checked })
+                      )
+                    }
+                  />
+                  <TextInput
+                    size="xs"
+                    aria-label={`Sidebar label ${idx + 1}`}
+                    value={item.label}
+                    onChange={(e) =>
+                      onStorefrontSidebarChange(
+                        patchAt(storefrontSidebar, idx, { label: e.currentTarget.value })
+                      )
+                    }
+                    style={FLEX_STYLE}
+                  />
+                  <TextInput
+                    size="xs"
+                    aria-label={`Sidebar path ${idx + 1}`}
+                    value={item.path}
+                    onChange={(e) =>
+                      onStorefrontSidebarChange(
+                        patchAt(storefrontSidebar, idx, { path: e.currentTarget.value })
+                      )
+                    }
+                    style={FLEX_STYLE}
+                    styles={MONO_STYLE}
+                  />
+                  <ActionIcon
+                    type="button"
+                    variant="subtle"
+                    color="red"
+                    size="sm"
+                    aria-label={`Remove ${item.label || item.id}`}
+                    onClick={() =>
+                      onStorefrontSidebarChange(storefrontSidebar.filter((_, i) => i !== idx))
+                    }
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </ActionIcon>
+                </Group>
+              ))}
+            </SimpleGrid>
+          )}
+        </Stack>
+      </Paper>
+
+      <Paper withBorder radius="md" p="lg" component="section">
+        <Stack gap="sm">
+          <Group justify="space-between" align="center" gap="sm">
+            <Title order={2} size="sm">
+              {t.builderCustomStorefrontMenu}
+            </Title>
+            <Button
+              type="button"
+              variant="default"
+              size="xs"
+              leftSection={<Plus className="h-3 w-3" aria-hidden="true" />}
+              onClick={() => onMenuChange([...menu, { label: "New Link", href: "#catalog" }])}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-stone-600">{b.type}</span>
-                <input
-                  type="checkbox"
-                  checked={b.enabled}
+              {t.builderAddBtn}
+            </Button>
+          </Group>
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs">
+            {menu.map((m, idx) => (
+              <Group key={idx} gap="xs" wrap="nowrap">
+                <TextInput
+                  size="xs"
+                  value={m.label}
                   onChange={(e) =>
-                    onBlocksChange(
-                      blocks.map((x, i) => (i === idx ? { ...x, enabled: e.target.checked } : x))
-                    )
+                    onMenuChange(patchAt(menu, idx, { label: e.currentTarget.value }))
+                  }
+                  style={FLEX_STYLE}
+                />
+                <TextInput
+                  size="xs"
+                  value={m.href}
+                  onChange={(e) =>
+                    onMenuChange(patchAt(menu, idx, { href: e.currentTarget.value }))
+                  }
+                  style={FLEX_STYLE}
+                  styles={MONO_STYLE}
+                />
+                <ActionIcon
+                  type="button"
+                  variant="subtle"
+                  color="red"
+                  size="sm"
+                  aria-label={`Remove ${m.label || idx}`}
+                  onClick={() => onMenuChange(menu.filter((_, i) => i !== idx))}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </ActionIcon>
+              </Group>
+            ))}
+          </SimpleGrid>
+        </Stack>
+      </Paper>
+
+      <Paper withBorder radius="md" p="lg" component="section">
+        <Stack gap="sm">
+          <Title order={2} size="sm">
+            {t.builderCustomHomepageSections}
+          </Title>
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="sm">
+            {blocks.map((b, idx) => (
+              <Paper key={b.id} withBorder radius="sm" p="sm">
+                <Stack gap="xs">
+                  <Group justify="space-between" align="center">
+                    <Badge variant="light" color="gray" size="xs" ff="monospace">
+                      {b.type}
+                    </Badge>
+                    <Checkbox
+                      size="xs"
+                      aria-label={`Enable ${b.type}`}
+                      checked={b.enabled}
+                      onChange={(e) =>
+                        onBlocksChange(patchAt(blocks, idx, { enabled: e.currentTarget.checked }))
+                      }
+                    />
+                  </Group>
+                  <TextInput
+                    size="xs"
+                    value={b.title}
+                    onChange={(e) =>
+                      onBlocksChange(patchAt(blocks, idx, { title: e.currentTarget.value }))
+                    }
+                  />
+                  <Textarea
+                    size="xs"
+                    rows={2}
+                    value={b.subtitle}
+                    onChange={(e) =>
+                      onBlocksChange(patchAt(blocks, idx, { subtitle: e.currentTarget.value }))
+                    }
+                  />
+                </Stack>
+              </Paper>
+            ))}
+          </SimpleGrid>
+        </Stack>
+      </Paper>
+
+      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
+        <Paper withBorder radius="md" p="lg" component="section">
+          <Stack gap="xs">
+            <Title order={2} size="sm" mb={4}>
+              {t.builderCustomAdminSidebar}
+            </Title>
+            {sidebar.map((s, idx) => (
+              <Group key={s.id} gap="xs" wrap="nowrap">
+                <Checkbox
+                  size="xs"
+                  aria-label={`Enable ${s.label || s.id}`}
+                  checked={s.enabled}
+                  disabled={s.id === "builder"}
+                  onChange={(e) =>
+                    onSidebarChange(patchAt(sidebar, idx, { enabled: e.currentTarget.checked }))
                   }
                 />
-              </div>
-              <input
-                value={b.title}
-                onChange={(e) =>
-                  onBlocksChange(
-                    blocks.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x))
-                  )
-                }
-                className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium"
-              />
-              <textarea
-                rows={2}
-                value={b.subtitle}
-                onChange={(e) =>
-                  onBlocksChange(
-                    blocks.map((x, i) => (i === idx ? { ...x, subtitle: e.target.value } : x))
-                  )
-                }
-                className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
-              />
-            </div>
-          ))}
-        </div>
-      </section>
+                <TextInput
+                  size="xs"
+                  value={s.label}
+                  onChange={(e) =>
+                    onSidebarChange(patchAt(sidebar, idx, { label: e.currentTarget.value }))
+                  }
+                  style={FLEX_STYLE}
+                />
+              </Group>
+            ))}
+          </Stack>
+        </Paper>
 
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-900">Custom Admin Sidebar</h2>
-        {sidebar.map((s, idx) => (
-          <div key={s.id} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={s.enabled}
-              disabled={s.id === "builder"}
-              onChange={(e) =>
-                onSidebarChange(
-                  sidebar.map((x, i) => (i === idx ? { ...x, enabled: e.target.checked } : x))
-                )
-              }
-            />
-            <input
-              value={s.label}
-              onChange={(e) =>
-                onSidebarChange(
-                  sidebar.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x))
-                )
-              }
-              className="flex-1 rounded border border-stone-300 px-2.5 py-1 text-xs"
-            />
-          </div>
-        ))}
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-900">Custom Dashboard Panels</h2>
-        {panels.map((p, idx) => (
-          <div key={p.id} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={p.enabled}
-              onChange={(e) =>
-                onPanelsChange(
-                  panels.map((x, i) => (i === idx ? { ...x, enabled: e.target.checked } : x))
-                )
-              }
-            />
-            <input
-              value={p.title}
-              onChange={(e) =>
-                onPanelsChange(
-                  panels.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x))
-                )
-              }
-              className="flex-1 rounded border border-stone-300 px-2.5 py-1 text-xs"
-            />
-          </div>
-        ))}
-      </section>
-    </div>
+        <Paper withBorder radius="md" p="lg" component="section">
+          <Stack gap="xs">
+            <Title order={2} size="sm" mb={4}>
+              {t.builderCustomDashboardPanels}
+            </Title>
+            {panels.map((p, idx) => (
+              <Group key={p.id} gap="xs" wrap="nowrap">
+                <Checkbox
+                  size="xs"
+                  aria-label={`Enable ${p.title || p.id}`}
+                  checked={p.enabled}
+                  onChange={(e) =>
+                    onPanelsChange(patchAt(panels, idx, { enabled: e.currentTarget.checked }))
+                  }
+                />
+                <TextInput
+                  size="xs"
+                  value={p.title}
+                  onChange={(e) =>
+                    onPanelsChange(patchAt(panels, idx, { title: e.currentTarget.value }))
+                  }
+                  style={FLEX_STYLE}
+                />
+              </Group>
+            ))}
+          </Stack>
+        </Paper>
+      </SimpleGrid>
+    </Stack>
   );
 }

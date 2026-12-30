@@ -1,3 +1,4 @@
+import { Alert, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
 import { AlertTriangle, MailCheck, RotateCcw } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { RetentionNotice } from "~/core/schemas";
@@ -19,62 +20,89 @@ export function BillingRetentionAlerts({
   if (notices.length === 0) return null;
 
   return (
-    <section
+    <Alert
       data-testid="billing-retention-alerts"
-      className="space-y-3 rounded-xl border border-red-200 bg-red-50/50 p-5"
+      color="red"
+      variant="light"
+      radius="md"
+      icon={<AlertTriangle className="h-4 w-4" aria-hidden="true" />}
+      title={t.retentionAlertsHeading}
     >
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 text-red-600" />
-        <h2 className="text-sm font-semibold text-red-900">{t.retentionAlertsHeading}</h2>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="sm" mt="xs">
         {notices.map((notice) => (
-          <div
+          <Paper
             key={`${notice.scope}-${notice.target_code}`}
+            withBorder
+            radius="md"
+            p="md"
             data-testid={`retention-card-${notice.scope}-${notice.target_code}`}
-            className="flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-white p-4 text-xs"
+            style={{
+              borderColor: "var(--mantine-color-red-4)",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+            }}
           >
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-red-100 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-red-800">
+            <Stack gap={6}>
+              <Group justify="space-between" gap="xs" wrap="wrap">
+                <Group gap={6}>
+                  <Badge color="red" variant="light" size="xs" ff="monospace">
                     {notice.scope === "plan" ? t.retentionScopePlan : t.retentionScopeModule}
-                  </span>
-                  <span className="font-semibold text-stone-900">{notice.target_name}</span>
-                </div>
-                <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-red-800">
+                  </Badge>
+                  <Text size="xs" fw={600}>
+                    {notice.target_name}
+                  </Text>
+                </Group>
+                <Badge color="red" variant="filled" size="xs" ff="monospace">
                   {notice.days_remaining}
                   {t.daysLeftShort}
-                </span>
-              </div>
-              <p className="text-stone-600">
-                <strong>{notice.days_remaining}</strong> {t.retentionDaysRemainingLabel}
-              </p>
-              <p className="font-mono text-[11px] text-stone-500">
+                </Badge>
+              </Group>
+
+              <Text size="xs" c="dimmed">
+                <Text component="strong" span fw={700} c="var(--mantine-color-text)">
+                  {notice.days_remaining}
+                </Text>{" "}
+                {t.retentionDaysRemainingLabel}
+              </Text>
+
+              <Text size="xs" ff="monospace" c="dimmed">
                 {t.retentionPurgeAfterLabel}: {notice.purge_after.slice(0, 10)}
-              </p>
+              </Text>
+
               {notice.warning_email_sent && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
-                  <MailCheck className="h-3 w-3 shrink-0" />
-                  {t.retentionWarningEmailSent}
-                </span>
+                <div>
+                  <Badge
+                    color="yellow"
+                    variant="light"
+                    size="xs"
+                    ff="monospace"
+                    leftSection={<MailCheck className="h-3 w-3" aria-hidden="true" />}
+                  >
+                    {t.retentionWarningEmailSent}
+                  </Badge>
+                </div>
               )}
-            </div>
-            <button
+            </Stack>
+
+            <Button
               type="button"
+              fullWidth
+              mt="sm"
+              size="xs"
+              color="teal"
               disabled={busy}
               data-testid={`retention-restore-${notice.scope}-${notice.target_code}`}
               onClick={() =>
                 notice.scope === "plan" ? onRestorePlan() : onRestoreModule(notice.target_code)
               }
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+              leftSection={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
               {t.retentionRestoreNowBtn}
-            </button>
-          </div>
+            </Button>
+          </Paper>
         ))}
-      </div>
-    </section>
+      </SimpleGrid>
+    </Alert>
   );
 }

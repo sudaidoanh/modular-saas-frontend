@@ -1,7 +1,9 @@
+import { Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { StockTransfer } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface InventoryTransferPanelProps {
   transfers: StockTransfer[];
@@ -20,68 +22,97 @@ export function InventoryTransferPanel({
   onPageChange,
   onPageSizeChange,
 }: InventoryTransferPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   return (
-    <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
-      <h2 className="text-sm font-semibold text-stone-900">
-        {t.inventoryTransfersHistory} ({total})
-      </h2>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="px-3 py-2.5 font-medium">Timestamp</th>
-              <th className="px-3 py-2.5 font-medium">SKU / Product</th>
-              <th className="px-3 py-2.5 font-medium">Route</th>
-              <th className="px-3 py-2.5 font-medium">{t.inventoryQuantity}</th>
-              <th className="px-3 py-2.5 font-medium">Actor</th>
-              <th className="px-3 py-2.5 font-medium">{t.inventoryNotesLabel}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {transfers.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-stone-500">
-                  No stock transfers recorded yet.
-                </td>
-              </tr>
-            ) : (
-              transfers.map((tr) => (
-                <tr key={tr.id} data-testid={`transfer-row-${tr.id}`}>
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-stone-500">
-                    {tr.created_at}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className="font-mono text-stone-500">{tr.sku}</span>{" "}
-                    <span className="font-medium text-stone-900">{tr.product_name}</span>
-                  </td>
-                  <td className="px-3 py-2.5 text-stone-700">
-                    <span className="font-medium text-stone-900">{tr.from_branch_name}</span>
-                    <span className="mx-1.5 text-stone-400">→</span>
-                    <span className="font-medium text-teal-800">{tr.to_branch_name}</span>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono font-semibold text-stone-900">
-                    {tr.quantity}
-                  </td>
-                  <td className="px-3 py-2.5 text-stone-600">{tr.transferred_by_email}</td>
-                  <td className="px-3 py-2.5 text-stone-500">{tr.notes || "—"}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+    <Paper withBorder p="md" radius="md">
+      <Stack gap="sm">
+        <Title order={2} size="sm">
+          {t.inventoryTransfersHistory} ({total})
+        </Title>
 
-      <PaginationBar
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        maxPage={PAGINATION_LIMITS.MAX_PAGE}
-        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
-        onPageChange={onPageChange}
-        onPageSizeChange={onPageSizeChange}
-      />
-    </div>
+        <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+          <Table.ScrollContainer minWidth={720}>
+            <Table striped highlightOnHover verticalSpacing="xs" fz="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTimestamp}</Table.Th>
+                  <Table.Th>
+                    {t.colSku} / {t.colProduct}
+                  </Table.Th>
+                  <Table.Th>
+                    {t.inventoryFromBranch} → {t.inventoryToBranch}
+                  </Table.Th>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.inventoryQuantity}</Table.Th>
+                  <Table.Th>{t.colActor}</Table.Th>
+                  <Table.Th>{t.inventoryNotesLabel}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {transfers.length === 0 ? (
+                  <Table.Tr>
+                    <Table.Td colSpan={6} ta="center" py="lg">
+                      <Text size="xs" c="dimmed">
+                        {t.recordNotFound}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ) : (
+                  transfers.map((tr) => (
+                    <Table.Tr key={tr.id} data-testid={`transfer-row-${tr.id}`}>
+                      <Table.Td ff="monospace" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        {formatLocalizedDateTime(tr.created_at, locale)}
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap={6} wrap="wrap">
+                          <Text
+                            component="span"
+                            size="xs"
+                            ff="monospace"
+                            c="dimmed"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            {tr.sku}
+                          </Text>
+                          <Text component="span" size="xs" fw={500}>
+                            {tr.product_name}
+                          </Text>
+                        </Group>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text component="span" size="xs" fw={500}>
+                          {tr.from_branch_name}
+                        </Text>
+                        <Text component="span" size="xs" c="dimmed" mx={6}>
+                          →
+                        </Text>
+                        <Text component="span" size="xs" fw={600} c="teal">
+                          {tr.to_branch_name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td ff="monospace" fw={700} style={{ whiteSpace: "nowrap" }}>
+                        {tr.quantity}
+                      </Table.Td>
+                      <Table.Td c="dimmed">{tr.transferred_by_email}</Table.Td>
+                      <Table.Td c="dimmed">{tr.notes || "—"}</Table.Td>
+                    </Table.Tr>
+                  ))
+                )}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
+
+        <PaginationBar
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          maxPage={PAGINATION_LIMITS.MAX_PAGE}
+          pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
+      </Stack>
+    </Paper>
   );
 }

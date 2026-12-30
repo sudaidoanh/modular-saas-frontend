@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { Alert, Badge, Button, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { lookupApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -16,6 +17,7 @@ import type { LookupAdminRecord } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function LookupAdminView() {
@@ -62,125 +64,161 @@ export function LookupAdminView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.lookupAdminTitle}</h1>
-          <p className="text-xs text-stone-500">{t.lookupAdminSubtitle}</p>
+          <Title order={1} size="h2">
+            {t.lookupAdminTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.lookupAdminSubtitle}
+          </Text>
         </div>
         {canManage && (
-          <Link
+          <Button
+            component={Link}
             to={CRUD_ROUTES.ADMIN_LOOKUP_NEW}
             data-testid="new-lookup-link"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            size="xs"
+            leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Plus className="h-3.5 w-3.5" /> {t.newLookupRecordBtn}
-          </Link>
+            {t.newLookupRecordBtn}
+          </Button>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Code</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Subject</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Category</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Status</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Query Fee</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Version</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {records.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-stone-500">
-                  No lookup records published yet.
-                </td>
-              </tr>
-            ) : (
-              records.map((rec) => {
-                const isBusy = busyId === rec.id;
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={820}>
+          <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colCode}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colSubject}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colCategory}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colQueryFee}
+                </Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colVersion}</Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colActions}
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {records.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={7} py="xl">
+                    <Text size="xs" c="dimmed" ta="center">
+                      No lookup records published yet.
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                records.map((rec) => {
+                  const isBusy = busyId === rec.id;
 
-                return (
-                  <tr key={rec.id} data-testid={`lookup-row-${rec.id}`}>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-teal-800">
-                      {rec.record_code}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-stone-900">{rec.subject_name}</p>
-                      <p className="line-clamp-1 text-[11px] text-stone-500">{rec.summary}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-600">
-                        {rec.category}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        data-testid={`lookup-status-${rec.id}`}
-                        className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700"
-                      >
-                        {rec.status_badge}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold text-stone-900">
-                      {formatMoney(rec.query_fee_cents)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        data-testid={`lookup-version-${rec.id}`}
-                        className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] text-teal-800"
-                      >
-                        v{rec.version_lock}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Link
-                          to={adminLookupDetailPath(rec.id)}
-                          data-testid={`view-lookup-${rec.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                  return (
+                    <Table.Tr key={rec.id} data-testid={`lookup-row-${rec.id}`}>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text ff="monospace" fw={700} size="xs" c="teal">
+                          {rec.record_code}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text fw={600} size="xs">
+                          {rec.subject_name}
+                        </Text>
+                        <Text size="11px" c="dimmed" lineClamp={1} maw={260}>
+                          {rec.summary}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Badge variant="light" color="gray" radius="sm" size="xs" ff="monospace">
+                          {rec.category}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <span data-testid={`lookup-status-${rec.id}`}>
+                          <StatusBadge value={rec.status_badge} size="xs" />
+                        </span>
+                      </Table.Td>
+                      <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                        <Text ff="monospace" fw={600} size="xs">
+                          {formatMoney(rec.query_fee_cents)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Badge
+                          data-testid={`lookup-version-${rec.id}`}
+                          variant="light"
+                          color="teal"
+                          radius="sm"
+                          size="xs"
+                          ff="monospace"
                         >
-                          <Eye className="h-3 w-3" /> {t.viewDetail}
-                        </Link>
-                        {canManage && (
-                          <>
-                            <Link
-                              to={adminLookupEditPath(rec.id)}
-                              data-testid={`edit-lookup-${rec.id}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                            >
-                              <Pencil className="h-3 w-3" /> {t.editRecord}
-                            </Link>
-                            <button
-                              type="button"
-                              data-testid={`delete-lookup-${rec.id}`}
-                              aria-label={`Delete lookup record ${rec.record_code}`}
-                              disabled={isBusy}
-                              onClick={() => setDeleteTarget(rec)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-                            >
-                              <Trash2 className="h-3 w-3" /> {t.actionDelete}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                          v{rec.version_lock}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                        <Group gap={6} justify="flex-end" wrap="nowrap">
+                          <Button
+                            component={Link}
+                            to={adminLookupDetailPath(rec.id)}
+                            data-testid={`view-lookup-${rec.id}`}
+                            variant="default"
+                            size="compact-xs"
+                            leftSection={<Eye className="h-3 w-3" aria-hidden="true" />}
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            {t.viewDetail}
+                          </Button>
+                          {canManage && (
+                            <>
+                              <Button
+                                component={Link}
+                                to={adminLookupEditPath(rec.id)}
+                                data-testid={`edit-lookup-${rec.id}`}
+                                variant="default"
+                                size="compact-xs"
+                                leftSection={<Pencil className="h-3 w-3" aria-hidden="true" />}
+                                style={{ whiteSpace: "nowrap" }}
+                              >
+                                {t.editRecord}
+                              </Button>
+                              <Button
+                                type="button"
+                                data-testid={`delete-lookup-${rec.id}`}
+                                aria-label={`Delete lookup record ${rec.record_code}`}
+                                variant="light"
+                                color="red"
+                                size="compact-xs"
+                                disabled={isBusy}
+                                loading={isBusy}
+                                leftSection={<Trash2 className="h-3 w-3" aria-hidden="true" />}
+                                style={{ whiteSpace: "nowrap" }}
+                                onClick={() => setDeleteTarget(rec)}
+                              >
+                                {t.actionDelete}
+                              </Button>
+                            </>
+                          )}
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={page}
@@ -209,6 +247,6 @@ export function LookupAdminView() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

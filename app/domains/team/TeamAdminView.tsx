@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { Alert, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { ShieldAlert, UserPlus } from "lucide-react";
 import { authApi, teamApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -8,6 +9,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TeamMember } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { translateEnum } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { TeamMembersTable } from "./TeamMembersTable";
 import { TeamPasswordCard } from "./TeamPasswordCard";
@@ -103,34 +105,40 @@ export function TeamAdminView() {
     : t.teamScopeAllBranches;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.teamTitle}</h1>
-          <p className="text-xs text-stone-500">{t.teamSubtitle}</p>
-        </div>
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.teamTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.teamSubtitle}
+          </Text>
+        </Stack>
         {canManageTeam && (
-          <Link
+          <Button
+            component={Link}
             to={CRUD_ROUTES.ADMIN_TEAM_INVITE}
             data-testid="invite-member-link"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            size="xs"
+            leftSection={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <UserPlus className="h-3.5 w-3.5" /> {t.teamInviteMember}
-          </Link>
+            {t.teamInviteMember}
+          </Button>
         )}
-      </div>
+      </Group>
 
       {canManageTeam ? (
-        <div className="space-y-4">
+        <Stack gap="md">
           {teamMsg && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+            <Alert color="teal" variant="light" radius="md">
               {teamMsg}
-            </div>
+            </Alert>
           )}
           {teamError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <Alert color="red" variant="light" radius="md">
               {teamError}
-            </div>
+            </Alert>
           )}
 
           <TeamMembersTable
@@ -154,20 +162,24 @@ export function TeamAdminView() {
               setPage(1);
             }}
           />
-        </div>
+        </Stack>
       ) : (
-        <section className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <div className="space-y-1">
-            <p className="font-semibold">
-              Read-only access ({dashboard.actor.role}) — {PERMISSIONS.TEAM_MANAGE} permission
-              required to manage team members.
-            </p>
-            <p className="font-mono text-[11px] text-amber-800">
+        <Alert
+          color="yellow"
+          variant="light"
+          radius="md"
+          icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
+        >
+          <Stack gap={4}>
+            <Text size="xs" fw={600}>
+              Read-only access ({translateEnum(dashboard.actor.role, t)}) —{" "}
+              {PERMISSIONS.TEAM_MANAGE}
+            </Text>
+            <Text size="xs" ff="monospace" c="dimmed">
               {t.branchScopeBadge}: {actorScopeName}
-            </p>
-          </div>
-        </section>
+            </Text>
+          </Stack>
+        </Alert>
       )}
 
       <TeamPasswordCard
@@ -195,6 +207,6 @@ export function TeamAdminView() {
         onConfirm={confirmRevokeMember}
         onCancel={() => setRevokeTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

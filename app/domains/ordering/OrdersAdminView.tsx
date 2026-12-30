@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import {
+  Alert,
+  Button,
+  Group,
+  NativeSelect,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Eye, RotateCcw, Search } from "lucide-react";
 import { commerceApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -15,21 +27,8 @@ import type { Order } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge, translateEnum } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
-
-function paymentBadgeClass(status: string): string {
-  if (status === "paid") return "bg-emerald-50 text-emerald-800";
-  if (status === "partially_refunded") return "bg-amber-50 text-amber-800";
-  if (status === "refunded") return "bg-rose-50 text-rose-800";
-  return "bg-stone-100 text-stone-700";
-}
-
-function orderStatusBadgeClass(status: string): string {
-  if (status === "delivered" || status === "paid") return "bg-emerald-50 text-emerald-800";
-  if (status === "shipped" || status === "processing") return "bg-sky-50 text-sky-800";
-  if (status === "cancelled" || status === "refunded") return "bg-rose-50 text-rose-800";
-  return "bg-amber-50 text-amber-800";
-}
 
 export function OrdersAdminView() {
   const { token } = useAuth();
@@ -127,165 +126,180 @@ export function OrdersAdminView() {
     ? refundTarget.total_cents - (refundTarget.refunded_cents || 0)
     : 0;
 
+  const statusOptions = [
+    { value: "", label: t.allStatuses },
+    ...ORDER_STATUSES.map((s) => ({ value: s, label: translateEnum(s, t) })),
+  ];
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-stone-900">{t.ordersTitle}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              data-testid="orders-search"
-              aria-label={t.searchPlaceholder}
-              placeholder={t.searchPlaceholder}
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="w-56 rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder:text-stone-400"
-            />
-          </div>
-          <select
+    <Stack gap="md">
+      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+        <Title order={1} size="h3">
+          {t.ordersTitle}
+        </Title>
+        <Group gap="xs" wrap="wrap">
+          <TextInput
+            type="search"
+            size="xs"
+            data-testid="orders-search"
+            aria-label={t.searchPlaceholder}
+            placeholder={t.searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.currentTarget.value);
+              setPage(1);
+            }}
+            leftSection={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+            w={{ base: "100%", sm: 210 }}
+          />
+          <NativeSelect
+            size="xs"
             data-testid="orders-status-filter"
             aria-label={t.allStatuses}
             value={statusFilter}
             onChange={(e) => {
-              setStatusFilter(e.target.value);
+              setStatusFilter(e.currentTarget.value);
               setPage(1);
             }}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
-          >
-            <option value="">{t.allStatuses}</option>
-            {ORDER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            data={statusOptions}
+          />
+        </Group>
+      </Group>
 
       {notice && (
-        <div
-          data-testid="orders-notice"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
-        >
+        <Alert data-testid="orders-notice" color="teal" variant="light">
           {notice}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Order</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Branch</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Customer</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Status</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Payment</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Total</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">1% Fee</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {orders.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-stone-500">
-                  {t.ordersEmpty}
-                </td>
-              </tr>
-            ) : (
-              orders.map((order) => {
-                const refundedCents = order.refunded_cents || 0;
-                const remainingCents = order.total_cents - refundedCents;
-                const canRefund =
-                  canManage &&
-                  (order.payment_status === "paid" ||
-                    order.payment_status === "partially_refunded") &&
-                  remainingCents > 0;
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={820}>
+          <Table striped highlightOnHover verticalSpacing="xs" horizontalSpacing="xs" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colOrder}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colBranch}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colCustomer}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colPayment}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTotal}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colFee1Pct}</Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colActions}
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {orders.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={8} ta="center" py="xl">
+                    <Text size="xs" c="dimmed">
+                      {t.ordersEmpty}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                orders.map((order) => {
+                  const refundedCents = order.refunded_cents || 0;
+                  const remainingCents = order.total_cents - refundedCents;
+                  const canRefund =
+                    canManage &&
+                    (order.payment_status === "paid" ||
+                      order.payment_status === "partially_refunded") &&
+                    remainingCents > 0;
 
-                return (
-                  <tr key={order.id} data-testid={`order-row-${order.id}`}>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold text-stone-900">
-                      {order.order_number}
-                    </td>
-                    <td className="px-3 py-2.5 text-stone-700">{order.branch_name}</td>
-                    <td className="max-w-[190px] px-3 py-2.5">
-                      <div className="truncate font-medium text-stone-900">
-                        {order.customer_name}
-                      </div>
-                      <div className="truncate text-stone-500">{order.customer_email}</div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <span
-                        data-testid={`order-status-${order.id}`}
-                        className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${orderStatusBadgeClass(
-                          order.status
-                        )}`}
-                      >
-                        {order.status}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <span
-                        data-testid={`payment-status-${order.id}`}
-                        className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${paymentBadgeClass(
-                          order.payment_status
-                        )}`}
-                      >
-                        {order.payment_status}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-semibold">
-                      <div>{formatMoney(order.total_cents, order.currency)}</div>
-                      {refundedCents > 0 && (
-                        <div
-                          data-testid={`order-refunded-${order.id}`}
-                          className="mt-0.5 font-mono text-[11px] font-normal text-rose-700"
-                        >
-                          {t.refundedLabel}: {formatMoney(refundedCents, order.currency)}
+                  return (
+                    <Table.Tr key={order.id} data-testid={`order-row-${order.id}`}>
+                      <Table.Td ff="monospace" fw={600} style={{ whiteSpace: "nowrap" }}>
+                        {order.order_number}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" truncate maw={115}>
+                          {order.branch_name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <div style={{ maxWidth: 155 }}>
+                          <Text size="xs" fw={500} truncate>
+                            {order.customer_name}
+                          </Text>
+                          <Text size="11px" c="dimmed" truncate>
+                            {order.customer_email}
+                          </Text>
                         </div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-teal-800">
-                      {formatMoney(order.commission_cents, order.currency)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Link
-                          to={adminOrderDetailPath(order.id)}
-                          data-testid={`view-order-${order.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                        >
-                          <Eye className="h-3 w-3 shrink-0" /> {t.viewDetail}
-                        </Link>
-                        {canRefund && (
-                          <button
-                            type="button"
-                            data-testid={`open-refund-${order.id}`}
-                            onClick={() => openRefundConfirm(order)}
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <span data-testid={`order-status-${order.id}`}>
+                          <StatusBadge value={order.status} size="xs" />
+                        </span>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <span data-testid={`payment-status-${order.id}`}>
+                          <StatusBadge value={order.payment_status} size="xs" />
+                        </span>
+                      </Table.Td>
+                      <Table.Td fw={600} style={{ whiteSpace: "nowrap" }}>
+                        <div>{formatMoney(order.total_cents, order.currency)}</div>
+                        {refundedCents > 0 && (
+                          <Text
+                            size="11px"
+                            ff="monospace"
+                            fw={400}
+                            c="red"
+                            mt={2}
+                            data-testid={`order-refunded-${order.id}`}
                           >
-                            <RotateCcw className="h-3 w-3 shrink-0" /> {t.refundBtn}
-                          </button>
+                            {t.refundedLabel}: {formatMoney(refundedCents, order.currency)}
+                          </Text>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                      </Table.Td>
+                      <Table.Td ff="monospace" c="teal" style={{ whiteSpace: "nowrap" }}>
+                        {formatMoney(order.commission_cents, order.currency)}
+                      </Table.Td>
+                      <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                          <Button
+                            component={Link}
+                            to={adminOrderDetailPath(order.id)}
+                            data-testid={`view-order-${order.id}`}
+                            variant="default"
+                            size="compact-xs"
+                            leftSection={<Eye className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            {t.viewDetail}
+                          </Button>
+                          {canRefund && (
+                            <Button
+                              type="button"
+                              color="orange"
+                              variant="light"
+                              size="compact-xs"
+                              data-testid={`open-refund-${order.id}`}
+                              onClick={() => openRefundConfirm(order)}
+                              leftSection={
+                                <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              }
+                              style={{ whiteSpace: "nowrap" }}
+                            >
+                              {t.refundBtn}
+                            </Button>
+                          )}
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={page}
@@ -317,6 +331,6 @@ export function OrdersAdminView() {
         onConfirm={confirmQuickRefund}
         onCancel={() => setRefundTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

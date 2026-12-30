@@ -266,7 +266,7 @@ describe("OrdersAdminView & OrderDetailView", () => {
     expect(tbody!.querySelectorAll("input, select, textarea")).toHaveLength(0);
 
     // Status badges & View Detail links
-    expect(screen.getByTestId("order-status-ord-paid")).toHaveTextContent("paid");
+    expect(screen.getByTestId("order-status-ord-paid")).toHaveTextContent(/paid/i);
     expect(screen.getByTestId("view-order-ord-paid")).toHaveAttribute(
       "href",
       "/admin/orders/ord-paid"

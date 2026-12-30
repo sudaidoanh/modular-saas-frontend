@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { Alert, Badge, Button, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { blogApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -17,6 +18,7 @@ import type { BlogPost } from "~/core/schemas";
 import { resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BlogAdminView() {
@@ -62,131 +64,163 @@ export function BlogAdminView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.blogAdminTitle}</h1>
-          <p className="text-xs text-stone-500">{t.blogAdminSubtitle}</p>
+          <Title order={1} size="h2">
+            {t.blogAdminTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.blogAdminSubtitle}
+          </Text>
         </div>
         {canWrite && (
-          <Link
+          <Button
+            component={Link}
             to={CRUD_ROUTES.ADMIN_BLOG_NEW}
             data-testid="new-post-link"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            size="xs"
+            leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Plus className="h-3.5 w-3.5" /> {t.newPostBtn}
-          </Link>
+            {t.newPostBtn}
+          </Button>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Cover</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Title</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Slug</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Status</th>
-              <th className="whitespace-nowrap px-4 py-3 font-medium">Version</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {posts.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  —
-                </td>
-              </tr>
-            ) : (
-              posts.map((post) => {
-                const isBusy = busyId === post.id;
-                const coverSrc =
-                  resolveAssetUrl(post.cover_image_url) ?? CURATED_IMAGES.BLOG_RETAIL;
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={780}>
+          <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colCover}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTitle}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colSlug}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colVersion}</Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colActions}
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {posts.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={6} py="xl">
+                    <Text size="xs" c="dimmed" ta="center">
+                      —
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                posts.map((post) => {
+                  const isBusy = busyId === post.id;
+                  const coverSrc =
+                    resolveAssetUrl(post.cover_image_url) ?? CURATED_IMAGES.BLOG_RETAIL;
 
-                return (
-                  <tr key={post.id} data-testid={`blog-row-${post.id}`}>
-                    <td className="px-4 py-3">
-                      <img
-                        src={coverSrc}
-                        alt={post.title}
-                        width={48}
-                        height={32}
-                        className="h-8 w-12 rounded border border-stone-200 bg-stone-50 object-cover"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-stone-900">{post.title}</p>
-                      <p className="text-[11px] text-stone-500">{post.author_name}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-stone-600">
-                      /{post.slug}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        data-testid={`blog-status-${post.id}`}
-                        className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium ${
-                          post.is_published
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {post.is_published ? "Published" : "Draft"}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span
-                        data-testid={`blog-version-${post.id}`}
-                        className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] text-teal-800"
-                      >
-                        v{post.version_lock}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Link
-                          to={adminBlogDetailPath(post.id)}
-                          data-testid={`view-post-${post.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                  return (
+                    <Table.Tr key={post.id} data-testid={`blog-row-${post.id}`}>
+                      <Table.Td>
+                        <img
+                          src={coverSrc}
+                          alt={post.title}
+                          width={48}
+                          height={32}
+                          className="h-8 w-12 rounded object-cover"
+                          style={{ border: "1px solid var(--mantine-color-default-border)" }}
+                        />
+                      </Table.Td>
+                      <Table.Td>
+                        <Text fw={600} size="xs">
+                          {post.title}
+                        </Text>
+                        <Text size="11px" c="dimmed">
+                          {post.author_name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text ff="monospace" size="xs" c="dimmed">
+                          /{post.slug}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <span data-testid={`blog-status-${post.id}`}>
+                          <StatusBadge
+                            value={post.is_published ? "published" : "draft"}
+                            size="xs"
+                          />
+                        </span>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Badge
+                          data-testid={`blog-version-${post.id}`}
+                          variant="light"
+                          color="teal"
+                          radius="sm"
+                          size="xs"
+                          ff="monospace"
                         >
-                          <Eye className="h-3 w-3" /> {t.viewDetail}
-                        </Link>
-                        {canWrite && (
-                          <>
-                            <Link
-                              to={adminBlogEditPath(post.id)}
-                              data-testid={`edit-post-${post.id}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                            >
-                              <Pencil className="h-3 w-3" /> {t.editRecord}
-                            </Link>
-                            <button
-                              type="button"
-                              data-testid={`delete-post-${post.id}`}
-                              aria-label={`Delete article ${post.title}`}
-                              disabled={isBusy}
-                              onClick={() => setDeleteTarget(post)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-                            >
-                              <Trash2 className="h-3 w-3" /> {t.actionDelete}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                          v{post.version_lock}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                        <Group gap={6} justify="flex-end" wrap="nowrap">
+                          <Button
+                            component={Link}
+                            to={adminBlogDetailPath(post.id)}
+                            data-testid={`view-post-${post.id}`}
+                            variant="default"
+                            size="compact-xs"
+                            leftSection={<Eye className="h-3 w-3" aria-hidden="true" />}
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            {t.viewDetail}
+                          </Button>
+                          {canWrite && (
+                            <>
+                              <Button
+                                component={Link}
+                                to={adminBlogEditPath(post.id)}
+                                data-testid={`edit-post-${post.id}`}
+                                variant="default"
+                                size="compact-xs"
+                                leftSection={<Pencil className="h-3 w-3" aria-hidden="true" />}
+                                style={{ whiteSpace: "nowrap" }}
+                              >
+                                {t.editRecord}
+                              </Button>
+                              <Button
+                                type="button"
+                                data-testid={`delete-post-${post.id}`}
+                                aria-label={`Delete article ${post.title}`}
+                                variant="light"
+                                color="red"
+                                size="compact-xs"
+                                disabled={isBusy}
+                                loading={isBusy}
+                                leftSection={<Trash2 className="h-3 w-3" aria-hidden="true" />}
+                                style={{ whiteSpace: "nowrap" }}
+                                onClick={() => setDeleteTarget(post)}
+                              >
+                                {t.actionDelete}
+                              </Button>
+                            </>
+                          )}
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={page}
@@ -215,6 +249,6 @@ export function BlogAdminView() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

@@ -1,8 +1,10 @@
 import { Link } from "react-router";
+import { Badge, Button, Group, Paper, Table, Text, Title } from "@mantine/core";
 import { Pencil, Trash2, Users } from "lucide-react";
 import { adminTeamMemberEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TeamMember } from "~/core/schemas";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 
 interface TeamMembersTableProps {
   members: TeamMember[];
@@ -24,31 +26,35 @@ export function TeamMembersTable({
   const { t } = useLocale();
 
   return (
-    <section className="rounded-xl border border-stone-200 bg-white p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-          <Users className="h-4 w-4 text-stone-500" />
-          {t.teamTitle} ({totalMembers ?? members.length})
-        </h2>
-      </div>
+    <Paper withBorder radius="md" p="lg" component="section">
+      <Group justify="space-between" mb="sm">
+        <Group gap="xs">
+          <Users className="h-4 w-4 opacity-60" aria-hidden="true" />
+          <Title order={2} size="h5">
+            {t.teamTitle} ({totalMembers ?? members.length})
+          </Title>
+        </Group>
+      </Group>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 text-stone-500">
-            <tr>
-              <th className="whitespace-nowrap py-2.5 pr-4 font-medium">Member</th>
-              <th className="whitespace-nowrap py-2.5 pr-4 font-medium">Role</th>
-              <th className="whitespace-nowrap py-2.5 pr-4 font-medium">{t.branchScopeBadge}</th>
-              <th className="whitespace-nowrap py-2.5 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
+      <Table.ScrollContainer minWidth={600}>
+        <Table highlightOnHover verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t.colMember}</Table.Th>
+              <Table.Th>{t.colRole}</Table.Th>
+              <Table.Th>{t.branchScopeBadge}</Table.Th>
+              <Table.Th ta="right">{t.colActions}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {members.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="py-8 text-center text-stone-500">
-                  —
-                </td>
-              </tr>
+              <Table.Tr>
+                <Table.Td colSpan={4} ta="center" py="lg">
+                  <Text size="xs" c="dimmed">
+                    —
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
             ) : (
               members.map((member) => {
                 const scopeLabel =
@@ -59,54 +65,64 @@ export function TeamMembersTable({
                 const isRowBusy = busyUserId === member.user_id;
 
                 return (
-                  <tr key={member.user_id} data-testid={`member-row-${member.user_id}`}>
-                    <td className="py-3 pr-4">
-                      <p className="font-semibold text-stone-900">{member.full_name}</p>
-                      <p className="font-mono text-[11px] text-stone-500">{member.email}</p>
-                    </td>
-                    <td className="whitespace-nowrap py-3 pr-4">
-                      <span
-                        data-testid={`member-role-badge-${member.user_id}`}
-                        className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] uppercase text-teal-800"
-                      >
-                        {member.role}
+                  <Table.Tr key={member.user_id} data-testid={`member-row-${member.user_id}`}>
+                    <Table.Td>
+                      <Text size="xs" fw={600}>
+                        {member.full_name}
+                      </Text>
+                      <Text size="xs" ff="monospace" c="dimmed">
+                        {member.email}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <span data-testid={`member-role-badge-${member.user_id}`}>
+                        <StatusBadge value={member.role} kind="role" size="sm" />
                       </span>
-                    </td>
-                    <td className="whitespace-nowrap py-3 pr-4">
-                      <span
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
                         data-testid={`member-scope-badge-${member.user_id}`}
-                        className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-700"
+                        variant="light"
+                        color="gray"
+                        size="sm"
+                        ff="monospace"
                       >
                         {scopeLabel}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <Link
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td ta="right">
+                      <Group justify="flex-end" gap="xs" wrap="nowrap">
+                        <Button
+                          component={Link}
                           to={adminTeamMemberEditPath(member.user_id)}
                           data-testid={`edit-member-${member.user_id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                          variant="default"
+                          size="compact-xs"
+                          leftSection={<Pencil className="h-3 w-3" aria-hidden="true" />}
                         >
-                          <Pencil className="h-3 w-3" /> {t.editRecord}
-                        </Link>
-                        <button
+                          {t.editRecord}
+                        </Button>
+                        <Button
                           type="button"
                           data-testid={`revoke-member-${member.user_id}`}
+                          variant="light"
+                          color="red"
+                          size="compact-xs"
                           disabled={isSelf || isRowBusy}
+                          leftSection={<Trash2 className="h-3 w-3" aria-hidden="true" />}
                           onClick={() => onRequestRevoke(member)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <Trash2 className="h-3 w-3" /> {t.teamRevoke}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                          {t.teamRevoke}
+                        </Button>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
                 );
               })
             )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Paper>
   );
 }

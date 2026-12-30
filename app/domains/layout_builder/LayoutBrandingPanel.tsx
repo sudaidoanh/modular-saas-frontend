@@ -1,4 +1,17 @@
 import { useRef } from "react";
+import {
+  Button,
+  Code,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { ImageIcon, Search, Sliders, Upload, X } from "lucide-react";
 import { LOGO_IMAGE_PRESETS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -34,257 +47,257 @@ export interface LayoutBrandingPanelProps {
   onTranslationsChange: (v: TranslationsMap) => void;
 }
 
+const MONO_STYLE = {
+  input: {
+    fontFamily: "var(--mantine-font-family-monospace)",
+    fontSize: "var(--mantine-font-size-xs)",
+  },
+};
+
 function clampLimit(raw: string, fallback: number): number {
   const num = Number(raw);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(24, Math.max(1, Math.trunc(num)));
+  return Number.isFinite(num) ? Math.min(24, Math.max(1, Math.trunc(num))) : fallback;
 }
 
-export function LayoutBrandingPanel({
-  brandName,
-  tagline,
-  accentColor,
-  logoUrl,
-  uploadingLogo,
-  canEdit,
-  seoTitle,
-  seoDescription,
-  seoKeywords,
-  homeFeaturedLimit,
-  homeBlogLimit,
-  homeLookupLimit,
-  translations,
-  onBrandNameChange,
-  onTaglineChange,
-  onAccentColorChange,
-  onLogoUrlChange,
-  onUploadLogo,
-  onSeoTitleChange,
-  onSeoDescriptionChange,
-  onSeoKeywordsChange,
-  onHomeFeaturedLimitChange,
-  onHomeBlogLimitChange,
-  onHomeLookupLimitChange,
-  onTranslationsChange,
-}: LayoutBrandingPanelProps) {
-  const { t } = useLocale();
+export function LayoutBrandingPanel(props: LayoutBrandingPanelProps) {
+  const { locale, t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const trimmedLogo = logoUrl.trim();
+  const trimmedLogo = props.logoUrl.trim();
   const logoInvalid = trimmedLogo.length > 0 && !isSafeAssetUrl(trimmedLogo);
   const resolvedLogo = resolveAssetUrl(trimmedLogo);
+  const removeLogoLabel = locale === "vi" ? "Xóa logo" : "Remove logo";
+
+  const limitFields = [
+    {
+      label: t.homeFeaturedLimitLabel,
+      value: props.homeFeaturedLimit,
+      fallback: 4,
+      onChange: props.onHomeFeaturedLimitChange,
+    },
+    {
+      label: t.homeBlogLimitLabel,
+      value: props.homeBlogLimit,
+      fallback: 3,
+      onChange: props.onHomeBlogLimitChange,
+    },
+    {
+      label: t.homeLookupLimitLabel,
+      value: props.homeLookupLimit,
+      fallback: 3,
+      onChange: props.onHomeLookupLimitChange,
+    },
+  ];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-900">{t.companyNameLabel}</h2>
-        <input
-          aria-label={t.companyNameLabel}
-          value={brandName}
-          onChange={(e) => onBrandNameChange(e.target.value)}
-          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
-        />
-        <input
-          aria-label="Tagline"
-          value={tagline}
-          onChange={(e) => onTaglineChange(e.target.value)}
-          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
-        />
-        <div className="flex items-center gap-3">
-          <input
-            type="color"
-            aria-label="Accent color"
-            value={accentColor}
-            onChange={(e) => onAccentColorChange(e.target.value)}
-            className="h-8 w-12 cursor-pointer rounded border"
-          />
-          <span className="font-mono text-xs text-stone-600">{accentColor}</span>
-        </div>
-
-        <div className="space-y-2.5 border-t border-stone-100 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-stone-800">{t.companyLogoLabel}</span>
-            {trimmedLogo && canEdit && (
-              <button
-                type="button"
-                onClick={() => onLogoUrlChange("")}
-                className="inline-flex items-center gap-1 rounded border border-stone-200 px-2 py-0.5 text-[11px] text-stone-600 hover:bg-stone-50"
-              >
-                <X className="h-3 w-3" /> {t.cancelAction}
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-stone-50">
-              {resolvedLogo ? (
-                <img
-                  src={resolvedLogo}
-                  alt={brandName || t.companyLogoLabel}
-                  data-testid="builder-logo-preview"
-                  className="h-10 w-10 rounded-lg object-contain"
-                />
-              ) : (
-                <ImageIcon className="h-5 w-5 text-stone-400" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <input
-                type="text"
-                aria-label={t.companyLogoLabel}
-                placeholder="/images/logo-kuro.svg"
-                value={logoUrl}
-                onChange={(e) => onLogoUrlChange(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 font-mono text-xs"
-              />
-              {logoInvalid && <p className="text-[11px] text-red-600">{t.invalidImageUrlError}</p>}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              data-testid="builder-logo-file-input"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              className="hidden"
-              disabled={!canEdit || uploadingLogo}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUploadLogo(file);
-                e.target.value = "";
-              }}
+    <Stack gap="lg">
+      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
+        <Paper withBorder radius="md" p="lg" component="section">
+          <Stack gap="sm">
+            <Title order={2} size="sm">
+              {t.companyNameLabel}
+            </Title>
+            <TextInput
+              aria-label={t.companyNameLabel}
+              value={props.brandName}
+              onChange={(e) => props.onBrandNameChange(e.currentTarget.value)}
+              size="sm"
             />
-            <button
-              type="button"
-              disabled={!canEdit || uploadingLogo}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {uploadingLogo ? t.companyLogoUploading : t.companyLogoUploadBtn}
-            </button>
-            <span className="text-[11px] text-stone-500">{t.companyLogoPresetsLabel}:</span>
-            {LOGO_IMAGE_PRESETS.map((preset) => (
-              <button
-                key={preset.url}
-                type="button"
-                disabled={!canEdit}
-                onClick={() => onLogoUrlChange(preset.url)}
-                className="rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-stone-500">{t.companyLogoHint}</p>
-        </div>
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
-        <div className="flex items-center gap-2">
-          <Search className="h-4 w-4 text-teal-700" />
-          <h2 className="text-sm font-semibold text-stone-900">{t.seoSectionTitle}</h2>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-stone-600">{t.seoTitleLabel}</label>
-          <input
-            aria-label={t.seoTitleLabel}
-            value={seoTitle}
-            onChange={(e) => onSeoTitleChange(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-stone-600">{t.seoDescLabel}</label>
-          <textarea
-            aria-label={t.seoDescLabel}
-            rows={2}
-            value={seoDescription}
-            onChange={(e) => onSeoDescriptionChange(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-stone-600">{t.seoKeywordsLabel}</label>
-          <input
-            aria-label={t.seoKeywordsLabel}
-            value={seoKeywords}
-            onChange={(e) => onSeoKeywordsChange(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs"
-          />
-        </div>
-
-        <div className="space-y-2.5 border-t border-stone-100 pt-3">
-          <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-teal-700" />
-            <h3 className="text-xs font-semibold text-stone-900">{t.homepageLimitsTitle}</h3>
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-[11px] text-stone-600">
-                {t.homeFeaturedLimitLabel}
-              </label>
+            <TextInput
+              aria-label="Tagline"
+              value={props.tagline}
+              onChange={(e) => props.onTaglineChange(e.currentTarget.value)}
+              size="sm"
+            />
+            <Group gap="sm" align="center">
               <input
-                type="number"
-                min={1}
-                max={24}
-                aria-label={t.homeFeaturedLimitLabel}
-                value={homeFeaturedLimit}
-                onChange={(e) => onHomeFeaturedLimitChange(clampLimit(e.target.value, 4))}
-                className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 font-mono text-xs"
+                type="color"
+                aria-label="Accent color"
+                value={props.accentColor}
+                onChange={(e) => props.onAccentColorChange(e.target.value)}
+                className="h-8 w-12 cursor-pointer rounded"
+                style={{ border: "1px solid var(--mantine-color-default-border)" }}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-stone-600">
-                {t.homeBlogLimitLabel}
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                aria-label={t.homeBlogLimitLabel}
-                value={homeBlogLimit}
-                onChange={(e) => onHomeBlogLimitChange(clampLimit(e.target.value, 3))}
-                className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-stone-600">
-                {t.homeLookupLimitLabel}
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                aria-label={t.homeLookupLimitLabel}
-                value={homeLookupLimit}
-                onChange={(e) => onHomeLookupLimitChange(clampLimit(e.target.value, 3))}
-                className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+              <Code fz="xs">{props.accentColor}</Code>
+            </Group>
 
-      <div className="lg:col-span-2">
-        <LocalizedFieldsInput
-          title={`${t.localizedFieldsTitle} (${t.seoSectionTitle})`}
-          value={translations}
-          onChange={onTranslationsChange}
-          fields={[
-            { key: "brand_name", label: t.companyNameLabel, placeholder: brandName },
-            { key: "tagline", label: "Tagline", placeholder: tagline },
-            { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
-            {
-              key: "seo_description",
-              label: t.seoDescLabel,
-              multiline: true,
-              placeholder: seoDescription,
-            },
-            { key: "seo_keywords", label: t.seoKeywordsLabel, placeholder: seoKeywords },
-          ]}
-        />
-      </div>
-    </div>
+            <Divider my={4} />
+
+            <Stack gap="xs">
+              <Group justify="space-between" align="center" gap="xs">
+                <Text size="xs" fw={600}>
+                  {t.companyLogoLabel}
+                </Text>
+                {trimmedLogo && props.canEdit && (
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    color="red"
+                    size="compact-xs"
+                    leftSection={<X className="h-3 w-3" aria-hidden="true" />}
+                    onClick={() => props.onLogoUrlChange("")}
+                  >
+                    {removeLogoLabel}
+                  </Button>
+                )}
+              </Group>
+
+              <Group align="flex-start" gap="sm" wrap="nowrap">
+                <Paper
+                  withBorder
+                  radius="md"
+                  w={48}
+                  h={48}
+                  className="flex shrink-0 items-center justify-center"
+                >
+                  {resolvedLogo ? (
+                    <img
+                      src={resolvedLogo}
+                      alt={props.brandName || t.companyLogoLabel}
+                      data-testid="builder-logo-preview"
+                      className="h-10 w-10 rounded object-contain"
+                    />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 opacity-50" aria-hidden="true" />
+                  )}
+                </Paper>
+                <TextInput
+                  aria-label={t.companyLogoLabel}
+                  placeholder="/images/logo-kuro.svg"
+                  value={props.logoUrl}
+                  error={logoInvalid ? t.invalidImageUrlError : undefined}
+                  onChange={(e) => props.onLogoUrlChange(e.currentTarget.value)}
+                  size="xs"
+                  style={{ flex: 1, minWidth: 0 }}
+                  styles={MONO_STYLE}
+                />
+              </Group>
+
+              <Group gap="xs" wrap="wrap" align="center">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  data-testid="builder-logo-file-input"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="hidden"
+                  disabled={!props.canEdit || props.uploadingLogo}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) props.onUploadLogo(file);
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="default"
+                  size="xs"
+                  disabled={!props.canEdit || props.uploadingLogo}
+                  loading={props.uploadingLogo}
+                  leftSection={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {props.uploadingLogo ? t.companyLogoUploading : t.companyLogoUploadBtn}
+                </Button>
+                <Text size="11px" c="dimmed">
+                  {t.companyLogoPresetsLabel}:
+                </Text>
+                {LOGO_IMAGE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.url}
+                    type="button"
+                    variant={trimmedLogo === preset.url ? "filled" : "default"}
+                    color="teal"
+                    size="compact-xs"
+                    disabled={!props.canEdit}
+                    onClick={() => props.onLogoUrlChange(preset.url)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </Group>
+              <Text size="11px" c="dimmed">
+                {t.companyLogoHint}
+              </Text>
+            </Stack>
+          </Stack>
+        </Paper>
+
+        <Paper withBorder radius="md" p="lg" component="section">
+          <Stack gap="sm">
+            <Group gap="xs">
+              <Search className="h-4 w-4 text-teal-600" aria-hidden="true" />
+              <Title order={2} size="sm">
+                {t.seoSectionTitle}
+              </Title>
+            </Group>
+            <TextInput
+              label={t.seoTitleLabel}
+              value={props.seoTitle}
+              onChange={(e) => props.onSeoTitleChange(e.currentTarget.value)}
+              size="xs"
+            />
+            <Textarea
+              label={t.seoDescLabel}
+              rows={2}
+              value={props.seoDescription}
+              onChange={(e) => props.onSeoDescriptionChange(e.currentTarget.value)}
+              size="xs"
+            />
+            <TextInput
+              label={t.seoKeywordsLabel}
+              value={props.seoKeywords}
+              onChange={(e) => props.onSeoKeywordsChange(e.currentTarget.value)}
+              size="xs"
+              styles={MONO_STYLE}
+            />
+
+            <Divider my={4} />
+
+            <Stack gap="xs">
+              <Group gap="xs">
+                <Sliders className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                <Title order={3} size="xs">
+                  {t.homepageLimitsTitle}
+                </Title>
+              </Group>
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+                {limitFields.map((field) => (
+                  <TextInput
+                    key={field.label}
+                    type="number"
+                    min={1}
+                    max={24}
+                    label={field.label}
+                    value={String(field.value)}
+                    onChange={(e) =>
+                      field.onChange(clampLimit(e.currentTarget.value, field.fallback))
+                    }
+                    size="xs"
+                    styles={MONO_STYLE}
+                  />
+                ))}
+              </SimpleGrid>
+            </Stack>
+          </Stack>
+        </Paper>
+      </SimpleGrid>
+
+      <LocalizedFieldsInput
+        title={t.localizedFieldsTitle}
+        value={props.translations}
+        onChange={props.onTranslationsChange}
+        fields={[
+          { key: "brand_name", label: t.companyNameLabel, placeholder: props.brandName },
+          { key: "tagline", label: "Tagline", placeholder: props.tagline },
+          { key: "seo_title", label: t.seoTitleLabel, placeholder: props.seoTitle },
+          {
+            key: "seo_description",
+            label: t.seoDescLabel,
+            multiline: true,
+            placeholder: props.seoDescription,
+          },
+          { key: "seo_keywords", label: t.seoKeywordsLabel, placeholder: props.seoKeywords },
+        ]}
+      />
+    </Stack>
   );
 }

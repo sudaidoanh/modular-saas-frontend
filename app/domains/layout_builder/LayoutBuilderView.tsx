@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Badge, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { Check, Save } from "lucide-react";
 import { isConflictError, portalApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -168,44 +169,58 @@ export function LayoutBuilderView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" gap="md" wrap="wrap">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.builderTitle}</h1>
-          <p className="text-xs text-stone-500">{t.builderSubtitle}</p>
+          <Title order={1} size="h2">
+            {t.builderTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.builderSubtitle}
+          </Text>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
+        <Group gap="xs" wrap="wrap">
+          <Badge
             data-testid="layout-version-lock"
-            className="rounded-lg bg-teal-50 px-3 py-1.5 font-mono text-xs font-semibold text-teal-800"
+            variant="light"
+            color="teal"
+            size="md"
+            radius="md"
+            ff="monospace"
           >
             {t.versionLockLabel}: v{versionLock}
-          </span>
+          </Badge>
           {canEdit && (
-            <button
+            <Button
               type="button"
               onClick={handleSave}
+              loading={saving}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+              size="xs"
+              leftSection={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Save className="h-4 w-4" />
               {saving ? t.saving : t.saveConfig}
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
+        </Group>
+      </Group>
 
       {staleConflict && <StaleVersionBanner onReload={handleReload} reloading={reloading} />}
 
       {savedMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-          <Check className="h-4 w-4" /> {savedMsg}
-        </div>
+        <Alert
+          color="teal"
+          variant="light"
+          radius="md"
+          icon={<Check className="h-4 w-4" aria-hidden="true" />}
+        >
+          {savedMsg}
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       <LayoutBrandingPanel
@@ -250,6 +265,6 @@ export function LayoutBuilderView() {
         onStorefrontSidebarChange={editField(setStorefrontSidebar)}
         onPanelsChange={editField(setPanels)}
       />
-    </div>
+    </Stack>
   );
 }

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Badge, Button, Group, Paper, Stack, Table, Text, TextInput } from "@mantine/core";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { PAGINATION_LIMITS, adminInventoryAdjustPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -31,88 +32,103 @@ export function InventoryStockPanel({
   const { t } = useLocale();
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-4 py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              data-testid="inventory-filter-input"
-              aria-label={t.inventoryFilterPlaceholder}
-              placeholder={t.inventoryFilterPlaceholder}
-              value={filterQuery}
-              onChange={(e) => onFilterChange(e.target.value)}
-              className="w-64 rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder:text-stone-400"
-            />
-          </div>
-          <span className="font-mono text-[11px] text-stone-600">
+    <Paper withBorder p="md" radius="md">
+      <Stack gap="sm">
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <TextInput
+            type="search"
+            size="xs"
+            data-testid="inventory-filter-input"
+            aria-label={t.inventoryFilterPlaceholder}
+            placeholder={t.inventoryFilterPlaceholder}
+            value={filterQuery}
+            onChange={(e) => onFilterChange(e.currentTarget.value)}
+            leftSection={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+            w={{ base: "100%", sm: 260 }}
+          />
+          <Text size="xs" ff="monospace" c="dimmed">
             {t.paginationTotal}: {total}
-          </span>
-        </div>
+          </Text>
+        </Group>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t.branchLabel}</th>
-                <th className="px-4 py-3 font-medium">SKU</th>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">{t.inventoryCurrentStockLabel}</th>
-                {canWrite && <th className="px-4 py-3 text-right font-medium">Actions</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {inventory.length === 0 ? (
-                <tr>
-                  <td colSpan={canWrite ? 5 : 4} className="px-4 py-8 text-center text-stone-500">
-                    {filterQuery.trim()
-                      ? t.inventoryEmptyFilter
-                      : "No branch inventory records found."}
-                  </td>
-                </tr>
-              ) : (
-                inventory.map((row) => (
-                  <tr key={row.id} data-testid={`inventory-row-${row.id}`}>
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-stone-900">{row.branch_name}</span>
-                      <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
-                        {row.branch_code}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-stone-600">{row.sku}</td>
-                    <td className="px-4 py-3 font-medium text-stone-900">{row.product_name}</td>
-                    <td className="px-4 py-3 font-mono font-semibold text-teal-800">
-                      {row.stock_qty}
-                    </td>
-                    {canWrite && (
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <Link
-                          to={adminInventoryAdjustPath(row.product_id, row.branch_id)}
-                          data-testid={`stock-adjust-${row.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-800 hover:bg-stone-50"
-                        >
-                          <SlidersHorizontal className="h-3 w-3" /> {t.inventoryAdjustBtn}
-                        </Link>
-                      </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+          <Table.ScrollContainer minWidth={620}>
+            <Table striped highlightOnHover verticalSpacing="xs" fz="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t.branchLabel}</Table.Th>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colSku}</Table.Th>
+                  <Table.Th>{t.colProduct}</Table.Th>
+                  <Table.Th style={{ whiteSpace: "nowrap" }}>
+                    {t.inventoryCurrentStockLabel}
+                  </Table.Th>
+                  {canWrite && <Table.Th ta="right">{t.colActions}</Table.Th>}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {inventory.length === 0 ? (
+                  <Table.Tr>
+                    <Table.Td colSpan={canWrite ? 5 : 4} ta="center" py="lg">
+                      <Text size="xs" c="dimmed">
+                        {t.inventoryEmptyFilter}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ) : (
+                  inventory.map((row) => (
+                    <Table.Tr key={row.id} data-testid={`inventory-row-${row.id}`}>
+                      <Table.Td>
+                        <Group gap={6} wrap="nowrap">
+                          <Text size="xs" fw={600}>
+                            {row.branch_name}
+                          </Text>
+                          <Badge variant="light" color="gray" size="xs" ff="monospace">
+                            {row.branch_code}
+                          </Badge>
+                        </Group>
+                      </Table.Td>
+                      <Table.Td ff="monospace" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        {row.sku}
+                      </Table.Td>
+                      <Table.Td fw={500}>{row.product_name}</Table.Td>
+                      <Table.Td ff="monospace" fw={700} c="teal" style={{ whiteSpace: "nowrap" }}>
+                        {row.stock_qty}
+                      </Table.Td>
+                      {canWrite && (
+                        <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                          <Button
+                            component={Link}
+                            to={adminInventoryAdjustPath(row.product_id, row.branch_id)}
+                            data-testid={`stock-adjust-${row.id}`}
+                            variant="default"
+                            size="compact-xs"
+                            leftSection={
+                              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                            }
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            {t.inventoryAdjustBtn}
+                          </Button>
+                        </Table.Td>
+                      )}
+                    </Table.Tr>
+                  ))
+                )}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
 
-      <PaginationBar
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        maxPage={PAGINATION_LIMITS.MAX_PAGE}
-        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
-        onPageChange={onPageChange}
-        onPageSizeChange={onPageSizeChange}
-      />
-    </div>
+        <PaginationBar
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          maxPage={PAGINATION_LIMITS.MAX_PAGE}
+          pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
+      </Stack>
+    </Paper>
   );
 }

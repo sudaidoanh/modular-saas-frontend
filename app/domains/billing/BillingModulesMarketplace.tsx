@@ -1,3 +1,15 @@
+import {
+  Badge,
+  Button,
+  Card,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { AlertCircle, CheckCircle2, Database, Layers, RotateCcw, XCircle } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ModuleCatalogEntry } from "~/core/schemas";
@@ -28,191 +40,223 @@ export function BillingModulesMarketplace({
   const sorted = [...modules].sort((a, b) => a.sort_order - b.sort_order);
 
   return (
-    <section
+    <Paper
+      withBorder
+      radius="md"
+      p="lg"
+      component="section"
       data-testid="billing-modules-marketplace"
-      className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-            <Layers className="h-4 w-4 text-teal-700" />
-            {t.billingMarketplaceTitle}
-          </h2>
-          <p className="mt-1 text-xs text-stone-500">{t.billingMarketplaceSubtitle}</p>
-        </div>
-        {discountPct > 0 && (
-          <span className="rounded-full bg-teal-50 px-3 py-1 font-mono text-xs font-semibold text-teal-800">
-            -{discountPct}% {t.billingModuleDiscountBadge}
-          </span>
-        )}
-      </div>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+          <Stack gap={4}>
+            <Group gap="xs">
+              <Layers className="h-4 w-4 text-teal-600" aria-hidden="true" />
+              <Title order={2} size="h5">
+                {t.billingMarketplaceTitle}
+              </Title>
+            </Group>
+            <Text size="xs" c="dimmed">
+              {t.billingMarketplaceSubtitle}
+            </Text>
+          </Stack>
+          {discountPct > 0 && (
+            <Badge color="teal" variant="light" size="md" ff="monospace">
+              -{discountPct}% {t.billingModuleDiscountBadge}
+            </Badge>
+          )}
+        </Group>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {sorted.map((mod) => {
-          const missingDeps = mod.depends_on.filter((dep) => !enabledModules.has(dep));
-          const hasMissingDep = missingDeps.length > 0;
-          const isDiscounted =
-            !mod.is_default_free &&
-            discountPct > 0 &&
-            mod.base_monthly_price_cents > mod.effective_price_cents;
+        <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="md">
+          {sorted.map((mod) => {
+            const missingDeps = mod.depends_on.filter((dep) => !enabledModules.has(dep));
+            const hasMissingDep = missingDeps.length > 0;
+            const isDiscounted =
+              !mod.is_default_free &&
+              discountPct > 0 &&
+              mod.base_monthly_price_cents > mod.effective_price_cents;
 
-          let statusPill: { label: string; className: string };
-          if (mod.status === "active") {
-            statusPill = {
-              label: t.moduleStatusActive,
-              className: "bg-emerald-100 text-emerald-900",
-            };
-          } else if (mod.status === "pending_deletion") {
-            statusPill = {
-              label: `${t.moduleStatusPendingDeletion} · ${mod.days_remaining ?? 0}${t.daysLeftShort}`,
-              className: "bg-red-100 text-red-800",
-            };
-          } else if (mod.status === "purged") {
-            statusPill = {
-              label: t.moduleStatusPurged,
-              className: "bg-stone-200 text-stone-700",
-            };
-          } else {
-            statusPill = {
-              label: t.moduleStatusNotSubscribed,
-              className: "bg-amber-100 text-amber-900",
-            };
-          }
+            const statusBadge =
+              mod.status === "active"
+                ? { label: t.moduleStatusActive, color: "teal" }
+                : mod.status === "pending_deletion"
+                  ? {
+                      label: `${t.moduleStatusPendingDeletion} · ${mod.days_remaining ?? 0}${t.daysLeftShort}`,
+                      color: "red",
+                    }
+                  : mod.status === "purged"
+                    ? { label: t.moduleStatusPurged, color: "gray" }
+                    : { label: t.moduleStatusNotSubscribed, color: "yellow" };
 
-          return (
-            <div
-              key={mod.code}
-              data-testid={`module-card-${mod.code}`}
-              className={`flex flex-col justify-between rounded-xl border p-4 text-xs ${
-                mod.status === "pending_deletion"
-                  ? "border-red-200 bg-red-50/30"
-                  : mod.status === "active"
-                    ? "border-emerald-200 bg-emerald-50/20"
-                    : "border-stone-200 bg-stone-50/70"
-              }`}
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-stone-900">{mod.name}</p>
-                    <p className="font-mono text-[10px] uppercase text-stone-500">{mod.code}</p>
-                  </div>
-                  <span
-                    data-testid={`module-status-${mod.code}`}
-                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${statusPill.className}`}
-                  >
-                    {statusPill.label}
-                  </span>
-                </div>
-
-                <p className="leading-relaxed text-stone-600">{mod.description}</p>
-
-                <div className="flex flex-wrap items-baseline gap-2">
-                  {mod.is_default_free ? (
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                      {t.moduleFreeBadge}
-                    </span>
-                  ) : (
-                    <>
-                      {isDiscounted && (
-                        <span
-                          data-testid={`module-base-price-${mod.code}`}
-                          className="font-mono text-xs text-stone-400 line-through"
-                        >
-                          {formatMoney(mod.base_monthly_price_cents)}
-                        </span>
-                      )}
-                      <span
-                        data-testid={`module-effective-price-${mod.code}`}
-                        className="font-mono text-base font-bold text-stone-900"
-                      >
-                        {formatMoney(mod.effective_price_cents)}
-                        <span className="text-[11px] font-normal text-stone-500">
-                          {t.perMonthSuffix}
-                        </span>
-                      </span>
-                      {isDiscounted && (
-                        <span className="rounded bg-teal-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-teal-900">
-                          -{discountPct}%
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {mod.depends_on.length > 0 && (
-                    <span
-                      data-testid={`module-depends-${mod.code}`}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] ${
-                        hasMissingDep
-                          ? "bg-amber-100 font-semibold text-amber-900"
-                          : "bg-stone-100 text-stone-600"
-                      }`}
+            return (
+              <Card
+                key={mod.code}
+                withBorder
+                radius="md"
+                padding="md"
+                data-testid={`module-card-${mod.code}`}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  ...(mod.status === "pending_deletion"
+                    ? { borderColor: "var(--mantine-color-red-5)" }
+                    : mod.status === "active"
+                      ? { borderColor: "var(--mantine-color-teal-6)" }
+                      : undefined),
+                }}
+              >
+                <Stack gap="xs">
+                  <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
+                    <div>
+                      <Text size="sm" fw={600}>
+                        {mod.name}
+                      </Text>
+                      <Text size="10px" ff="monospace" tt="uppercase" c="dimmed">
+                        {mod.code}
+                      </Text>
+                    </div>
+                    <Badge
+                      data-testid={`module-status-${mod.code}`}
+                      color={statusBadge.color}
+                      variant="light"
+                      size="xs"
+                      ff="monospace"
+                      style={{ flexShrink: 0 }}
                     >
-                      <AlertCircle className="h-3 w-3 shrink-0" />
-                      {t.moduleRequiresLabel}: {mod.depends_on.join(", ")}
-                    </span>
-                  )}
-                  {mod.migrated_at && (
-                    <span className="inline-flex items-center gap-1 rounded bg-teal-50 px-2 py-0.5 font-mono text-[10px] text-teal-800">
-                      <Database className="h-3 w-3 shrink-0" />
-                      {t.moduleDbOwnerMigrated}
-                    </span>
+                      {statusBadge.label}
+                    </Badge>
+                  </Group>
+
+                  <Text size="xs" c="dimmed" lh={1.5}>
+                    {mod.description}
+                  </Text>
+
+                  <Group gap="xs" align="baseline" wrap="wrap">
+                    {mod.is_default_free ? (
+                      <Badge color="teal" variant="light" size="sm" ff="monospace">
+                        {t.moduleFreeBadge}
+                      </Badge>
+                    ) : (
+                      <>
+                        {isDiscounted && (
+                          <Text
+                            component="span"
+                            data-testid={`module-base-price-${mod.code}`}
+                            size="xs"
+                            ff="monospace"
+                            c="dimmed"
+                            td="line-through"
+                          >
+                            {formatMoney(mod.base_monthly_price_cents)}
+                          </Text>
+                        )}
+                        <Text
+                          component="span"
+                          data-testid={`module-effective-price-${mod.code}`}
+                          size="md"
+                          ff="monospace"
+                          fw={700}
+                        >
+                          {formatMoney(mod.effective_price_cents)}
+                          <Text component="span" size="xs" fw={400} c="dimmed">
+                            {t.perMonthSuffix}
+                          </Text>
+                        </Text>
+                        {isDiscounted && (
+                          <Badge color="teal" variant="light" size="xs" ff="monospace">
+                            -{discountPct}%
+                          </Badge>
+                        )}
+                      </>
+                    )}
+                  </Group>
+
+                  <Group gap={6} wrap="wrap">
+                    {mod.depends_on.length > 0 && (
+                      <Badge
+                        data-testid={`module-depends-${mod.code}`}
+                        color={hasMissingDep ? "yellow" : "gray"}
+                        variant="light"
+                        size="xs"
+                        ff="monospace"
+                        leftSection={<AlertCircle className="h-3 w-3" aria-hidden="true" />}
+                      >
+                        {t.moduleRequiresLabel}: {mod.depends_on.join(", ")}
+                      </Badge>
+                    )}
+                    {mod.migrated_at && (
+                      <Badge
+                        color="teal"
+                        variant="light"
+                        size="xs"
+                        ff="monospace"
+                        leftSection={<Database className="h-3 w-3" aria-hidden="true" />}
+                      >
+                        {t.moduleDbOwnerMigrated}
+                      </Badge>
+                    )}
+                  </Group>
+                </Stack>
+
+                <div>
+                  <Divider my="sm" />
+                  {mod.status === "not_subscribed" || mod.status === "purged" ? (
+                    <Button
+                      type="button"
+                      fullWidth
+                      size="xs"
+                      data-testid={`subscribe-module-${mod.code}`}
+                      disabled={busy || hasMissingDep}
+                      title={
+                        hasMissingDep
+                          ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
+                          : undefined
+                      }
+                      onClick={() => onSubscribe(mod.code)}
+                      leftSection={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      {t.moduleSubscribeBtn}
+                    </Button>
+                  ) : mod.status === "pending_deletion" ? (
+                    <Button
+                      type="button"
+                      fullWidth
+                      size="xs"
+                      color="teal"
+                      data-testid={`restore-module-${mod.code}`}
+                      disabled={busy || hasMissingDep}
+                      title={
+                        hasMissingDep
+                          ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
+                          : undefined
+                      }
+                      onClick={() => onRestore(mod.code)}
+                      leftSection={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      {t.moduleRestoreBtn}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      fullWidth
+                      size="xs"
+                      variant="light"
+                      color="red"
+                      data-testid={`cancel-module-${mod.code}`}
+                      disabled={busy}
+                      onClick={() => onRequestCancel(mod)}
+                      leftSection={<XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      {t.moduleCancelBtn}
+                    </Button>
                   )}
                 </div>
-              </div>
-
-              <div className="mt-4 border-t border-stone-200/70 pt-3">
-                {mod.status === "not_subscribed" || mod.status === "purged" ? (
-                  <button
-                    type="button"
-                    data-testid={`subscribe-module-${mod.code}`}
-                    disabled={busy || hasMissingDep}
-                    title={
-                      hasMissingDep
-                        ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
-                        : undefined
-                    }
-                    onClick={() => onSubscribe(mod.code)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {t.moduleSubscribeBtn}
-                  </button>
-                ) : mod.status === "pending_deletion" ? (
-                  <button
-                    type="button"
-                    data-testid={`restore-module-${mod.code}`}
-                    disabled={busy || hasMissingDep}
-                    title={
-                      hasMissingDep
-                        ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
-                        : undefined
-                    }
-                    onClick={() => onRestore(mod.code)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {t.moduleRestoreBtn}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    data-testid={`cancel-module-${mod.code}`}
-                    disabled={busy}
-                    onClick={() => onRequestCancel(mod)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    {t.moduleCancelBtn}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+              </Card>
+            );
+          })}
+        </SimpleGrid>
+      </Stack>
+    </Paper>
   );
 }

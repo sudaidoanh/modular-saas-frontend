@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Grid,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -8,6 +20,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Product } from "~/core/schemas";
 import { formatMoney, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -60,158 +73,186 @@ export function CatalogProductDetailView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
+    <Stack gap="lg">
+      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+        <Button
+          component={Link}
           to={APP_ROUTES.ADMIN_CATALOG}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+          variant="subtle"
+          color="gray"
+          size="compact-xs"
+          px={0}
+          leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-        </Link>
+          {t.backToList}
+        </Button>
 
         {product && canWrite && (
-          <div className="flex items-center gap-2">
-            <Link
+          <Group gap="xs">
+            <Button
+              component={Link}
               to={adminCatalogEditPath(product.id)}
               data-testid="detail-edit-product"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+              variant="default"
+              size="xs"
+              leftSection={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Pencil className="h-3.5 w-3.5" /> {t.editRecord}
-            </Link>
-            <button
+              {t.editRecord}
+            </Button>
+            <Button
               type="button"
+              color="red"
+              variant="light"
+              size="xs"
               data-testid="detail-delete-product"
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+              leftSection={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Trash2 className="h-3.5 w-3.5" /> {t.actionDelete}
-            </button>
-          </div>
+              {t.actionDelete}
+            </Button>
+          </Group>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder p="xl" radius="md" ta="center">
+          <Text size="xs" c="dimmed">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : !product ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.recordNotFound}
-        </div>
+        <Paper withBorder p="xl" radius="md" ta="center">
+          <Text size="xs" c="dimmed">
+            {t.recordNotFound}
+          </Text>
+        </Paper>
       ) : (
-        <div className="space-y-6 rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <img
-                src={resolveAssetUrl(product.image_url) ?? CURATED_IMAGES.PRODUCT_COAT}
-                alt={product.translations?.[locale]?.name?.trim() || product.name}
-                className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-50 object-cover"
-              />
-            </div>
+        <Paper withBorder p="lg" radius="md">
+          <Stack gap="lg">
+            <Grid gutter="lg">
+              <Grid.Col span={{ base: 12, lg: 5 }}>
+                <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+                  <img
+                    src={resolveAssetUrl(product.image_url) ?? CURATED_IMAGES.PRODUCT_COAT}
+                    alt={product.translations?.[locale]?.name?.trim() || product.name}
+                    className="aspect-square w-full object-cover"
+                  />
+                </Paper>
+              </Grid.Col>
 
-            <div className="space-y-4 lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs text-stone-700">
-                  {product.sku}
-                </span>
-                <span
-                  data-testid="product-version-lock"
-                  className="rounded bg-teal-50 px-2 py-0.5 font-mono text-xs text-teal-800"
-                >
-                  {t.versionLockLabel}: v{product.version_lock}
-                </span>
-                <span
-                  className={`rounded px-2 py-0.5 font-mono text-xs ${
-                    product.is_active
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-stone-100 text-stone-500"
-                  }`}
-                >
-                  {product.is_active ? t.statusActive : t.statusArchived}
-                </span>
-              </div>
+              <Grid.Col span={{ base: 12, lg: 7 }}>
+                <Stack gap="md">
+                  <Group gap="xs" wrap="wrap">
+                    <Badge variant="light" color="gray" ff="monospace" size="sm">
+                      {product.sku}
+                    </Badge>
+                    <Badge
+                      data-testid="product-version-lock"
+                      variant="light"
+                      color="teal"
+                      ff="monospace"
+                      size="sm"
+                    >
+                      {t.versionLockLabel}: v{product.version_lock}
+                    </Badge>
+                    <StatusBadge value={product.is_active ? "active" : "archived"} size="sm" />
+                  </Group>
 
-              <h1 className="text-2xl font-bold text-stone-900">
-                {product.translations?.[locale]?.name?.trim() || product.name}
-              </h1>
+                  <Title order={1} size="h3">
+                    {product.translations?.[locale]?.name?.trim() || product.name}
+                  </Title>
 
-              <p className="text-sm leading-relaxed text-stone-600">
-                {product.translations?.[locale]?.description?.trim() ||
-                  product.description ||
-                  "No product description provided."}
-              </p>
-
-              <dl className="grid gap-4 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    {t.catalogPriceLabel}
-                  </dt>
-                  <dd className="mt-1 text-lg font-bold text-stone-900">
-                    {formatMoney(product.price_cents, product.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    {t.catalogStockLabel}
-                  </dt>
-                  <dd className="mt-1 font-mono text-lg font-bold text-teal-800">
-                    {product.stock_qty}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    Category
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-800">
-                    {product.category_name || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    {t.branchLabel}
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-800">
-                    {product.branch_name || t.allBranches}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    {t.seoTitleLabel}
-                  </dt>
-                  <dd className="mt-1 text-xs font-medium text-stone-800">
-                    {product.translations?.[locale]?.seo_title?.trim() || product.seo_title || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    {t.seoDescLabel}
-                  </dt>
-                  <dd className="mt-1 text-xs text-stone-700">
-                    {product.translations?.[locale]?.seo_description?.trim() ||
-                      product.seo_description ||
+                  <Text size="sm" c="dimmed" lh={1.6}>
+                    {product.translations?.[locale]?.description?.trim() ||
+                      product.description ||
                       "—"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </div>
+                  </Text>
 
-          <TranslationsPreviewCard
-            translations={product.translations}
-            fields={[
-              { key: "name", label: "Product Name" },
-              { key: "description", label: "Description" },
-              { key: "seo_title", label: t.seoTitleLabel },
-              { key: "seo_description", label: t.seoDescLabel },
-            ]}
-          />
-        </div>
+                  <Paper withBorder p="md" radius="md">
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" component="dl" m={0}>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.catalogPriceLabel}
+                        </Text>
+                        <Text component="dd" size="lg" fw={700} m={0} mt={4}>
+                          {formatMoney(product.price_cents, product.currency)}
+                        </Text>
+                      </div>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.catalogStockLabel}
+                        </Text>
+                        <Text
+                          component="dd"
+                          size="lg"
+                          fw={700}
+                          ff="monospace"
+                          c="teal"
+                          m={0}
+                          mt={4}
+                        >
+                          {product.stock_qty}
+                        </Text>
+                      </div>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.colCategory}
+                        </Text>
+                        <Text component="dd" size="sm" fw={500} m={0} mt={4}>
+                          {product.category_name || "—"}
+                        </Text>
+                      </div>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.branchLabel}
+                        </Text>
+                        <Text component="dd" size="sm" fw={500} m={0} mt={4}>
+                          {product.branch_name || t.allBranches}
+                        </Text>
+                      </div>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.seoTitleLabel}
+                        </Text>
+                        <Text component="dd" size="xs" fw={500} m={0} mt={4}>
+                          {product.translations?.[locale]?.seo_title?.trim() ||
+                            product.seo_title ||
+                            "—"}
+                        </Text>
+                      </div>
+                      <div>
+                        <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                          {t.seoDescLabel}
+                        </Text>
+                        <Text component="dd" size="xs" c="dimmed" m={0} mt={4}>
+                          {product.translations?.[locale]?.seo_description?.trim() ||
+                            product.seo_description ||
+                            "—"}
+                        </Text>
+                      </div>
+                    </SimpleGrid>
+                  </Paper>
+                </Stack>
+              </Grid.Col>
+            </Grid>
+
+            <TranslationsPreviewCard
+              translations={product.translations}
+              fields={[
+                { key: "name", label: t.fieldProductName },
+                { key: "description", label: t.colDescription },
+                { key: "seo_title", label: t.seoTitleLabel },
+                { key: "seo_description", label: t.seoDescLabel },
+              ]}
+            />
+          </Stack>
+        </Paper>
       )}
 
       <ConfirmDangerModal
@@ -223,6 +264,6 @@ export function CatalogProductDetailView() {
         onConfirm={handleDelete}
         onCancel={() => setConfirmOpen(false)}
       />
-    </div>
+    </Stack>
   );
 }

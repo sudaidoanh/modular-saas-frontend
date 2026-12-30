@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { Archive, Building2, Eye, MapPin, Pencil, Plus } from "lucide-react";
 import { branchesApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -15,6 +28,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BranchesAdminView() {
@@ -60,111 +74,144 @@ export function BranchesAdminView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.branchesTitle}</h1>
-          <p className="text-xs text-stone-500">{t.branchesSubtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-mono text-xs text-stone-700">
-            quota: {totalBranches} / {dashboard.company.max_branches} ({dashboard.company.plan_code}
-            )
-          </span>
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.branchesTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.branchesSubtitle}
+          </Text>
+        </Stack>
+
+        <Group gap="xs" wrap="wrap">
+          <Paper withBorder radius="md" px="sm" py={6}>
+            <Group gap={6} wrap="nowrap">
+              <Text size="xs" c="dimmed">
+                {t.billingQuotaLabel}:
+              </Text>
+              <Text size="xs" ff="monospace" fw={600}>
+                {totalBranches} / {dashboard.company.max_branches}
+              </Text>
+              <StatusBadge value={dashboard.company.plan_code} kind="plan" size="xs" />
+            </Group>
+          </Paper>
+
           {canManage && (
-            <Link
+            <Button
+              component={Link}
               to={CRUD_ROUTES.ADMIN_BRANCH_NEW}
               data-testid="new-branch-link"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+              size="xs"
+              leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Plus className="h-3.5 w-3.5" /> {t.newBranchBtn}
-            </Link>
+              {t.newBranchBtn}
+            </Button>
           )}
-        </div>
-      </div>
+        </Group>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
         {branches.map((branch) => (
-          <div
+          <Card
             key={branch.id}
+            withBorder
+            radius="md"
+            padding="lg"
             data-testid={`branch-card-${branch.id}`}
-            className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+            style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-teal-800">{branch.code}</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+            <Stack gap="xs">
+              <Group justify="space-between" gap="xs" wrap="wrap">
+                <Text ff="monospace" size="xs" fw={700} c="teal">
+                  {branch.code}
+                </Text>
+                <Group gap={6} wrap="wrap">
+                  <Badge variant="light" color="gray" size="xs" ff="monospace">
                     v{branch.version_lock}
-                  </span>
-                  <span
-                    data-testid={`branch-status-${branch.id}`}
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] ${
-                      branch.is_active
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-stone-100 text-stone-500"
-                    }`}
-                  >
-                    {branch.is_active ? t.statusActive : t.statusArchived}
+                  </Badge>
+                  <span data-testid={`branch-status-${branch.id}`}>
+                    <StatusBadge value={branch.is_active ? "active" : "archived"} size="xs" />
                   </span>
                   {branch.is_headquarters && (
-                    <span className="rounded bg-stone-900 px-2 py-0.5 font-mono text-[10px] text-white">
+                    <Badge variant="filled" color="dark" size="xs" ff="monospace">
                       HQ
-                    </span>
+                    </Badge>
                   )}
-                </div>
-              </div>
+                </Group>
+              </Group>
 
-              <h3 className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-stone-900">
-                <Building2 className="h-4 w-4 text-stone-400" />
-                {branch.name}
-              </h3>
-              <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
-                <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                {branch.city} — {branch.address}
-              </p>
-              <p className="mt-2 text-xs text-stone-500">Manager: {branch.manager_name || "—"}</p>
-            </div>
+              <Group gap={6} wrap="nowrap" mt={4}>
+                <Building2 className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+                <Text fw={600} size="sm" truncate>
+                  {branch.name}
+                </Text>
+              </Group>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3">
-              <Link
-                to={adminBranchDetailPath(branch.id)}
-                data-testid={`view-branch-${branch.id}`}
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-              >
-                <Eye className="h-3 w-3" /> {t.viewDetail}
-              </Link>
-              {canManage && (
-                <>
-                  <Link
-                    to={adminBranchEditPath(branch.id)}
-                    data-testid={`edit-branch-${branch.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                  >
-                    <Pencil className="h-3 w-3" /> {t.actionEdit}
-                  </Link>
-                  {!branch.is_headquarters && branch.is_active && (
-                    <button
-                      type="button"
-                      data-testid={`archive-branch-${branch.id}`}
-                      onClick={() => setArchiveTarget(branch)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+              <Group gap={6} wrap="nowrap" align="flex-start">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                <Text size="xs" c="dimmed">
+                  {branch.city} — {branch.address}
+                </Text>
+              </Group>
+
+              <Text size="xs" c="dimmed">
+                {t.colManager}: {branch.manager_name || "—"}
+              </Text>
+            </Stack>
+
+            <div>
+              <Divider my="sm" />
+              <Group gap="xs" wrap="wrap">
+                <Button
+                  component={Link}
+                  to={adminBranchDetailPath(branch.id)}
+                  data-testid={`view-branch-${branch.id}`}
+                  variant="default"
+                  size="compact-xs"
+                  leftSection={<Eye className="h-3 w-3" aria-hidden="true" />}
+                >
+                  {t.viewDetail}
+                </Button>
+                {canManage && (
+                  <>
+                    <Button
+                      component={Link}
+                      to={adminBranchEditPath(branch.id)}
+                      data-testid={`edit-branch-${branch.id}`}
+                      variant="default"
+                      size="compact-xs"
+                      leftSection={<Pencil className="h-3 w-3" aria-hidden="true" />}
                     >
-                      <Archive className="h-3 w-3" /> {t.actionArchive}
-                    </button>
-                  )}
-                </>
-              )}
+                      {t.actionEdit}
+                    </Button>
+                    {!branch.is_headquarters && branch.is_active && (
+                      <Button
+                        type="button"
+                        data-testid={`archive-branch-${branch.id}`}
+                        variant="light"
+                        color="orange"
+                        size="compact-xs"
+                        leftSection={<Archive className="h-3 w-3" aria-hidden="true" />}
+                        onClick={() => setArchiveTarget(branch)}
+                      >
+                        {t.actionArchive}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Group>
             </div>
-          </div>
+          </Card>
         ))}
-      </div>
+      </SimpleGrid>
 
       <PaginationBar
         page={page}
@@ -193,6 +240,6 @@ export function BranchesAdminView() {
         onConfirm={confirmArchive}
         onCancel={() => setArchiveTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

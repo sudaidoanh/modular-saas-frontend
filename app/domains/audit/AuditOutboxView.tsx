@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Button, Code, Group, Stack, Tabs, Text, Title } from "@mantine/core";
 import { RefreshCw, ScrollText, ShieldAlert } from "lucide-react";
 import { auditApi, realtimeApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -189,143 +190,137 @@ export function AuditOutboxView() {
 
   if (!canInspect) {
     return (
-      <div className="space-y-4">
+      <Stack gap="md">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.auditTitle}</h1>
-          <p className="text-xs text-stone-500">{t.auditSubtitle}</p>
+          <Title order={1} size="h2">
+            {t.auditTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.auditSubtitle}
+          </Text>
         </div>
-        <div
+        <Alert
           data-testid="audit-permission-denied"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950"
+          color="yellow"
+          variant="light"
+          radius="md"
+          icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <p>
-            {t.auditPermissionRequiredPrefix}{" "}
-            <span className="font-mono font-semibold">{PERMISSIONS.ISOLATION_INSPECT}</span>{" "}
+          <Text size="xs">
+            {t.auditPermissionRequiredPrefix} <Code fw={600}>{PERMISSIONS.ISOLATION_INSPECT}</Code>{" "}
             {t.auditPermissionRequiredSuffix}
-          </p>
-        </div>
-      </div>
+          </Text>
+        </Alert>
+      </Stack>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Stack gap="md">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
-            <ScrollText className="h-6 w-6 text-teal-700" />
-            {t.auditTitle}
-          </h1>
-          <p className="text-xs text-stone-500">{t.auditSubtitle}</p>
+          <Group gap="xs" wrap="nowrap">
+            <ScrollText className="h-6 w-6 shrink-0 text-teal-600" aria-hidden="true" />
+            <Title order={1} size="h2">
+              {t.auditTitle}
+            </Title>
+          </Group>
+          <Text size="xs" c="dimmed">
+            {t.auditSubtitle}
+          </Text>
         </div>
-        <button
+        <Button
           type="button"
+          variant="default"
+          size="xs"
+          leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={handleRefresh}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> {t.refresh}
-        </button>
-      </div>
+          {t.refresh}
+        </Button>
+      </Group>
 
-      <div
-        role="tablist"
-        aria-label={t.auditTitle}
-        className="flex flex-wrap gap-2 border-b border-stone-200 pb-2"
+      <Tabs
+        keepMounted={false}
+        value={effectiveTab}
+        onChange={(next) => {
+          if (next === "logs" || next === "outbox") {
+            handleTabChange(next);
+          }
+        }}
       >
-        <button
-          type="button"
-          role="tab"
-          data-testid="audit-tab-logs"
-          aria-selected={effectiveTab === "logs"}
-          onClick={() => handleTabChange("logs")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            effectiveTab === "logs"
-              ? "bg-stone-900 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
-        >
-          {t.auditTabLogs}
-        </button>
-        {isCompanyWide && (
-          <button
-            type="button"
-            role="tab"
-            data-testid="audit-tab-outbox"
-            aria-selected={effectiveTab === "outbox"}
-            onClick={() => handleTabChange("outbox")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              effectiveTab === "outbox"
-                ? "bg-stone-900 text-white"
-                : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-            }`}
-          >
-            {t.auditTabOutbox}
-          </button>
+        <Tabs.List aria-label={t.auditTitle} mb="md">
+          <Tabs.Tab value="logs" data-testid="audit-tab-logs">
+            {t.auditTabLogs}
+          </Tabs.Tab>
+          {isCompanyWide && (
+            <Tabs.Tab value="outbox" data-testid="audit-tab-outbox">
+              {t.auditTabOutbox}
+            </Tabs.Tab>
+          )}
+        </Tabs.List>
+
+        {notice && (
+          <Alert data-testid="audit-notice" color="teal" variant="light" radius="md" mb="md">
+            {notice}
+          </Alert>
         )}
-      </div>
+        {error && (
+          <Alert color="red" variant="light" radius="md" mb="md">
+            {error}
+          </Alert>
+        )}
 
-      {notice && (
-        <div
-          data-testid="audit-notice"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
-        >
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+        <Tabs.Panel value="logs">
+          <AuditLogsPanel
+            logs={logs}
+            logsTotal={logsTotal}
+            logsPage={logsPage}
+            logsPageSize={logsPageSize}
+            searchQuery={searchQuery}
+            actionFilter={actionFilter}
+            onSearchQueryChange={(value) => {
+              setSearchQuery(value);
+              setLogsPage(1);
+            }}
+            onActionFilterChange={(value) => {
+              setActionFilter(value);
+              setLogsPage(1);
+            }}
+            onPageChange={setLogsPage}
+            onPageSizeChange={(nextSize) => {
+              setLogsPageSize(nextSize);
+              setLogsPage(1);
+            }}
+          />
+        </Tabs.Panel>
 
-      {effectiveTab === "logs" && (
-        <AuditLogsPanel
-          logs={logs}
-          logsTotal={logsTotal}
-          logsPage={logsPage}
-          logsPageSize={logsPageSize}
-          searchQuery={searchQuery}
-          actionFilter={actionFilter}
-          onSearchQueryChange={(value) => {
-            setSearchQuery(value);
-            setLogsPage(1);
-          }}
-          onActionFilterChange={(value) => {
-            setActionFilter(value);
-            setLogsPage(1);
-          }}
-          onPageChange={setLogsPage}
-          onPageSizeChange={(nextSize) => {
-            setLogsPageSize(nextSize);
-            setLogsPage(1);
-          }}
-        />
-      )}
-
-      {isCompanyWide && effectiveTab === "outbox" && (
-        <OutboxEventsPanel
-          outboxEvents={outboxEvents}
-          outboxTotal={outboxTotal}
-          outboxPage={outboxPage}
-          outboxPageSize={outboxPageSize}
-          outboxStatusFilter={outboxStatusFilter}
-          relayBusy={relayBusy}
-          queueMetrics={outboxQueueMetrics}
-          dispatchBusy={dispatchBusy}
-          onStatusFilterChange={(value) => {
-            setOutboxStatusFilter(value);
-            setOutboxPage(1);
-          }}
-          onRelayOutbox={handleRelayOutbox}
-          onDispatchQueue={handleDispatchQueue}
-          onPageChange={setOutboxPage}
-          onPageSizeChange={(nextSize) => {
-            setOutboxPageSize(nextSize);
-            setOutboxPage(1);
-          }}
-        />
-      )}
-    </div>
+        {isCompanyWide && (
+          <Tabs.Panel value="outbox">
+            <OutboxEventsPanel
+              outboxEvents={outboxEvents}
+              outboxTotal={outboxTotal}
+              outboxPage={outboxPage}
+              outboxPageSize={outboxPageSize}
+              outboxStatusFilter={outboxStatusFilter}
+              relayBusy={relayBusy}
+              queueMetrics={outboxQueueMetrics}
+              dispatchBusy={dispatchBusy}
+              onStatusFilterChange={(value) => {
+                setOutboxStatusFilter(value);
+                setOutboxPage(1);
+              }}
+              onRelayOutbox={handleRelayOutbox}
+              onDispatchQueue={handleDispatchQueue}
+              onPageChange={setOutboxPage}
+              onPageSizeChange={(nextSize) => {
+                setOutboxPageSize(nextSize);
+                setOutboxPage(1);
+              }}
+            />
+          </Tabs.Panel>
+        )}
+      </Tabs>
+    </Stack>
   );
 }

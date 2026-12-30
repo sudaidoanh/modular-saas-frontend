@@ -297,9 +297,8 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
 
     expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Pay Month (YYYY-MM)"), {
-      target: { value: "2026-12" },
-    });
+    fireEvent.click(screen.getByLabelText("Pay Month (YYYY-MM)"));
+    fireEvent.click(await screen.findByRole("button", { name: "Dec" }));
     fireEvent.change(screen.getByLabelText("Payroll Branch"), {
       target: { value: "branch-hn" },
     });

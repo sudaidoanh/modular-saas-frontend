@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { Alert, Button, Group, NativeSelect, Stack, Text, Title } from "@mantine/core";
 import { ArrowLeftRight, RefreshCw, Warehouse } from "lucide-react";
 import { inventoryApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -65,64 +66,72 @@ export function InventoryAdminView() {
     loadTransfers().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
   }, [loadTransfers]);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
-            <Warehouse className="h-6 w-6 text-teal-700" />
-            {t.inventoryTitle}
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">{t.inventorySubtitle}</p>
-        </div>
+  const branchOptions = [
+    { value: "", label: t.allBranches },
+    ...dashboard.branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
+  ];
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
+  return (
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+        <Stack gap={4}>
+          <Group gap="xs" wrap="nowrap">
+            <Warehouse
+              className="h-6 w-6 shrink-0"
+              style={{ color: "var(--mantine-color-teal-6)" }}
+              aria-hidden="true"
+            />
+            <Title order={1} size="h3">
+              {t.inventoryTitle}
+            </Title>
+          </Group>
+          <Text size="sm" c="dimmed">
+            {t.inventorySubtitle}
+          </Text>
+        </Stack>
+
+        <Group gap="xs" wrap="wrap">
+          <NativeSelect
+            size="xs"
             aria-label={t.branchLabel}
             data-testid="inventory-branch-filter"
             value={selectedBranchId}
             onChange={(e) => {
-              setSelectedBranchId(e.target.value);
+              setSelectedBranchId(e.currentTarget.value);
               setStockPage(1);
               setTransferPage(1);
             }}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
-          >
-            <option value="">{t.allBranches}</option>
-            {dashboard.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name} ({b.code})
-              </option>
-            ))}
-          </select>
-          <button
+            data={branchOptions}
+          />
+          <Button
             type="button"
+            variant="default"
+            size="xs"
+            leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={() =>
               load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> {t.refresh}
-          </button>
+            {t.refresh}
+          </Button>
           {canWrite && (
-            <Link
+            <Button
+              component={Link}
               to={CRUD_ROUTES.ADMIN_INVENTORY_TRANSFER}
               data-testid="new-stock-transfer-link"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+              size="xs"
+              leftSection={<ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" /> {t.newTransferBtn}
-            </Link>
+              {t.newTransferBtn}
+            </Button>
           )}
-        </div>
-      </div>
+        </Group>
+      </Group>
 
       {error && (
-        <div
-          data-testid="inventory-error"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-        >
+        <Alert data-testid="inventory-error" color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
       <InventoryStockPanel
@@ -153,6 +162,6 @@ export function InventoryAdminView() {
           setTransferPage(1);
         }}
       />
-    </div>
+    </Stack>
   );
 }
