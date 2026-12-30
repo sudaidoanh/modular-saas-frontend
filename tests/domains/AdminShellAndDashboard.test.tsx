@@ -9,6 +9,8 @@ import { DashboardView } from "~/domains/isolation/DashboardView";
 
 const mockUseAuth = vi.fn();
 const mockDashboard = vi.fn();
+const mockListTenantNotifications = vi.fn();
+const mockMarkTenantNotificationsRead = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -17,6 +19,10 @@ vi.mock("~/core/auth/AuthContext", () => ({
 vi.mock("~/core/api/domainApis", () => ({
   isolationApi: {
     dashboard: (...args: unknown[]) => mockDashboard(...args),
+  },
+  realtimeApi: {
+    listTenantNotifications: (...args: unknown[]) => mockListTenantNotifications(...args),
+    markTenantNotificationsRead: (...args: unknown[]) => mockMarkTenantNotificationsRead(...args),
   },
 }));
 
@@ -168,6 +174,8 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
       logout: vi.fn(),
     });
     mockDashboard.mockResolvedValue(BASE_DASHBOARD);
+    mockListTenantNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
+    mockMarkTenantNotificationsRead.mockResolvedValue({ marked_read: 0 });
   });
 
   it("filters sidebar links by RBAC permissions, opens/closes mobile drawer, and binds all 4 dashboard KPI panels cleanly", async () => {

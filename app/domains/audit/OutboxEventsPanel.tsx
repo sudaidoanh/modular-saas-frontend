@@ -1,8 +1,9 @@
 import { Send } from "lucide-react";
 import { OUTBOX_STATUSES, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { OutboxEvent } from "~/core/schemas";
+import type { OutboxEvent, OutboxQueueMetrics } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { OutboxQueueTelemetryCard } from "./OutboxQueueTelemetryCard";
 
 function formatTimestamp(iso: string): string {
   return iso.replace("T", " ").slice(0, 19);
@@ -22,8 +23,11 @@ interface OutboxEventsPanelProps {
   outboxPageSize: number;
   outboxStatusFilter: string;
   relayBusy: boolean;
+  queueMetrics?: OutboxQueueMetrics | null;
+  dispatchBusy?: boolean;
   onStatusFilterChange: (value: string) => void;
   onRelayOutbox: () => void;
+  onDispatchQueue?: () => void;
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextSize: number) => void;
 }
@@ -35,8 +39,11 @@ export function OutboxEventsPanel({
   outboxPageSize,
   outboxStatusFilter,
   relayBusy,
+  queueMetrics = null,
+  dispatchBusy = false,
   onStatusFilterChange,
   onRelayOutbox,
+  onDispatchQueue,
   onPageChange,
   onPageSizeChange,
 }: OutboxEventsPanelProps) {
@@ -44,6 +51,11 @@ export function OutboxEventsPanel({
 
   return (
     <div className="space-y-4">
+      <OutboxQueueTelemetryCard
+        metrics={queueMetrics}
+        dispatchBusy={dispatchBusy}
+        onDispatchQueue={onDispatchQueue ?? (() => {})}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <select
           data-testid="outbox-status-filter"

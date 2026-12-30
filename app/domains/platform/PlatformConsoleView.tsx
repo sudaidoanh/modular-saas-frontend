@@ -1,13 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Building2, CalendarCheck2, RefreshCw } from "lucide-react";
-import { generateIdempotencyKey, isConflictError, platformApi } from "~/core/api/domainApis";
+import {
+  generateIdempotencyKey,
+  isConflictError,
+  platformApi,
+  realtimeApi,
+} from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { DirectoryCompany, PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
+import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
+import type {
+  DirectoryCompany,
+  OutboxQueueMetrics,
+  PlatformMigrationsStatus,
+  PlatformOverview,
+} from "~/core/schemas";
 import { formatMoney, hubUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { LiveToastStack } from "~/core/ui/LiveToastStack";
+import { NotificationBell } from "~/core/ui/NotificationBell";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import { LoginView } from "~/domains/identity/LoginView";
 import { PlatformCompaniesPanel } from "./PlatformCompaniesPanel";
@@ -18,12 +31,23 @@ export function PlatformConsoleView() {
   const { t } = useLocale();
   const [overview, setOverview] = useState<PlatformOverview | null>(null);
   const [migrations, setMigrations] = useState<PlatformMigrationsStatus | null>(null);
+  const [outboxQueues, setOutboxQueues] = useState<OutboxQueueMetrics | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [staleConflict, setStaleConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   const [closeMonthConfirmOpen, setCloseMonthConfirmOpen] = useState(false);
   const pendingCloseMonthKeyRef = useRef<string | null>(null);
+
+  const isPlatformOperator = Boolean(
+    user?.is_platform_admin && (!user.realm || user.realm === "platform")
+  );
+
+  const notifSocket = useNotificationSocket({
+    realm: "platform",
+    token,
+    enabled: Boolean(token && isPlatformOperator),
+  });
 
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
@@ -43,27 +67,29 @@ export function PlatformConsoleView() {
     setError("");
     setStaleConflict(false);
     try {
-      const [ov, mig] = await Promise.all([
+      const [ov, mig, queues] = await Promise.all([
         platformApi.overview(token),
         platformApi.migrationsStatus(token),
+        realtimeApi.platformOutboxQueues(token).catch(() => null),
       ]);
       setOverview(ov);
       setMigrations(mig);
+      setOutboxQueues(queues);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load platform overview");
     }
   }, [token]);
 
   useEffect(() => {
-    if (token && user?.is_platform_admin) {
+    if (token && isPlatformOperator) {
       load();
     }
-  }, [token, user, load]);
+  }, [token, isPlatformOperator, load]);
 
   if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
   if (!token || !user) return <LoginView redirectTo={APP_ROUTES.HOME} />;
 
-  if (!user.is_platform_admin) {
+  if (!isPlatformOperator) {
     return (
       <div className="mx-auto max-w-lg p-10">
         <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
@@ -228,6 +254,12 @@ export function PlatformConsoleView() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <NotificationBell
+              connected={notifSocket.connected}
+              notifications={notifSocket.notifications}
+              unreadCount={notifSocket.unreadCount}
+              onMarkAllRead={notifSocket.markAllRead}
+            />
             <LanguageSwitcher />
             <a
               href={hubUrl(APP_ROUTES.HOME)}
@@ -354,12 +386,15 @@ export function PlatformConsoleView() {
             <PlatformOpsPanel
               overview={overview}
               migrations={migrations}
+              outboxQueues={outboxQueues}
               busy={busy}
               onRunPendingMigrations={runPendingMigrations}
             />
           </>
         )}
       </main>
+
+      <LiveToastStack toasts={notifSocket.toasts} onDismiss={notifSocket.dismissToast} />
 
       <ConfirmDangerModal
         open={closeMonthConfirmOpen}

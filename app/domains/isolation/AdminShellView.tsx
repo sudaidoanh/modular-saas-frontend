@@ -6,8 +6,11 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, PERMISSIONS, SEO_DEFAULTS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
 import type { DashboardResponse } from "~/core/schemas";
 import { hubUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
+import { LiveToastStack } from "~/core/ui/LiveToastStack";
+import { NotificationBell } from "~/core/ui/NotificationBell";
 import { LoginView } from "~/domains/identity/LoginView";
 import { AdminSidebarContent, type AdminSidebarItem } from "./AdminSidebarContent";
 import { RetentionCountdownBanner } from "./RetentionCountdownBanner";
@@ -60,6 +63,13 @@ export function AdminShellView() {
   }, [token]);
 
   const isPlatformUser = Boolean(user && (user.is_platform_admin || user.realm === "platform"));
+
+  const notifSocket = useNotificationSocket({
+    realm: "tenant",
+    companySlug: dashboard?.company.slug,
+    token,
+    enabled: Boolean(token && user && !isPlatformUser && dashboard?.company.slug),
+  });
 
   useEffect(() => {
     if (token && user && !isPlatformUser) {
@@ -287,12 +297,21 @@ export function AdminShellView() {
 
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
+          <div className="mb-3 flex items-center justify-end gap-2">
+            <NotificationBell
+              connected={notifSocket.connected}
+              notifications={notifSocket.notifications}
+              unreadCount={notifSocket.unreadCount}
+              onMarkAllRead={notifSocket.markAllRead}
+            />
+          </div>
           {(dashboard.retention_notices?.length ?? 0) > 0 && (
             <RetentionCountdownBanner notices={dashboard.retention_notices ?? []} />
           )}
           <Outlet context={{ dashboard, reloadDashboard } satisfies AdminOutletContext} />
         </div>
       </main>
+      <LiveToastStack toasts={notifSocket.toasts} onDismiss={notifSocket.dismissToast} />
     </div>
   );
 }

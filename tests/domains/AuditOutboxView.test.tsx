@@ -11,6 +11,8 @@ const mockUseOutletContext = vi.fn();
 const mockListLogsPaged = vi.fn();
 const mockListOutbox = vi.fn();
 const mockRelayOutbox = vi.fn();
+const mockTenantOutboxQueueStatus = vi.fn();
+const mockDispatchTenantOutbox = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -29,6 +31,10 @@ vi.mock("~/core/api/domainApis", () => ({
     listLogsPaged: (...args: unknown[]) => mockListLogsPaged(...args),
     listOutbox: (...args: unknown[]) => mockListOutbox(...args),
     relayOutbox: (...args: unknown[]) => mockRelayOutbox(...args),
+  },
+  realtimeApi: {
+    tenantOutboxQueueStatus: (...args: unknown[]) => mockTenantOutboxQueueStatus(...args),
+    dispatchTenantOutbox: (...args: unknown[]) => mockDispatchTenantOutbox(...args),
   },
 }));
 
@@ -218,6 +224,43 @@ describe("AuditOutboxView", () => {
       failed_count: 1,
       dead_lettered_count: 0,
     });
+    mockTenantOutboxQueueStatus.mockResolvedValue({
+      running: true,
+      auto_dispatch_enabled: true,
+      active_queues: 2,
+      min_queues: 1,
+      max_queues: 8,
+      total_depth: 1,
+      total_dispatched: 10,
+      total_relayed: 9,
+      total_failed: 0,
+      total_dead_lettered: 0,
+      scale_up_count: 1,
+      scale_down_count: 0,
+      avg_latency_ms: 8.5,
+      queues: [{ queue_id: "queue-0", depth: 1, processed: 9, busy: false }],
+      recent_scale_events: [],
+    });
+    mockDispatchTenantOutbox.mockResolvedValue({
+      dispatched_count: 2,
+      queue_metrics: {
+        running: true,
+        auto_dispatch_enabled: true,
+        active_queues: 2,
+        min_queues: 1,
+        max_queues: 8,
+        total_depth: 0,
+        total_dispatched: 12,
+        total_relayed: 11,
+        total_failed: 0,
+        total_dead_lettered: 0,
+        scale_up_count: 1,
+        scale_down_count: 0,
+        avg_latency_ms: 7.2,
+        queues: [{ queue_id: "queue-0", depth: 0, processed: 11, busy: false }],
+        recent_scale_events: [],
+      },
+    });
   });
 
   it("loads Audit Logs with search, action filter, and Prev/Next pagination", async () => {
@@ -361,5 +404,22 @@ describe("AuditOutboxView", () => {
     expect(screen.getByTestId("audit-permission-denied")).toBeInTheDocument();
     expect(mockListLogsPaged).not.toHaveBeenCalled();
     expect(mockListOutbox).not.toHaveBeenCalled();
+  });
+
+  it("loads OutboxQueueTelemetryCard on Outbox tab and dispatches queue on demand", async () => {
+    renderView();
+
+    expect(await screen.findByText("owner@kuro.dev")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("audit-tab-outbox"));
+
+    const telemetry = await screen.findByTestId("outbox-queue-telemetry");
+    expect(telemetry).toHaveTextContent("2 / 8");
+    expect(mockTenantOutboxQueueStatus).toHaveBeenCalledWith("audit-jwt-token");
+
+    fireEvent.click(screen.getByTestId("outbox-dispatch-btn"));
+    await waitFor(() => {
+      expect(mockDispatchTenantOutbox).toHaveBeenCalledWith("audit-jwt-token");
+    });
+    expect(screen.getByTestId("audit-notice")).toHaveTextContent("2");
   });
 });
