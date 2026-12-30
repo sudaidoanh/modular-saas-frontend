@@ -1,22 +1,35 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Lock } from "lucide-react";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, DEMO_ACCOUNTS, DEMO_PASSWORD } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import { detectBrowserHostMode, hubUrl } from "~/core/tenant/tenantHost";
+import { detectBrowserHostMode, hubUrl, type HostMode } from "~/core/tenant/tenantHost";
 import { DemoRoleButtons } from "./DemoRoleButtons";
+
+function formatHostLabel(mode: HostMode | null): string {
+  if (!mode) return "";
+  if (mode.kind === "company") return `${mode.slug}.localhost`;
+  if (mode.kind === "platform") return "platform.localhost";
+  return "localhost";
+}
 
 export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: string }) {
   const { login } = useAuth();
   const { t } = useLocale();
   const navigate = useNavigate();
-  const mode = detectBrowserHostMode();
+  const [hostMode, setHostMode] = useState<HostMode | null>(null);
+  const [backHref, setBackHref] = useState<string>(APP_ROUTES.HOME);
   const [email, setEmail] = useState<string>(DEMO_ACCOUNTS[0].email);
   const [password, setPassword] = useState<string>(DEMO_PASSWORD);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setHostMode(detectBrowserHostMode());
+    setBackHref(hubUrl());
+  }, []);
 
   async function submit(targetEmail: string, targetPass: string) {
     setError("");
@@ -36,23 +49,19 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
     submit(email, password);
   }
 
+  const hostLabel = formatHostLabel(hostMode);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10">
       <div className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-900 text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white">
               <Lock className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-lg font-bold text-stone-900">{t.signIn}</h1>
-              <p className="font-mono text-xs text-stone-500">
-                {mode.kind === "company"
-                  ? `${mode.slug}.localhost`
-                  : mode.kind === "platform"
-                    ? "platform.localhost"
-                    : "localhost"}
-              </p>
+              <p className="min-h-4 truncate font-mono text-xs text-stone-500">{hostLabel}</p>
             </div>
           </div>
           <LanguageSwitcher />
@@ -105,7 +114,7 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
         </div>
 
         <div className="mt-5 text-center">
-          <a href={hubUrl()} className="text-xs text-stone-500 underline hover:text-stone-900">
+          <a href={backHref} className="text-xs text-stone-500 underline hover:text-stone-900">
             {t.backToHub}
           </a>
         </div>

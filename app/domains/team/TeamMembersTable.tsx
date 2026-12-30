@@ -46,10 +46,10 @@ export function TeamMembersTable({
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 text-stone-500">
             <tr>
-              <th className="py-2 pr-3">Member</th>
-              <th className="py-2 pr-3">Role</th>
-              <th className="py-2 pr-3">{t.branchScopeBadge}</th>
-              <th className="py-2 text-right">Actions</th>
+              <th className="whitespace-nowrap py-2 pr-3">Member</th>
+              <th className="whitespace-nowrap py-2 pr-3">Role</th>
+              <th className="whitespace-nowrap py-2 pr-3">{t.branchScopeBadge}</th>
+              <th className="whitespace-nowrap py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
@@ -79,11 +79,7 @@ export function TeamMembersTable({
                       </span>
                       <span
                         data-testid={`member-scope-badge-${member.user_id}`}
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                          member.branch_id
-                            ? "bg-amber-50 text-amber-900"
-                            : "bg-stone-100 text-stone-700"
-                        }`}
+                        className="sr-only"
                       >
                         {scopeLabel}
                       </span>
@@ -96,7 +92,7 @@ export function TeamMembersTable({
                       onChange={(e) =>
                         onDraftChange(member.user_id, { ...draft, role: e.target.value })
                       }
-                      className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="w-full min-w-[148px] rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
                     >
                       {ASSIGNABLE_ROLES.map((r) => (
                         <option key={r} value={r}>
@@ -112,7 +108,7 @@ export function TeamMembersTable({
                       onChange={(e) =>
                         onDraftChange(member.user_id, { ...draft, branch_id: e.target.value })
                       }
-                      className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="w-full min-w-[150px] rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"
                     >
                       <option value="">{t.teamScopeAllBranches}</option>
                       {branches.map((branch) => (
@@ -122,14 +118,14 @@ export function TeamMembersTable({
                       ))}
                     </select>
                   </td>
-                  <td className="py-3 text-right">
+                  <td className="whitespace-nowrap py-3 text-right">
                     <div className="flex justify-end gap-1.5">
                       <button
                         type="button"
                         data-testid={`save-member-${member.user_id}`}
                         disabled={isRowBusy}
                         onClick={() => onSaveMember(member)}
-                        className="rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                        className="whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                       >
                         {t.actionSave}
                       </button>
@@ -138,7 +134,7 @@ export function TeamMembersTable({
                         data-testid={`revoke-member-${member.user_id}`}
                         disabled={isSelf || isRowBusy}
                         onClick={() => onRevokeMember(member)}
-                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {t.teamRevoke}
                       </button>

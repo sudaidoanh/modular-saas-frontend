@@ -359,4 +359,26 @@ describe("HrmAdminView", () => {
     expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
     expect(screen.getByLabelText("Payroll Branch")).toHaveValue("branch-hn");
   });
+
+  it("shows friendly permission card and skips API calls when actor lacks hrm:read", () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          email: "seller@kuro.dev",
+          full_name: "Branch Seller",
+          role: "seller",
+          branch_scope_id: "branch-hq",
+          permissions: [PERMISSIONS.CATALOG_READ, PERMISSIONS.ORDERS_READ],
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    renderView();
+
+    expect(screen.getByTestId("hrm-permission-denied")).toHaveTextContent(PERMISSIONS.HRM_READ);
+    expect(mockListEmployees).not.toHaveBeenCalled();
+    expect(mockListPayrollRuns).not.toHaveBeenCalled();
+  });
 });

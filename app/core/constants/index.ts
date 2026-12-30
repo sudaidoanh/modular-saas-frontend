@@ -104,7 +104,9 @@ export const PERMISSIONS = {
   COMPANY_BILLING: "company:billing",
   BRANCHES_MANAGE: "branches:manage",
   TEAM_MANAGE: "team:manage",
+  CATALOG_READ: "catalog:read",
   CATALOG_WRITE: "catalog:write",
+  ORDERS_READ: "orders:read",
   ORDERS_MANAGE: "orders:manage",
   ACCOUNTING_READ: "accounting:read",
   ACCOUNTING_WRITE: "accounting:write",
@@ -152,6 +154,7 @@ export const OUTBOX_STATUSES = ["pending", "sent", "dead_lettered"] as const;
 
 export const PAGINATION = {
   DEFAULT_PAGE_SIZE: 20,
+  INVENTORY_PAGE_SIZE: 15,
 } as const;
 
 export const INDUSTRY_OPTIONS = [
@@ -179,6 +182,11 @@ export const DEMO_ACCOUNTS = [
     email: "accountant@kuro.dev",
     roleKey: "roleAccountant",
     scopeKey: "scopeKuroAccountant",
+  },
+  {
+    email: "seller@kuro.dev",
+    roleKey: "roleSeller",
+    scopeKey: "scopeSeller",
   },
   {
     email: "owner@volt.dev",

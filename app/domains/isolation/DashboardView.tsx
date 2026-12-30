@@ -2,12 +2,21 @@ import { Link, useOutletContext } from "react-router";
 import { Cloud, Receipt, ShieldCheck } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { TranslationDictionary } from "~/core/i18n/types";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import type { AdminOutletContext } from "./AdminShellView";
 
+const PANEL_TITLE_KEYS: Record<string, keyof TranslationDictionary> = {
+  revenue: "dashboardPanelRevenue",
+  commission: "dashboardPanelCommission",
+  billing: "dashboardPanelCommission",
+  branches: "dashboardPanelBranches",
+  accounting: "dashboardPanelAccounting",
+};
+
 export function DashboardView() {
   const { dashboard } = useOutletContext<AdminOutletContext>();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { metrics, ui_config, actor, cloud, billing_summary, company } = dashboard;
   const enabledPanels = ui_config.dashboard_panels.filter((p) => p.enabled);
 
@@ -24,7 +33,7 @@ export function DashboardView() {
           to={APP_ROUTES.ADMIN_BILLING}
           className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900 hover:bg-teal-100"
         >
-          <Receipt className="h-4 w-4" />
+          <Receipt className="h-4 w-4 shrink-0" />
           <span>
             {t.dashboardFeeLabel}:{" "}
             <strong>{formatMoney(billing_summary.estimated_1pct_fee_cents)}</strong> (
@@ -35,24 +44,36 @@ export function DashboardView() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {enabledPanels.map((panel) => {
+          const titleKey = PANEL_TITLE_KEYS[panel.id];
+          const panelTitle =
+            locale === "vi" && titleKey
+              ? t[titleKey]
+              : panel.title || (titleKey ? t[titleKey] : panel.id);
           let value = "";
           let sub = "";
           if (panel.id === "revenue") {
             value = formatMoney(metrics.revenue_cents || 0);
-            sub = `${metrics.paid_order_count || 0} paid · ${metrics.journal_entries || 0} journals`;
+            sub = `${metrics.paid_order_count || 0} ${t.dashboardSubPaidOrders} · ${metrics.journal_entries || 0} ${t.dashboardSubJournals}`;
+          } else if (panel.id === "commission" || panel.id === "billing") {
+            value = formatMoney(billing_summary.estimated_1pct_fee_cents);
+            sub = `${billing_summary.unpaid_invoices} ${t.dashboardSubUnpaid} · ${t.dashboardNextDueLabel} ${billing_summary.next_settlement_date}`;
           } else if (panel.id === "branches") {
             value = `${metrics.branch_count || dashboard.branches.length} / ${company.max_branches}`;
-            sub = `${metrics.employee_count || 0} staff · ${metrics.product_count || 0} SKUs`;
-          } else if (panel.id === "billing") {
-            value = formatMoney(billing_summary.estimated_1pct_fee_cents);
-            sub = `${billing_summary.unpaid_invoices} unpaid · due ${billing_summary.next_settlement_date}`;
+            sub = `${metrics.employee_count || 0} ${t.dashboardSubStaff} · ${metrics.product_count || 0} ${t.dashboardSubSkus}`;
+          } else if (panel.id === "accounting") {
+            value = String(metrics.journal_entries || 0);
+            sub = `${metrics.blog_posts || 0} ${t.dashboardSubPosts} · ${metrics.lookup_records || 0} ${t.dashboardSubLookups}`;
           } else {
             value = cloud.provider;
-            sub = `${metrics.blog_posts || 0} posts · ${metrics.lookup_records || 0} lookups`;
+            sub = `${metrics.blog_posts || 0} ${t.dashboardSubPosts} · ${metrics.lookup_records || 0} ${t.dashboardSubLookups}`;
           }
           return (
-            <div key={panel.id} className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-xs font-medium text-stone-500">{panel.title}</p>
+            <div
+              key={panel.id}
+              data-testid={`dashboard-panel-${panel.id}`}
+              className="rounded-xl border border-stone-200 bg-white p-4"
+            >
+              <p className="text-xs font-medium text-stone-500">{panelTitle}</p>
               <p className="mt-2 text-2xl font-bold tracking-tight text-stone-900">{value}</p>
               <p className="mt-1 text-xs text-stone-500">{sub}</p>
             </div>

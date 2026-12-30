@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { accountingApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PERMISSIONS } from "~/core/constants";
@@ -17,6 +17,7 @@ export function AccountingLedgerView() {
   const { token } = useAuth();
   const { t } = useLocale();
   const { dashboard } = useOutletContext<AdminOutletContext>();
+  const canRead = dashboard.actor.permissions.includes(PERMISSIONS.ACCOUNTING_READ);
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.ACCOUNTING_WRITE);
 
   const [activeTab, setActiveTab] = useState<AccountingTab>("trial_balance");
@@ -38,7 +39,7 @@ export function AccountingLedgerView() {
   const [msg, setMsg] = useState("");
 
   const loadReports = useCallback(async () => {
-    if (!token) return;
+    if (!token || !canRead) return;
     setError("");
     const params = {
       branchId: filterBranchId || undefined,
@@ -51,22 +52,46 @@ export function AccountingLedgerView() {
     ]);
     setData(tb);
     setStatements(fs);
-  }, [token, filterBranchId, dateFrom, dateTo]);
+  }, [token, canRead, filterBranchId, dateFrom, dateTo]);
 
   const loadPeriodLocks = useCallback(async () => {
-    if (!token) return;
+    if (!token || !canRead) return;
     setPeriodLocks(await accountingApi.listPeriodLocks(token));
-  }, [token]);
+  }, [token, canRead]);
 
   useEffect(() => {
+    if (!canRead) return;
     loadReports().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [loadReports]);
+  }, [canRead, loadReports]);
 
   useEffect(() => {
+    if (!canRead) return;
     loadPeriodLocks().catch((e: unknown) =>
       setError(e instanceof Error ? e.message : "Failed to load period locks")
     );
-  }, [loadPeriodLocks]);
+  }, [canRead, loadPeriodLocks]);
+
+  if (!canRead) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{t.accountingTitle}</h1>
+          <p className="text-xs text-stone-500">{t.accountingSubtitle}</p>
+        </div>
+        <div
+          data-testid="accounting-permission-denied"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p>
+            {t.permissionRequiredPrefix}{" "}
+            <span className="font-mono font-semibold">{PERMISSIONS.ACCOUNTING_READ}</span>{" "}
+            {t.accountingPermissionRequiredSuffix}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   async function postManual(e: React.FormEvent) {
     e.preventDefault();

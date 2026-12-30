@@ -348,4 +348,37 @@ describe("InventoryAdminView", () => {
       expect(mockInventoryListTransfers).toHaveBeenCalledWith("test-jwt-token", "branch-hn");
     });
   });
+
+  it("filters rows client-side by SKU/name and paginates 15 rows per page", async () => {
+    const manyRows: BranchInventory[] = Array.from({ length: 18 }, (_, i) => ({
+      id: `inv-${i + 1}`,
+      branch_id: "branch-hq",
+      branch_name: "Saigon HQ",
+      branch_code: "HQ-01",
+      product_id: `prod-${i + 1}`,
+      sku: `SKU-${String(i + 1).padStart(3, "0")}`,
+      product_name: i === 17 ? "Special Matcha Reserve" : `Roast Blend ${i + 1}`,
+      stock_qty: 10 + i,
+      updated_at: "2026-12-01T10:00:00Z",
+    }));
+    mockInventoryList.mockResolvedValueOnce(manyRows);
+
+    renderView();
+
+    expect(await screen.findByTestId("inventory-row-inv-1")).toBeInTheDocument();
+    expect(screen.getByTestId("inventory-row-inv-15")).toBeInTheDocument();
+    expect(screen.queryByTestId("inventory-row-inv-16")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("18 · 1 / 2");
+
+    fireEvent.click(screen.getByTestId("inventory-pagination-next"));
+    expect(screen.getByTestId("inventory-row-inv-16")).toBeInTheDocument();
+    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("inventory-filter-input"), {
+      target: { value: "Matcha" },
+    });
+    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
+    expect(screen.queryByTestId("inventory-row-inv-1")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("1 · 1 / 1");
+  });
 });

@@ -465,4 +465,29 @@ describe("AccountingLedgerView", () => {
       );
     });
   });
+
+  it("shows friendly permission card and skips API calls when actor lacks accounting:read", () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          email: "seller@kuro.dev",
+          full_name: "Branch Seller",
+          role: "seller",
+          branch_scope_id: "branch-hq",
+          permissions: [PERMISSIONS.CATALOG_READ, PERMISSIONS.ORDERS_READ],
+        },
+      },
+      reloadDashboard: vi.fn().mockResolvedValue(undefined),
+    });
+
+    renderView();
+
+    expect(screen.getByTestId("accounting-permission-denied")).toHaveTextContent(
+      PERMISSIONS.ACCOUNTING_READ
+    );
+    expect(mockTrialBalance).not.toHaveBeenCalled();
+    expect(mockFinancialStatements).not.toHaveBeenCalled();
+    expect(mockListPeriodLocks).not.toHaveBeenCalled();
+  });
 });

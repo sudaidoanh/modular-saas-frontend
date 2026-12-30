@@ -75,10 +75,12 @@ export function IsolationProofCard({ proof }: { proof: IsolationProof }) {
           {proof.layer_3_force_rls.tables.map((tbl) => (
             <div
               key={tbl.table_name}
-              className="flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs"
+              className="flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs"
             >
-              <span>{tbl.table_name}</span>
-              <span className="text-emerald-700">{tbl.rls_forced ? "FORCED" : "OFF"}</span>
+              <span className="truncate" title={tbl.table_name}>
+                {tbl.table_name}
+              </span>
+              <span className="shrink-0 text-emerald-700">{tbl.rls_forced ? "FORCED" : "OFF"}</span>
             </div>
           ))}
         </div>
