@@ -42,7 +42,7 @@ interface PlatformTicketDetailPanelProps {
     resolution_summary: string;
     version_lock: number;
   }) => Promise<void>;
-  onReply: (body: string) => Promise<void>;
+  onReply: (body: string) => Promise<boolean>;
 }
 
 export function PlatformTicketDetailPanel({
@@ -103,8 +103,7 @@ export function PlatformTicketDetailPanel({
     e.preventDefault();
     const clean = replyBody.trim();
     if (!clean) return;
-    await onReply(clean);
-    setReplyBody("");
+    if (await onReply(clean)) setReplyBody("");
   }
 
   return (

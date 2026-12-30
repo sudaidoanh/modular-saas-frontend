@@ -271,8 +271,8 @@ export function CustomerPortalView({
                   </Button>
                   <Button
                     type="button"
-                    variant="filled"
-                    color="dark"
+                    variant="light"
+                    color="red"
                     size="xs"
                     onClick={handleSignOut}
                     leftSection={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}

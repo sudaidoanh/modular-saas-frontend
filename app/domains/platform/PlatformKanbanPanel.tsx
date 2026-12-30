@@ -36,12 +36,10 @@ interface PlatformKanbanPanelProps {
   token: string;
   lastNotification?: NotificationEvent | null;
 }
-
-const PRIO_COLOR = { low: "gray", medium: "blue", high: "yellow", urgent: "red" } as const;
+const PRIO_COLOR = { low: "gray", medium: "blue", high: "orange", urgent: "red" } as const;
 const prioColor = (p: string) => PRIO_COLOR[p as keyof typeof PRIO_COLOR] ?? "gray";
 const LANE_BG = { backgroundColor: "var(--mantine-color-default-hover)" } as const;
 const BORDER_TOP = { borderTop: "1px solid var(--mantine-color-default-border)" } as const;
-const DASHED_SX = { borderStyle: "dashed" } as const;
 const CTRL_SX = { flex: 1, justifyContent: "flex-end" } as const;
 
 export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanPanelProps) {
@@ -81,6 +79,7 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
   const reloadDetail = useCallback(
     async (ticketId: string) => {
       try {
+        setStaleConflict(false);
         setSelectedDetail(await platformSupportApi.getTicketDetail(token, ticketId));
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Failed to load ticket detail");
@@ -113,9 +112,11 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
     if (handleConflict) setStaleConflict(false);
     try {
       await fn();
+      return true;
     } catch (err: unknown) {
       if (handleConflict && isConflictError(err)) setStaleConflict(true);
       else setError(err instanceof Error ? err.message : fallback);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -139,10 +140,10 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
     void updateTicket(ticket, { status: next, version_lock: ticket.version_lock }, "Move failed");
   }
 
-  async function handleReplyDetail(body: string) {
-    if (!selectedDetail) return;
+  async function handleReplyDetail(body: string): Promise<boolean> {
+    if (!selectedDetail) return false;
     const { id } = selectedDetail.ticket;
-    await runMutation(
+    return runMutation(
       async () => {
         await platformSupportApi.replyTicket(token, id, body);
         await reloadDetail(id);
@@ -158,9 +159,16 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
   };
   const reloadBoth = async () => {
     setStaleConflict(false);
-    if (selectedDetail) await Promise.all([loadBoard(), reloadDetail(selectedDetail.ticket.id)]);
-    else await loadBoard();
+    await (selectedDetail
+      ? Promise.all([loadBoard(), reloadDetail(selectedDetail.ticket.id)])
+      : loadBoard());
   };
+  const feedbackAlert =
+    msg || error ? (
+      <Alert color={error ? "red" : "teal"} variant="light" py="xs" fz="xs">
+        {error || msg}
+      </Alert>
+    ) : null;
 
   function renderLane(status: (typeof TICKET_STATUSES)[number]) {
     const laneTickets = board?.columns[status] ?? [];
@@ -177,7 +185,7 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
         </Group>
         <Stack gap="xs">
           {laneTickets.length === 0 ? (
-            <Paper withBorder p="md" style={DASHED_SX}>
+            <Paper withBorder p="md" style={{ borderStyle: "dashed" }}>
               <Text size="xs" c="dimmed" ta="center">
                 {t.kanbanEmptyLane}
               </Text>
@@ -207,10 +215,7 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
                     {ticket.version_lock}
                   </Text>
                 </UnstyledButton>
-                <div
-                  className="mt-2 flex items-center justify-between gap-2 pt-2"
-                  style={BORDER_TOP}
-                >
+                <Group justify="space-between" gap="xs" mt="xs" pt="xs" style={BORDER_TOP}>
                   <Text size="11px" c="dimmed">
                     {t.kanbanMoveToLabel}:
                   </Text>
@@ -223,7 +228,7 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
                     data-testid={`kanban-move-${ticket.id}`}
                     data={statusOptions}
                   />
-                </div>
+                </Group>
               </Paper>
             ))
           )}
@@ -281,38 +286,33 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
       {staleConflict && !selectedDetail && (
         <StaleVersionBanner onReload={reloadBoth} reloading={busy} />
       )}
-      {(msg || error) && (
-        <Alert color={error ? "red" : "teal"} variant="light" py="xs" fz="xs">
-          {error || msg}
-        </Alert>
-      )}
-
+      {!selectedDetail && feedbackAlert}
       <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="sm">
         {TICKET_STATUSES.map(renderLane)}
       </SimpleGrid>
-
       <Drawer
         opened={Boolean(selectedDetail)}
         onClose={closeDrawer}
         position="right"
         size="lg"
-        title={
-          selectedDetail &&
-          `${selectedDetail.ticket.ticket_number} — ${selectedDetail.ticket.subject}`
-        }
+        withCloseButton={false}
+        aria-label={selectedDetail?.ticket.subject ?? t.kanbanTitle}
       >
-        {selectedDetail && (
-          <PlatformTicketDetailPanel
-            detail={selectedDetail}
-            assignees={board?.assignees ?? []}
-            busy={busy}
-            staleConflict={staleConflict}
-            onClose={closeDrawer}
-            onReload={reloadBoth}
-            onSave={(p) => updateTicket(selectedDetail.ticket, p, "Failed to update ticket")}
-            onReply={handleReplyDetail}
-          />
-        )}
+        <Stack gap="sm">
+          {feedbackAlert}
+          {selectedDetail && (
+            <PlatformTicketDetailPanel
+              detail={selectedDetail}
+              assignees={board?.assignees ?? []}
+              busy={busy}
+              staleConflict={staleConflict}
+              onClose={closeDrawer}
+              onReload={reloadBoth}
+              onSave={(p) => updateTicket(selectedDetail.ticket, p, "Failed to update ticket")}
+              onReply={handleReplyDetail}
+            />
+          )}
+        </Stack>
       </Drawer>
     </Stack>
   );
