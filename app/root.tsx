@@ -12,10 +12,10 @@ import {
 import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/core";
 import { DatesProvider } from "@mantine/dates";
 import { Notifications } from "@mantine/notifications";
+import "./app.css";
 import "@mantine/core/styles.layer.css";
 import "@mantine/dates/styles.layer.css";
 import "@mantine/notifications/styles.layer.css";
-import "./app.css";
 import "dayjs/locale/en";
 import "dayjs/locale/vi";
 import { AuthProvider } from "~/core/auth/AuthContext";

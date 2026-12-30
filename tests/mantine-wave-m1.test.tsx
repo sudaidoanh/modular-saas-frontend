@@ -75,6 +75,24 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
     });
   });
 
+  it("renders identical light/dark toggle icons and defers dark aria-label until after mount for SSR hydration safety", async () => {
+    window.localStorage.setItem("mantine-color-scheme-value", "dark");
+    render(
+      <MantineProvider theme={mantineTheme} defaultColorScheme="light" env="test">
+        <LocaleProvider>
+          <ThemeToggle />
+        </LocaleProvider>
+      </MantineProvider>
+    );
+
+    const toggleBtn = screen.getByTestId("theme-toggle-btn");
+    // Both lightHidden/darkHidden icon wrappers always exist in DOM for zero-mismatch hydration
+    expect(toggleBtn.querySelectorAll("svg").length).toBe(2);
+    await waitFor(() => {
+      expect(toggleBtn).toHaveAttribute("aria-label", "Switch to light mode");
+    });
+  });
+
   it("renders Mantine ConfirmDangerModal, closes on Cancel/Escape, and handles confirm + loading state", () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

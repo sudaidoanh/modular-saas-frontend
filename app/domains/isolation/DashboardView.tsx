@@ -38,6 +38,9 @@ export function DashboardView() {
           variant="light"
           color="teal"
           size="xs"
+          h="auto"
+          py={6}
+          styles={{ label: { whiteSpace: "normal", textAlign: "left" } }}
           leftSection={<Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />}
         >
           <span>
