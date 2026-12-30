@@ -59,11 +59,13 @@ export function AdminShellView() {
     }
   }, [token]);
 
+  const isPlatformUser = Boolean(user && (user.is_platform_admin || user.realm === "platform"));
+
   useEffect(() => {
-    if (token && user && !user.is_platform_admin) {
+    if (token && user && !isPlatformUser) {
       reloadDashboard();
     }
-  }, [token, user, reloadDashboard]);
+  }, [token, user, isPlatformUser, reloadDashboard]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -71,7 +73,7 @@ export function AdminShellView() {
 
   if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
   if (!token || !user) return <LoginView redirectTo={location.pathname} />;
-  if (user.is_platform_admin) {
+  if (isPlatformUser) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10">
         <div

@@ -169,6 +169,11 @@ export function BillingModulesMarketplace({
                     type="button"
                     data-testid={`subscribe-module-${mod.code}`}
                     disabled={busy || hasMissingDep}
+                    title={
+                      hasMissingDep
+                        ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
+                        : undefined
+                    }
                     onClick={() => onSubscribe(mod.code)}
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -179,9 +184,14 @@ export function BillingModulesMarketplace({
                   <button
                     type="button"
                     data-testid={`restore-module-${mod.code}`}
-                    disabled={busy}
+                    disabled={busy || hasMissingDep}
+                    title={
+                      hasMissingDep
+                        ? `${t.moduleRequiresLabel}: ${missingDeps.join(", ")}`
+                        : undefined
+                    }
                     onClick={() => onRestore(mod.code)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     {t.moduleRestoreBtn}

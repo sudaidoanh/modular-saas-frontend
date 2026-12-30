@@ -113,6 +113,20 @@ export function BillingInvoicesSection({
                       )}
                     </div>
                   </div>
+                  {inv.module_breakdown.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-200 pt-2.5">
+                      {inv.module_breakdown.map((m) => (
+                        <span
+                          key={m.module_code}
+                          data-testid={`invoice-module-${inv.id}-${m.module_code}`}
+                          className="rounded bg-teal-50 px-2 py-1 font-mono text-[11px] text-teal-900"
+                        >
+                          {m.module_name || m.name || m.module_code}:{" "}
+                          {formatMoney(m.effective_price_cents)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {inv.branch_breakdown.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-200 pt-2.5">
                       {inv.branch_breakdown.map((b) => (

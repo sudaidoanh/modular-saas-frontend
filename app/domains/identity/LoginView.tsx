@@ -33,7 +33,7 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
   const navigate = useNavigate();
   const [hostMode, setHostMode] = useState<HostMode | null>(null);
   const [backHref, setBackHref] = useState<string>(APP_ROUTES.HOME);
-  const [email, setEmail] = useState<string>(DEMO_ACCOUNTS[0].email);
+  const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>(DEMO_PASSWORD);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -117,16 +117,18 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
           </button>
         </form>
 
-        <div className="mt-6 border-t border-stone-100 pt-5">
-          <DemoRoleButtons
-            hostMode={hostMode}
-            onSelect={(selectedEmail) => {
-              setEmail(selectedEmail);
-              setPassword(DEMO_PASSWORD);
-              submit(selectedEmail, DEMO_PASSWORD);
-            }}
-          />
-        </div>
+        {hostMode !== null && (
+          <div className="mt-6 border-t border-stone-100 pt-5">
+            <DemoRoleButtons
+              hostMode={hostMode}
+              onSelect={(selectedEmail) => {
+                setEmail(selectedEmail);
+                setPassword(DEMO_PASSWORD);
+                submit(selectedEmail, DEMO_PASSWORD);
+              }}
+            />
+          </div>
+        )}
 
         <div className="mt-5 text-center">
           <a href={backHref} className="text-xs text-stone-500 underline hover:text-stone-900">

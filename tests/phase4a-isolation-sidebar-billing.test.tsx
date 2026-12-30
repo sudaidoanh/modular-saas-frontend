@@ -385,6 +385,45 @@ describe("Phase 4A: Realm Isolation, Module-Grouped Sidebar, Retention Banner & 
     expect(screen.queryByTestId("retention-email-sent-enterprise")).not.toBeInTheDocument();
   });
 
+  it("ignores non-pending_deletion notices in RetentionCountdownBanner and blocks realm=platform in AdminShellView", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <RetentionCountdownBanner notices={[{ ...SAMPLE_NOTICES[0], status: "active" }]} />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(container).toBeEmptyDOMElement();
+
+    mockUseAuth.mockReturnValue({
+      token: "platform-realm-jwt",
+      user: {
+        id: "u-realm",
+        email: "ops@nexus.dev",
+        full_name: "Platform Ops",
+        is_platform_admin: false,
+        realm: "platform",
+        memberships: {},
+      },
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+    render(
+      <MemoryRouter initialEntries={[APP_ROUTES.ADMIN]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path={APP_ROUTES.ADMIN} element={<AdminShellView />}>
+              <Route index element={<div>Tenant Dashboard</div>} />
+            </Route>
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId("platform-tenant-isolation-block")).toBeInTheDocument();
+    expect(mockDashboard).not.toHaveBeenCalled();
+  });
+
   it("renders BillingModulesMarketplace with 30% discount strikethrough, dependency gating, and subscribe/cancel/restore callbacks", () => {
     const onSubscribe = vi.fn();
     const onRequestCancel = vi.fn();
@@ -427,6 +466,24 @@ describe("Phase 4A: Realm Isolation, Module-Grouped Sidebar, Retention Banner & 
     expect(screen.getByTestId("module-status-hrm")).toHaveTextContent("Pending Deletion · 5d left");
     fireEvent.click(screen.getByTestId("restore-module-hrm"));
     expect(onRestore).toHaveBeenCalledWith(MODULE_KEYS.HRM);
+
+    // Pending-deletion dependent module (inventory without commerce) disables Restore with hint
+    render(
+      <LocaleProvider>
+        <BillingModulesMarketplace
+          modules={[{ ...SAMPLE_MODULES[2], status: "pending_deletion", days_remaining: 10 }]}
+          discountPct={30}
+          enabledModules={new Set([MODULE_KEYS.BLOG])}
+          busy={false}
+          onSubscribe={onSubscribe}
+          onRequestCancel={onRequestCancel}
+          onRestore={onRestore}
+        />
+      </LocaleProvider>
+    );
+    const restoreInvBtn = screen.getByTestId("restore-module-inventory");
+    expect(restoreInvBtn).toBeDisabled();
+    expect(restoreInvBtn).toHaveAttribute("title", "Requires: commerce");
   });
 
   it("renders BillingRetentionAlerts and triggers plan/module restore callbacks", () => {
@@ -717,7 +774,13 @@ describe("Phase 4A: Realm Isolation, Module-Grouped Sidebar, Retention Banner & 
           total_due_cents: 35030,
           period_start: "2026-11-15",
           period_end: "2026-12-15",
-          module_breakdown: [],
+          module_breakdown: [
+            {
+              module_code: MODULE_KEYS.ACCOUNTING,
+              module_name: "Double-Entry Accounting",
+              effective_price_cents: 4130,
+            },
+          ],
           calculated_by_role: "msb_owner",
           status: "issued",
           branch_breakdown: [],
@@ -762,6 +825,9 @@ describe("Phase 4A: Realm Isolation, Module-Grouped Sidebar, Retention Banner & 
 
     expect(await screen.findByTestId("billing-modules-marketplace")).toBeInTheDocument();
     expect(screen.getByTestId("invoice-role-inv-anniv")).toHaveTextContent("msb_owner");
+    expect(screen.getByTestId("invoice-module-inv-anniv-accounting")).toHaveTextContent(
+      "Double-Entry Accounting: $41.30"
+    );
 
     // Subscribe to commerce module
     fireEvent.click(screen.getByTestId("subscribe-module-commerce"));

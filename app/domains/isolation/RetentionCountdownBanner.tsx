@@ -6,7 +6,8 @@ import type { RetentionNotice } from "~/core/schemas";
 
 export function RetentionCountdownBanner({ notices }: { notices: RetentionNotice[] }) {
   const { t } = useLocale();
-  if (notices.length === 0) return null;
+  const activeNotices = notices.filter((notice) => notice.status === "pending_deletion");
+  if (activeNotices.length === 0) return null;
 
   return (
     <div
@@ -20,7 +21,7 @@ export function RetentionCountdownBanner({ notices }: { notices: RetentionNotice
           <div className="space-y-1.5">
             <p className="font-semibold text-red-900">{t.retentionBannerTitle}</p>
             <ul className="space-y-1">
-              {notices.map((notice) => (
+              {activeNotices.map((notice) => (
                 <li
                   key={`${notice.scope}-${notice.target_code}`}
                   className="flex flex-wrap items-center gap-2"

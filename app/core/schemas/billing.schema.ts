@@ -65,6 +65,7 @@ export const CommissionInvoiceSchema = z.object({
     .array(
       z.object({
         module_code: z.string(),
+        module_name: z.string().optional(),
         name: z.string().optional(),
         effective_price_cents: z.number(),
       })

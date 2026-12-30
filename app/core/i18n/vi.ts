@@ -533,5 +533,5 @@ export const vi: TranslationDictionary = {
   dangerCancelPlanTitle: "Hủy gói đăng ký của công ty?",
   dangerCancelPlanDesc:
     "Thao tác này đánh dấu gói dịch vụ chờ xóa với thời hạn lưu trữ 30 ngày và email cảnh báo trước 7 ngày. Bạn có thể khôi phục trước ngày xóa.",
-  daysLeftShort: "n còn lại",
+  daysLeftShort: " ngày còn lại",
 };
