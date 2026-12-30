@@ -12,10 +12,12 @@ import {
   IsolationProofSchema,
   JobsResponseSchema,
   LoginResponseSchema,
+  LookupAdminRecordSchema,
   OrderSchema,
   PlatformOverviewSchema,
   PortalBundleSchema,
   ProductSchema,
+  TeamMemberSchema,
   TrialBalanceSchema,
   UserInfoSchema,
   WorkspaceUiConfigSchema,
@@ -30,6 +32,12 @@ export const authApi = {
       schema: LoginResponseSchema,
     }),
   me: (token: string) => httpRequest(API_ENDPOINTS.AUTH_ME, { token, schema: UserInfoSchema }),
+  changePassword: (token: string, payload: { current_password: string; new_password: string }) =>
+    httpRequest<Record<string, unknown>>(API_ENDPOINTS.AUTH_CHANGE_PASSWORD, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const platformApi = {
@@ -48,6 +56,18 @@ export const platformApi = {
   ) =>
     httpRequest(API_ENDPOINTS.PLATFORM_COMPANIES, {
       method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  updateCompanyStatus: (token: string, companyId: string, status: "active" | "suspended") =>
+    httpRequest(`${API_ENDPOINTS.PLATFORM_COMPANIES}/${companyId}/status`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify({ status }),
+    }),
+  updatePlan: (token: string, planCode: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.PLATFORM_PLANS}/${planCode}`, {
+      method: "PATCH",
       token,
       body: JSON.stringify(payload),
     }),
@@ -88,6 +108,52 @@ export const branchesApi = {
       token,
       body: JSON.stringify(payload),
     }),
+  update: (token: string, branchId: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_BRANCHES}/${branchId}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  archive: (token: string, branchId: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_BRANCHES}/${branchId}`, {
+      method: "DELETE",
+      token,
+    }),
+};
+
+export const teamApi = {
+  list: (token: string) =>
+    httpRequest(API_ENDPOINTS.ADMIN_TEAM, { token, schema: z.array(TeamMemberSchema) }),
+  invite: (
+    token: string,
+    payload: {
+      email: string;
+      full_name: string;
+      password: string;
+      role: string;
+      branch_id?: string | null;
+    }
+  ) =>
+    httpRequest(API_ENDPOINTS.ADMIN_TEAM, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  update: (
+    token: string,
+    userId: string,
+    payload: { role?: string; branch_id?: string | null; clear_branch_scope?: boolean }
+  ) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_TEAM}/${userId}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  remove: (token: string, userId: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_TEAM}/${userId}`, {
+      method: "DELETE",
+      token,
+    }),
 };
 
 export const portalApi = {
@@ -119,6 +185,12 @@ export const commerceApi = {
       token,
       body: JSON.stringify(payload),
     }),
+  updateCategory: (token: string, id: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_CATEGORIES}/${id}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
   deleteCategory: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_CATEGORIES}/${id}`, { method: "DELETE", token }),
   listProducts: (token: string) =>
@@ -126,6 +198,12 @@ export const commerceApi = {
   createProduct: (token: string, payload: Record<string, unknown>) =>
     httpRequest(API_ENDPOINTS.ADMIN_PRODUCTS, {
       method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  updateProduct: (token: string, id: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_PRODUCTS}/${id}`, {
+      method: "PATCH",
       token,
       body: JSON.stringify(payload),
     }),
@@ -189,6 +267,14 @@ export const hrmApi = {
       token,
       body: JSON.stringify(payload),
     }),
+  updateEmployee: (token: string, id: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  deleteEmployee: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, { method: "DELETE", token }),
 };
 
 export const lookupApi = {
@@ -200,12 +286,25 @@ export const lookupApi = {
       fee_cents: number;
       intent_id: string;
     }>(API_ENDPOINTS.PUBLIC_LOOKUP_ORDERS, { method: "POST", body: JSON.stringify(payload) }),
+  listAdminRecords: (token: string) =>
+    httpRequest(API_ENDPOINTS.ADMIN_LOOKUP_RECORDS, {
+      token,
+      schema: z.array(LookupAdminRecordSchema),
+    }),
   createRecord: (token: string, payload: Record<string, unknown>) =>
     httpRequest(API_ENDPOINTS.ADMIN_LOOKUP_RECORDS, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
     }),
+  updateRecord: (token: string, id: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/${id}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  deleteRecord: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/${id}`, { method: "DELETE", token }),
 };
 
 export const blogApi = {
@@ -217,6 +316,14 @@ export const blogApi = {
       token,
       body: JSON.stringify(payload),
     }),
+  updatePost: (token: string, id: string, payload: Record<string, unknown>) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_BLOG}/${id}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  deletePost: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_BLOG}/${id}`, { method: "DELETE", token }),
 };
 
 export const jobsApi = {

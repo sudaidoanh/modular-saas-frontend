@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Store,
+  UserCog,
   Users,
 } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
@@ -35,6 +36,7 @@ export interface AdminOutletContext {
 const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
   dashboard: <LayoutDashboard className="h-4 w-4" />,
   branches: <Building2 className="h-4 w-4" />,
+  team: <UserCog className="h-4 w-4" />,
   billing: <Receipt className="h-4 w-4" />,
   catalog: <Package className="h-4 w-4" />,
   orders: <ShoppingCart className="h-4 w-4" />,
@@ -110,7 +112,29 @@ export function AdminShellView() {
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
   const enabledModules = new Set(dashboard.company.enabled_modules);
-  const sidebarItems = ui.sidebar_items.filter((i) => i.enabled);
+  const rawSidebarItems = ui.sidebar_items.filter((i) => i.enabled);
+  const sidebarItems = [...rawSidebarItems];
+  const hasTeamItem = sidebarItems.some((i) => i.id === "team" || i.path === APP_ROUTES.ADMIN_TEAM);
+  if (!hasTeamItem) {
+    const teamItem = {
+      id: "team",
+      label: t.teamTitle,
+      path: APP_ROUTES.ADMIN_TEAM,
+      enabled: true,
+    };
+    const branchesIdx = sidebarItems.findIndex(
+      (i) => i.id === "branches" || i.path === APP_ROUTES.ADMIN_BRANCHES
+    );
+    if (branchesIdx >= 0) {
+      sidebarItems.splice(branchesIdx + 1, 0, teamItem);
+    } else {
+      sidebarItems.unshift(teamItem);
+    }
+  }
+  const scopedBranchName = dashboard.actor.branch_scope_id
+    ? (dashboard.branches.find((b) => b.id === dashboard.actor.branch_scope_id)?.name ??
+      dashboard.actor.branch_scope_id)
+    : null;
 
   return (
     <div className="flex min-h-screen bg-stone-50 text-stone-900">
@@ -173,6 +197,11 @@ export function AdminShellView() {
             <p className="font-mono text-[11px] uppercase text-teal-800">
               role: {dashboard.actor.role}
             </p>
+            {scopedBranchName && (
+              <span className="mt-1.5 inline-flex items-center rounded bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
+                {t.branchScopeBadge}: {scopedBranchName}
+              </span>
+            )}
           </div>
           <Link
             to={APP_ROUTES.HOME}

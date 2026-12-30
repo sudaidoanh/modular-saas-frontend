@@ -4,6 +4,7 @@ export const APP_ROUTES = {
   CHECKOUT: "/checkout",
   ADMIN: "/admin",
   ADMIN_BRANCHES: "/admin/branches",
+  ADMIN_TEAM: "/admin/team",
   ADMIN_BILLING: "/admin/billing",
   ADMIN_CATALOG: "/admin/catalog",
   ADMIN_ORDERS: "/admin/orders",
@@ -21,8 +22,10 @@ export const API_ENDPOINTS = {
   DIRECTORY: "/api/directory",
   AUTH_LOGIN: "/api/auth/login",
   AUTH_ME: "/api/auth/me",
+  AUTH_CHANGE_PASSWORD: "/api/auth/change-password",
   PLATFORM_OVERVIEW: "/api/platform/overview",
   PLATFORM_COMPANIES: "/api/platform/companies",
+  PLATFORM_PLANS: "/api/platform/plans",
   PLATFORM_CLOSE_MONTH: "/api/platform/billing/close-month",
   PORTAL: "/api/portal",
   STOREFRONT_ORDERS: "/api/storefront/orders",
@@ -30,6 +33,7 @@ export const API_ENDPOINTS = {
   PAYMENTS_SIMULATE: "/api/payments/sandbox/simulate",
   ADMIN_DASHBOARD: "/api/admin/dashboard",
   ADMIN_BRANCHES: "/api/admin/branches",
+  ADMIN_TEAM: "/api/admin/team",
   ADMIN_BILLING: "/api/admin/billing",
   ADMIN_BILLING_CLOSE: "/api/admin/billing/close-month",
   ADMIN_BILLING_INVOICES: "/api/admin/billing/invoices",
@@ -74,6 +78,7 @@ export const PERMISSIONS = {
   PLATFORM_MANAGE: "platform:manage",
   COMPANY_BILLING: "company:billing",
   BRANCHES_MANAGE: "branches:manage",
+  TEAM_MANAGE: "team:manage",
   CATALOG_WRITE: "catalog:write",
   ORDERS_MANAGE: "orders:manage",
   ACCOUNTING_READ: "accounting:read",
@@ -87,6 +92,14 @@ export const PERMISSIONS = {
   JOBS_EXPORT: "jobs:export",
   ISOLATION_INSPECT: "isolation:inspect",
 } as const;
+
+export const ASSIGNABLE_ROLES = [
+  "company_owner",
+  "branch_manager",
+  "accountant",
+  "seller",
+  "customer_service",
+] as const;
 
 export const ORDER_STATUSES = [
   "pending_payment",

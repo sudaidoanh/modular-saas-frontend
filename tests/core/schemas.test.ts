@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CommissionInvoiceSchema, IsolationProofSchema, UserInfoSchema } from "~/core/schemas";
+import {
+  CommissionInvoiceSchema,
+  IsolationProofSchema,
+  LookupAdminRecordSchema,
+  TeamMemberSchema,
+  UserInfoSchema,
+} from "~/core/schemas";
 
 describe("Zod core contract schemas", () => {
   it("validates a modular SaaS user payload and rejects malformed ones", () => {
@@ -60,5 +66,74 @@ describe("Zod core contract schemas", () => {
       },
     });
     expect(parsed.layer_3_force_rls.spoofed_company_visible_branches).toBe(0);
+  });
+
+  it("validates TeamMemberSchema with defaults and rejects invalid payloads", () => {
+    const withDefaultActive = TeamMemberSchema.parse({
+      user_id: "u-2",
+      email: "seller@kuro.dev",
+      full_name: "Kuro Seller",
+      role: "seller",
+      branch_id: "b-1",
+      branch_name: "District 1 Flagship",
+    });
+    expect(withDefaultActive.is_active).toBe(true);
+    expect(withDefaultActive.branch_id).toBe("b-1");
+
+    const allBranchesOwner = TeamMemberSchema.parse({
+      user_id: "u-1",
+      email: "owner@kuro.dev",
+      full_name: "Kuro Owner",
+      role: "company_owner",
+      branch_id: null,
+      branch_name: null,
+      is_active: false,
+    });
+    expect(allBranchesOwner.branch_id).toBeNull();
+    expect(allBranchesOwner.is_active).toBe(false);
+
+    expect(() =>
+      TeamMemberSchema.parse({
+        user_id: "u-3",
+        email: "bad@kuro.dev",
+        full_name: 123,
+        role: "seller",
+        branch_id: null,
+        branch_name: null,
+      })
+    ).toThrow();
+    expect(() => TeamMemberSchema.parse({ email: "missing-fields@kuro.dev" })).toThrow();
+  });
+
+  it("validates LookupAdminRecordSchema and rejects malformed records", () => {
+    const record = LookupAdminRecordSchema.parse({
+      id: "lr-1",
+      record_code: "CERT-2026-001",
+      category: "warranty",
+      subject_name: "Kuro Espresso Machine Pro",
+      status_badge: "verified",
+      summary: "24-month official warranty active",
+      details: { serial: "SN-9981", coverage: "full" },
+      query_fee_cents: 500,
+      created_at: "2026-12-30T00:00:00Z",
+    });
+    expect(record.record_code).toBe("CERT-2026-001");
+    expect(record.query_fee_cents).toBe(500);
+    expect(record.details).toEqual({ serial: "SN-9981", coverage: "full" });
+
+    expect(() =>
+      LookupAdminRecordSchema.parse({
+        id: "lr-2",
+        record_code: "CERT-BAD",
+        category: "warranty",
+        subject_name: "Broken Fee",
+        status_badge: "verified",
+        summary: "Invalid fee type",
+        details: {},
+        query_fee_cents: "500",
+        created_at: "2026-12-30T00:00:00Z",
+      })
+    ).toThrow();
+    expect(() => LookupAdminRecordSchema.parse({ id: "lr-3" })).toThrow();
   });
 });

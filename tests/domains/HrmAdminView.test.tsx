@@ -1,0 +1,262 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
+import { LocaleProvider } from "~/core/i18n/LocaleContext";
+import type { DashboardResponse, Employee } from "~/core/schemas";
+import { HrmAdminView } from "~/domains/hrm/HrmAdminView";
+
+const mockUseAuth = vi.fn();
+const mockUseOutletContext = vi.fn();
+const mockListEmployees = vi.fn();
+const mockCreateEmployee = vi.fn();
+const mockUpdateEmployee = vi.fn();
+const mockDeleteEmployee = vi.fn();
+
+vi.mock("~/core/auth/AuthContext", () => ({
+  useAuth: () => mockUseAuth(),
+}));
+
+vi.mock("react-router", async () => {
+  const actual = await vi.importActual<typeof import("react-router")>("react-router");
+  return {
+    ...actual,
+    useOutletContext: () => mockUseOutletContext(),
+  };
+});
+
+vi.mock("~/core/api/domainApis", () => ({
+  hrmApi: {
+    listEmployees: (...args: unknown[]) => mockListEmployees(...args),
+    createEmployee: (...args: unknown[]) => mockCreateEmployee(...args),
+    updateEmployee: (...args: unknown[]) => mockUpdateEmployee(...args),
+    deleteEmployee: (...args: unknown[]) => mockDeleteEmployee(...args),
+  },
+}));
+
+const SAMPLE_EMPLOYEES: Employee[] = [
+  {
+    id: "emp-1",
+    branch_id: "branch-hq",
+    branch_name: "Saigon HQ",
+    employee_code: "EMP-001",
+    full_name: "An Nguyen",
+    email: "an@kuro.dev",
+    department: "Operations",
+    job_title: "Lead Barista",
+    monthly_salary_cents: 250000,
+    status: "active",
+    hired_at: "2026-01-15T00:00:00Z",
+  },
+];
+
+const BASE_DASHBOARD: DashboardResponse = {
+  company: {
+    id: "comp-1",
+    slug: "kuro-group",
+    name: "Kuro Group",
+    industry: "coffee",
+    schema_name: "company_kuro_group",
+    plan_code: "enterprise",
+    max_branches: 20,
+    enabled_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.HRM],
+  },
+  branches: [
+    {
+      id: "branch-hq",
+      code: "HQ-01",
+      name: "Saigon HQ",
+      city: "Ho Chi Minh City",
+      address: "123 Nguyen Hue",
+      manager_name: "Minh Tran",
+      is_headquarters: true,
+      is_active: true,
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    {
+      id: "branch-hn",
+      code: "HN-02",
+      name: "Hanoi Flagship",
+      city: "Hanoi",
+      address: "45 Trang Tien",
+      manager_name: "Linh Pham",
+      is_headquarters: false,
+      is_active: true,
+      created_at: "2026-02-01T00:00:00Z",
+    },
+  ],
+  metrics: {},
+  billing_summary: {
+    current_billing_month: "2026-12",
+    next_settlement_date: "2027-01-01",
+    estimated_1pct_fee_cents: 0,
+    unpaid_invoices: 0,
+  },
+  cloud: {
+    provider: "local",
+    secret_metadata: {},
+  },
+  ui_config: {
+    company_id: "comp-1",
+    slug: "kuro-group",
+    industry: "coffee",
+    schema_name: "company_kuro_group",
+    brand_name: "Kuro Group",
+    tagline: "Specialty Coffee",
+    accent_color: "#0F766E",
+    surface_theme: "light",
+    seo_title: "Kuro Group",
+    seo_description: "Coffee",
+    seo_keywords: "coffee",
+    header_menu: [],
+    homepage_blocks: [],
+    sidebar_items: [],
+    dashboard_panels: [],
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+  actor: {
+    email: "owner@kuro.dev",
+    full_name: "Kuro Owner",
+    role: "company_owner",
+    branch_scope_id: null,
+    permissions: [PERMISSIONS.HRM_READ, PERMISSIONS.HRM_WRITE],
+  },
+};
+
+function renderView() {
+  return render(
+    <MemoryRouter>
+      <LocaleProvider>
+        <HrmAdminView />
+      </LocaleProvider>
+    </MemoryRouter>
+  );
+}
+
+describe("HrmAdminView", () => {
+  const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseAuth.mockReturnValue({
+      token: "test-jwt-token",
+      user: {
+        id: "user-owner",
+        email: "owner@kuro.dev",
+        full_name: "Kuro Owner",
+        is_platform_admin: false,
+        memberships: { "kuro-group": { role: "company_owner", branch_id: null } },
+      },
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
+    mockUseOutletContext.mockReturnValue({
+      dashboard: BASE_DASHBOARD,
+      reloadDashboard: mockReloadDashboard,
+    });
+    mockListEmployees.mockResolvedValue(SAMPLE_EMPLOYEES);
+    mockCreateEmployee.mockResolvedValue({ id: "emp-new" });
+    mockUpdateEmployee.mockResolvedValue({ status: "updated" });
+    mockDeleteEmployee.mockResolvedValue({ status: "deleted" });
+  });
+
+  it("supports inline edit and save for an employee row, and cancel without calling update", async () => {
+    renderView();
+
+    expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("edit-employee-emp-1"));
+    expect(screen.getByLabelText("Edit department for EMP-001")).toHaveValue("Operations");
+    expect(screen.getByLabelText("Edit job_title for EMP-001")).toHaveValue("Lead Barista");
+    expect(screen.getByLabelText("Edit monthly_salary_cents for EMP-001")).toHaveValue(250000);
+    expect(screen.getByLabelText("Edit branch for EMP-001")).toHaveValue("branch-hq");
+
+    fireEvent.click(screen.getByTestId("cancel-employee-emp-1"));
+    expect(mockUpdateEmployee).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("edit-employee-emp-1"));
+    fireEvent.change(screen.getByLabelText("Edit department for EMP-001"), {
+      target: { value: "Roasting" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit job_title for EMP-001"), {
+      target: { value: "Head Roaster" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit monthly_salary_cents for EMP-001"), {
+      target: { value: "320000" },
+    });
+    fireEvent.change(screen.getByLabelText("Edit branch for EMP-001"), {
+      target: { value: "branch-hn" },
+    });
+    fireEvent.click(screen.getByTestId("save-employee-emp-1"));
+
+    await waitFor(() => {
+      expect(mockUpdateEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1", {
+        department: "Roasting",
+        job_title: "Head Roaster",
+        monthly_salary_cents: 320000,
+        branch_id: "branch-hn",
+      });
+    });
+    await waitFor(() => {
+      expect(mockListEmployees).toHaveBeenCalledTimes(2);
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("deletes an employee row and reloads list and dashboard", async () => {
+    renderView();
+
+    expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("delete-employee-emp-1"));
+
+    await waitFor(() => {
+      expect(mockDeleteEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1");
+    });
+    await waitFor(() => {
+      expect(mockListEmployees).toHaveBeenCalledTimes(2);
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("hides Create, Edit, and Delete controls when user lacks hrm:write", async () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          email: "viewer@kuro.dev",
+          full_name: "HR Viewer",
+          role: "accountant",
+          branch_scope_id: null,
+          permissions: [PERMISSIONS.HRM_READ],
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    renderView();
+
+    expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+    expect(screen.queryByTestId("edit-employee-emp-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("delete-employee-emp-1")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("EMP-099")).not.toBeInTheDocument();
+  });
+
+  it("shows upgrade prompt when HRM module is locked", () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        company: {
+          ...BASE_DASHBOARD.company,
+          enabled_modules: [MODULE_KEYS.COMMERCE],
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    renderView();
+
+    expect(screen.getByText(/HTTP 402 Payment Required/i)).toBeInTheDocument();
+    expect(mockListEmployees).not.toHaveBeenCalled();
+  });
+});
