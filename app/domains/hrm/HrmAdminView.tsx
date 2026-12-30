@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router";
 import { Lock, Plus, ShieldAlert } from "lucide-react";
 import { generateIdempotencyKey, hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, CRUD_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
+import { APP_ROUTES, CRUD_ROUTES, MODULE_KEYS, PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Employee, PayrollRun } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
@@ -22,7 +22,13 @@ export function HrmAdminView() {
 
   const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [empTotal, setEmpTotal] = useState(0);
+  const [empPage, setEmpPage] = useState(1);
+  const [empPageSize, setEmpPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
+  const [runTotal, setRunTotal] = useState(0);
+  const [runPage, setRunPage] = useState(1);
+  const [runPageSize, setRunPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [payMonth, setPayMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [payrollBranchId, setPayrollBranchId] = useState(defaultBranchId);
   const [payrollBusy, setPayrollBusy] = useState(false);
@@ -33,20 +39,41 @@ export function HrmAdminView() {
   const [error, setError] = useState("");
   const pendingPayrollKeysRef = useRef<Map<string, string>>(new Map());
 
-  const load = useCallback(async () => {
+  const loadEmployees = useCallback(async () => {
     if (!token || !isUnlocked || !canRead) return;
-    const [emps, runs] = await Promise.all([
-      hrmApi.listEmployees(token),
-      hrmApi.listPayrollRuns(token),
-    ]);
-    setEmployees(emps);
-    setPayrollRuns(runs);
-  }, [token, isUnlocked, canRead]);
+    const res = await hrmApi.listEmployeesPaginated(token, {
+      page: empPage,
+      pageSize: empPageSize,
+    });
+    setEmployees(res.items);
+    setEmpTotal(res.total);
+  }, [token, isUnlocked, canRead, empPage, empPageSize]);
+
+  const loadPayrollRuns = useCallback(async () => {
+    if (!token || !isUnlocked || !canRead) return;
+    const res = await hrmApi.listPayrollPaginated(token, {
+      page: runPage,
+      pageSize: runPageSize,
+    });
+    setPayrollRuns(res.items);
+    setRunTotal(res.total);
+  }, [token, isUnlocked, canRead, runPage, runPageSize]);
+
+  const load = useCallback(async () => {
+    await Promise.all([loadEmployees(), loadPayrollRuns()]);
+  }, [loadEmployees, loadPayrollRuns]);
 
   useEffect(() => {
     if (!isUnlocked || !canRead) return;
-    load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [isUnlocked, canRead, load]);
+    loadEmployees().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+  }, [isUnlocked, canRead, loadEmployees]);
+
+  useEffect(() => {
+    if (!isUnlocked || !canRead) return;
+    loadPayrollRuns().catch((e: unknown) =>
+      setError(e instanceof Error ? e.message : "Load failed")
+    );
+  }, [isUnlocked, canRead, loadPayrollRuns]);
 
   if (!isUnlocked) {
     return (
@@ -185,14 +212,25 @@ export function HrmAdminView() {
 
       <HrmEmployeesPanel
         employees={employees}
+        total={empTotal}
+        page={empPage}
+        pageSize={empPageSize}
         canWrite={canWrite}
         busyId={busyId}
+        onPageChange={setEmpPage}
+        onPageSizeChange={(nextSize) => {
+          setEmpPageSize(nextSize);
+          setEmpPage(1);
+        }}
         onRequestDelete={(emp) => setDeleteTarget(emp)}
       />
 
       <HrmPayrollPanel
         branches={dashboard.branches}
         payrollRuns={payrollRuns}
+        total={runTotal}
+        page={runPage}
+        pageSize={runPageSize}
         canWrite={canWrite}
         payMonth={payMonth}
         payrollBranchId={payrollBranchId}
@@ -200,6 +238,11 @@ export function HrmAdminView() {
         payrollNotice={payrollNotice}
         onPayMonthChange={setPayMonth}
         onPayrollBranchIdChange={setPayrollBranchId}
+        onPageChange={setRunPage}
+        onPageSizeChange={(nextSize) => {
+          setRunPageSize(nextSize);
+          setRunPage(1);
+        }}
         onRunPayroll={requestRunPayroll}
       />
 

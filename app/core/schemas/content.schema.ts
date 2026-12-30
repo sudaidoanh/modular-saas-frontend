@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TranslationsMapSchema } from "./auth.schema";
 
 export const BlogPostSchema = z.object({
   id: z.string(),
@@ -6,11 +7,20 @@ export const BlogPostSchema = z.object({
   title: z.string(),
   excerpt: z.string(),
   content_md: z.string(),
-  seo_title: z.string(),
-  seo_description: z.string(),
+  seo_title: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? ""),
+  seo_description: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? ""),
   cover_image_url: z.string().nullable().optional(),
   author_name: z.string(),
   is_published: z.boolean(),
+  translations: TranslationsMapSchema,
   version_lock: z.number().int().optional().default(1),
   published_at: z.string(),
 });
@@ -24,9 +34,12 @@ export const LookupPreviewSchema = z.object({
   subject_name: z.string(),
   status_badge: z.string(),
   summary: z.string(),
+  description: z.string().optional().default(""),
   query_fee_cents: z.number(),
+  translations: TranslationsMapSchema,
 });
 export type LookupPreview = z.infer<typeof LookupPreviewSchema>;
+export const LookupPreviewListSchema = z.array(LookupPreviewSchema);
 
 export const LookupAdminRecordSchema = z.object({
   id: z.string(),
@@ -35,8 +48,10 @@ export const LookupAdminRecordSchema = z.object({
   subject_name: z.string(),
   status_badge: z.string(),
   summary: z.string(),
+  description: z.string().optional().default(""),
   details: z.record(z.unknown()),
   query_fee_cents: z.number(),
+  translations: TranslationsMapSchema,
   version_lock: z.number().int().optional().default(1),
   created_at: z.string(),
 });

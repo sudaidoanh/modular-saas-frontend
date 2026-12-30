@@ -12,6 +12,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockTeamList = vi.fn();
+const mockTeamListPaginated = vi.fn();
 const mockTeamGetById = vi.fn();
 const mockTeamInvite = vi.fn();
 const mockTeamUpdate = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     teamApi: {
       list: (...args: unknown[]) => mockTeamList(...args),
+      listPaginated: (...args: unknown[]) => mockTeamListPaginated(...args),
       getById: (...args: unknown[]) => mockTeamGetById(...args),
       invite: (...args: unknown[]) => mockTeamInvite(...args),
       update: (...args: unknown[]) => mockTeamUpdate(...args),
@@ -68,6 +70,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -80,6 +84,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Hanoi",
       address: "45 Trang Tien",
       manager_name: "Linh Pham",
+      description: "",
+      translations: {},
       is_headquarters: false,
       is_active: true,
       version_lock: 1,
@@ -112,7 +118,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -169,6 +181,10 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockTeamList.mockResolvedValue(SAMPLE_MEMBERS);
+    mockTeamListPaginated.mockResolvedValue({
+      items: SAMPLE_MEMBERS,
+      total: SAMPLE_MEMBERS.length,
+    });
     mockTeamGetById.mockResolvedValue(SAMPLE_MEMBERS[1]);
     mockTeamInvite.mockResolvedValue({ user_id: "user-new" });
     mockTeamUpdate.mockResolvedValue({ status: "updated" });
@@ -176,7 +192,12 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
     mockChangePassword.mockResolvedValue({ status: "password_changed" });
   });
 
-  it("renders a read-only team table with zero inline selects/inputs, badges, and dedicated links", async () => {
+  it("renders a read-only team table with zero inline selects/inputs, badges, totalMembers header count, and dedicated links", async () => {
+    mockTeamListPaginated.mockResolvedValueOnce({
+      items: SAMPLE_MEMBERS,
+      total: 25,
+    });
+
     const { container } = render(
       <MemoryRouter>
         <LocaleProvider>
@@ -186,6 +207,9 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
     );
 
     expect(await screen.findByText("Linh Pham")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Team Members & Branch Scope \(25\)/i })
+    ).toBeInTheDocument();
     const tbody = container.querySelector("tbody");
     expect(tbody).not.toBeNull();
     expect(tbody?.querySelectorAll("input, select, form")).toHaveLength(0);
@@ -233,7 +257,7 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
 
     await waitFor(() => {
       expect(mockTeamRemove).toHaveBeenCalledWith("test-jwt-token", "user-mgr");
-      expect(mockTeamList).toHaveBeenCalledTimes(2);
+      expect(mockTeamListPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -347,7 +371,7 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
       </MemoryRouter>
     );
 
-    expect(mockTeamList).not.toHaveBeenCalled();
+    expect(mockTeamListPaginated).not.toHaveBeenCalled();
     expect(screen.queryByTestId("invite-member-link")).not.toBeInTheDocument();
     expect(screen.getByText(/read-only/i)).toBeInTheDocument();
 

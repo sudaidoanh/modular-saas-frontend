@@ -27,7 +27,7 @@ import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TranslationDictionary } from "~/core/i18n/types";
 import type { DashboardResponse } from "~/core/schemas";
-import { platformUrl } from "~/core/tenant/tenantHost";
+import { platformUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 
 export interface AdminSidebarItem {
   id: string;
@@ -108,16 +108,31 @@ export function AdminSidebarContent({
   onNavigate,
   onClose,
 }: AdminSidebarContentProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const ui = dashboard.ui_config;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
+  const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
 
   return (
     <>
       <div className="shrink-0 border-b border-stone-200 p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-            <span className="truncate text-sm font-bold text-stone-900">{ui.brand_name}</span>
+            {safeLogoUrl ? (
+              <img
+                src={safeLogoUrl}
+                alt={displayBrandName}
+                data-testid="admin-sidebar-logo"
+                className="h-7 w-7 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span
+                data-testid="admin-sidebar-dot"
+                className="h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: accent }}
+              />
+            )}
+            <span className="truncate text-sm font-bold text-stone-900">{displayBrandName}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {!onClose && <LanguageSwitcher />}

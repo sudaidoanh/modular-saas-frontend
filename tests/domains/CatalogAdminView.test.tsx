@@ -14,6 +14,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockListCategories = vi.fn();
+const mockListCategoriesPaginated = vi.fn();
 const mockGetCategoryById = vi.fn();
 const mockCreateCategory = vi.fn();
 const mockUpdateCategory = vi.fn();
@@ -44,6 +45,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     commerceApi: {
       listCategories: (...args: unknown[]) => mockListCategories(...args),
+      listCategoriesPaginated: (...args: unknown[]) => mockListCategoriesPaginated(...args),
       getCategoryById: (...args: unknown[]) => mockGetCategoryById(...args),
       createCategory: (...args: unknown[]) => mockCreateCategory(...args),
       updateCategory: (...args: unknown[]) => mockUpdateCategory(...args),
@@ -66,6 +68,7 @@ const SAMPLE_CATEGORIES: Category[] = [
     icon: "coffee",
     sort_order: 1,
     is_visible: true,
+    translations: {},
     version_lock: 2,
   },
 ];
@@ -85,6 +88,7 @@ const SAMPLE_PRODUCTS: Product[] = [
     currency: "USD",
     stock_qty: 15,
     image_url: CURATED_IMAGES.PRODUCT_COAT,
+    translations: {},
     is_active: true,
     version_lock: 3,
   },
@@ -109,6 +113,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -121,6 +127,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Hanoi",
       address: "45 Trang Tien",
       manager_name: "Linh Pham",
+      description: "",
+      translations: {},
       is_headquarters: false,
       is_active: true,
       version_lock: 1,
@@ -150,7 +158,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -186,6 +200,10 @@ describe("CatalogAdminView & Dedicated CRUD Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListCategories.mockResolvedValue(SAMPLE_CATEGORIES);
+    mockListCategoriesPaginated.mockResolvedValue({
+      items: SAMPLE_CATEGORIES,
+      total: SAMPLE_CATEGORIES.length,
+    });
     mockGetCategoryById.mockResolvedValue(SAMPLE_CATEGORIES[0]);
     mockListProductsPaged.mockResolvedValue({
       items: SAMPLE_PRODUCTS,
@@ -322,9 +340,11 @@ describe("CatalogAdminView & Dedicated CRUD Views", () => {
     );
 
     expect(await screen.findByText("Single Origin")).toBeInTheDocument();
-    expect(screen.getByTestId("catalog-pagination-summary")).toHaveTextContent("42");
+    const bars = screen.getAllByTestId("pagination-bar");
+    const productBar = bars[bars.length - 1];
+    expect(within(productBar).getByTestId("pagination-total")).toHaveTextContent("42");
 
-    fireEvent.click(screen.getByTestId("catalog-pagination-next"));
+    fireEvent.click(within(productBar).getByRole("button", { name: /next/i }));
     await waitFor(() => {
       expect(mockListProductsPaged).toHaveBeenLastCalledWith("test-jwt-token", {
         q: undefined,

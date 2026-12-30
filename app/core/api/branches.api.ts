@@ -1,15 +1,30 @@
 import { API_ENDPOINTS } from "../constants";
-import { BranchListSchema, BranchSchema } from "../schemas";
-import { httpRequest } from "./httpClient";
+import { BranchListSchema, BranchSchema, type TranslationsMap } from "../schemas";
+import { httpRequest, httpRequestPaged } from "./httpClient";
 
 export const branchesApi = {
   list: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_BRANCHES, { token, schema: BranchListSchema }),
+  listPaginated: (token: string, params?: { q?: string; page?: number; pageSize?: number }) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_BRANCHES,
+      token,
+      { q: params?.q, page: params?.page, page_size: params?.pageSize },
+      BranchListSchema
+    ),
   getById: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_BRANCHES}/${id}`, { token, schema: BranchSchema }),
   create: (
     token: string,
-    payload: { code: string; name: string; city: string; address: string; manager_name: string },
+    payload: {
+      code: string;
+      name: string;
+      city: string;
+      address: string;
+      manager_name: string;
+      description?: string;
+      translations?: TranslationsMap;
+    },
     idempotencyKey?: string
   ) =>
     httpRequest(API_ENDPOINTS.ADMIN_BRANCHES, {

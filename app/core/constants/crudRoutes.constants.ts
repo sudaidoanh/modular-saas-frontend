@@ -77,3 +77,23 @@ export const BLOG_IMAGE_PRESETS = [
   { label: "Retail Insights", url: "/images/blog-retail.svg" },
   { label: "Hardware Craft", url: "/images/blog-hardware.svg" },
 ] as const;
+
+export const CURATED_LOGOS = {
+  LOGO_KURO: "/images/logo-kuro.svg",
+  LOGO_VOLT: "/images/logo-volt.svg",
+} as const;
+
+export const LOGO_IMAGE_PRESETS = [
+  { label: "Kuro Brand Mark", url: CURATED_LOGOS.LOGO_KURO },
+  { label: "Volt Brand Mark", url: CURATED_LOGOS.LOGO_VOLT },
+] as const;
+
+export const PAGINATION_LIMITS = {
+  MAX_PAGE: 200,
+  MAX_PAGE_SIZE: 200,
+  DEFAULT_PAGE_SIZE: 20,
+  PAGE_SIZE_OPTIONS: [10, 20, 50, 100, 200],
+  PUBLIC_CATALOG_PAGE_SIZES: [12, 24, 50, 100, 200],
+} as const;
+
+export const LOCALE_COOKIE_NAME = "modular_saas_locale" as const;

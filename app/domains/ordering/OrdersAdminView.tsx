@@ -3,11 +3,18 @@ import { Link, useOutletContext } from "react-router";
 import { Eye, RotateCcw, Search } from "lucide-react";
 import { commerceApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { ORDER_STATUSES, PAGINATION, PERMISSIONS, adminOrderDetailPath } from "~/core/constants";
+import {
+  ORDER_STATUSES,
+  PAGINATION,
+  PAGINATION_LIMITS,
+  PERMISSIONS,
+  adminOrderDetailPath,
+} from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Order } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 function paymentBadgeClass(status: string): string {
@@ -35,6 +42,7 @@ export function OrdersAdminView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refundTarget, setRefundTarget] = useState<Order | null>(null);
@@ -47,11 +55,11 @@ export function OrdersAdminView() {
       q: searchQuery.trim() || undefined,
       status: statusFilter || undefined,
       page,
-      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+      pageSize,
     });
     setOrders(result.items);
     setTotal(result.total);
-  }, [token, searchQuery, statusFilter, page]);
+  }, [token, searchQuery, statusFilter, page, pageSize]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -115,7 +123,6 @@ export function OrdersAdminView() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGINATION.DEFAULT_PAGE_SIZE));
   const refundTargetRemaining = refundTarget
     ? refundTarget.total_cents - (refundTarget.refunded_cents || 0)
     : 0;
@@ -278,33 +285,20 @@ export function OrdersAdminView() {
             )}
           </tbody>
         </table>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
-          <span data-testid="orders-pagination-summary" className="font-mono text-[11px]">
-            {t.paginationTotal}: {total} · {page} / {totalPages}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="orders-pagination-prev"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationPrev}
-            </button>
-            <button
-              type="button"
-              data-testid="orders-pagination-next"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationNext}
-            </button>
-          </div>
-        </div>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
 
       <ConfirmDangerModal
         open={refundTarget !== null}

@@ -46,6 +46,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -100,12 +102,18 @@ const BASE_DASHBOARD: DashboardResponse = {
       { id: "jobs", label: "Jobs", path: APP_ROUTES.ADMIN_JOBS, enabled: true },
       { id: "isolation", label: "Isolation", path: APP_ROUTES.ADMIN_ISOLATION, enabled: true },
     ],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [
       { id: "revenue", title: "Net Revenue", enabled: true },
       { id: "commission", title: "1% Platform Fee", enabled: true },
       { id: "branches", title: "Active Branches", enabled: true },
       { id: "accounting", title: "Journal Entries", enabled: true },
     ],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -142,6 +150,7 @@ function renderShell() {
 describe("AdminShellView & DashboardView Wave 1 fixes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockUseAuth.mockReturnValue({
       token: "test-jwt",
       user: {
@@ -203,5 +212,36 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
     expect(screen.getByTestId("dashboard-panel-accounting")).toHaveTextContent("Bút toán Kế toán");
     expect(screen.getByRole("link", { name: "Tổng quan" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tồn kho" })).toBeInTheDocument();
+  });
+
+  it("renders uploaded company logo and localized brand name in AdminSidebarContent and mobile sticky header", async () => {
+    mockDashboard.mockResolvedValueOnce({
+      ...BASE_DASHBOARD,
+      ui_config: {
+        ...BASE_DASHBOARD.ui_config,
+        logo_url: "/api/public/workspace/logo?company=kuro-group",
+        translations: {
+          vi: { brand_name: "Tập đoàn Kuro" },
+        },
+      },
+    });
+
+    renderShell();
+
+    const logo = await screen.findByTestId("admin-sidebar-logo");
+    expect(logo).toHaveAttribute(
+      "src",
+      "http://localhost:8000/api/public/workspace/logo?company=kuro-group"
+    );
+    const mobileLogo = screen.getByTestId("admin-mobile-header-logo");
+    expect(mobileLogo).toHaveAttribute(
+      "src",
+      "http://localhost:8000/api/public/workspace/logo?company=kuro-group"
+    );
+    expect(screen.getByTestId("admin-mobile-header-brand")).toHaveTextContent("Kuro Group");
+
+    const switchers = screen.getAllByRole("button", { name: /switch language/i });
+    fireEvent.click(switchers[0]);
+    expect(screen.getByTestId("admin-mobile-header-brand")).toHaveTextContent("Tập đoàn Kuro");
   });
 });

@@ -15,6 +15,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockTrialBalance = vi.fn();
 const mockFinancialStatements = vi.fn();
+const mockListJournalsPaginated = vi.fn();
 const mockListPeriodLocks = vi.fn();
 const mockLockPeriod = vi.fn();
 const mockUnlockPeriod = vi.fn();
@@ -40,6 +41,7 @@ vi.mock("~/core/api/domainApis", async () => {
     accountingApi: {
       trialBalance: (...args: unknown[]) => mockTrialBalance(...args),
       financialStatements: (...args: unknown[]) => mockFinancialStatements(...args),
+      listJournalsPaginated: (...args: unknown[]) => mockListJournalsPaginated(...args),
       listPeriodLocks: (...args: unknown[]) => mockListPeriodLocks(...args),
       lockPeriod: (...args: unknown[]) => mockLockPeriod(...args),
       unlockPeriod: (...args: unknown[]) => mockUnlockPeriod(...args),
@@ -205,6 +207,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -217,6 +221,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Hanoi",
       address: "45 Trang Tien",
       manager_name: "Linh Pham",
+      description: "",
+      translations: {},
       is_headquarters: false,
       is_active: true,
       version_lock: 1,
@@ -249,7 +255,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -294,6 +306,10 @@ describe("AccountingLedgerView", () => {
     });
     mockTrialBalance.mockResolvedValue(SAMPLE_TRIAL_BALANCE);
     mockFinancialStatements.mockResolvedValue(SAMPLE_STATEMENTS);
+    mockListJournalsPaginated.mockResolvedValue({
+      items: SAMPLE_TRIAL_BALANCE.recent_entries,
+      total: SAMPLE_TRIAL_BALANCE.recent_entries.length,
+    });
     mockListPeriodLocks.mockResolvedValue(SAMPLE_LOCKS);
     mockLockPeriod.mockResolvedValue({
       id: "lock-2",
@@ -510,6 +526,7 @@ describe("AccountingLedgerView", () => {
     );
     expect(mockTrialBalance).not.toHaveBeenCalled();
     expect(mockFinancialStatements).not.toHaveBeenCalled();
+    expect(mockListJournalsPaginated).not.toHaveBeenCalled();
     expect(mockListPeriodLocks).not.toHaveBeenCalled();
   });
 });

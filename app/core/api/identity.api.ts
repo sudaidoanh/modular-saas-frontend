@@ -5,7 +5,7 @@ import {
   TeamMemberSchema,
   UserInfoSchema,
 } from "../schemas";
-import { httpRequest } from "./httpClient";
+import { httpRequest, httpRequestPaged } from "./httpClient";
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -26,6 +26,22 @@ export const authApi = {
 export const teamApi = {
   list: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_TEAM, { token, schema: TeamMemberListSchema }),
+  listPaginated: (
+    token: string,
+    params?: { q?: string; role?: string; branchId?: string; page?: number; pageSize?: number }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_TEAM,
+      token,
+      {
+        q: params?.q,
+        role: params?.role,
+        branch_id: params?.branchId,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      TeamMemberListSchema
+    ),
   getById: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_TEAM}/${id}`, { token, schema: TeamMemberSchema }),
   invite: (

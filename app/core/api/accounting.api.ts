@@ -3,9 +3,10 @@ import {
   AccountingPeriodLockListSchema,
   AccountingPeriodLockSchema,
   FinancialStatementsSchema,
+  JournalEntryListSchema,
   TrialBalanceSchema,
 } from "../schemas";
-import { buildQueryString, httpRequest } from "./httpClient";
+import { buildQueryString, httpRequest, httpRequestPaged } from "./httpClient";
 
 function buildAccountingQuery(params?: { branchId?: string; dateFrom?: string; dateTo?: string }) {
   return buildQueryString({
@@ -52,6 +53,30 @@ export const accountingApi = {
         method: "DELETE",
         token,
       }
+    ),
+  listJournalsPaginated: (
+    token: string,
+    params?: {
+      branchId?: string;
+      q?: string;
+      dateFrom?: string;
+      dateTo?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_ACCOUNTING_JOURNALS,
+      token,
+      {
+        branch_id: params?.branchId,
+        q: params?.q,
+        date_from: params?.dateFrom,
+        date_to: params?.dateTo,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      JournalEntryListSchema
     ),
   postManualJournal: (token: string, payload: Record<string, unknown>, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_JOURNALS, {

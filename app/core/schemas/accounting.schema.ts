@@ -1,5 +1,19 @@
 import { z } from "zod";
 
+export const JournalEntrySchema = z.object({
+  id: z.string(),
+  entry_number: z.string(),
+  reference_type: z.string(),
+  description: z.string(),
+  entry_date: z.string(),
+  branch_id: z.string().nullable().optional(),
+  branch_name: z.string().nullable().optional().default(null),
+  total_debit_cents: z.number(),
+  total_credit_cents: z.number(),
+});
+export type JournalEntry = z.infer<typeof JournalEntrySchema>;
+export const JournalEntryListSchema = z.array(JournalEntrySchema);
+
 export const TrialBalanceSchema = z.object({
   balanced: z.boolean(),
   total_debit_cents: z.number(),
@@ -14,18 +28,7 @@ export const TrialBalanceSchema = z.object({
       net_balance_cents: z.number(),
     })
   ),
-  recent_entries: z.array(
-    z.object({
-      id: z.string(),
-      entry_number: z.string(),
-      reference_type: z.string(),
-      description: z.string(),
-      entry_date: z.string(),
-      branch_name: z.string().nullable(),
-      total_debit_cents: z.number(),
-      total_credit_cents: z.number(),
-    })
-  ),
+  recent_entries: z.array(JournalEntrySchema),
 });
 export type TrialBalance = z.infer<typeof TrialBalanceSchema>;
 

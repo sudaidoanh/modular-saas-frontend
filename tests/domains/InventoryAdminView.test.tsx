@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
@@ -12,8 +12,10 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockInventoryList = vi.fn();
+const mockInventoryListStockPaginated = vi.fn();
 const mockInventoryUpsertStock = vi.fn();
 const mockInventoryListTransfers = vi.fn();
+const mockInventoryListTransfersPaginated = vi.fn();
 const mockInventoryTransfer = vi.fn();
 const mockGetProductById = vi.fn();
 
@@ -37,8 +39,10 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     inventoryApi: {
       list: (...args: unknown[]) => mockInventoryList(...args),
+      listStockPaginated: (...args: unknown[]) => mockInventoryListStockPaginated(...args),
       upsertStock: (...args: unknown[]) => mockInventoryUpsertStock(...args),
       listTransfers: (...args: unknown[]) => mockInventoryListTransfers(...args),
+      listTransfersPaginated: (...args: unknown[]) => mockInventoryListTransfersPaginated(...args),
       transfer: (...args: unknown[]) => mockInventoryTransfer(...args),
     },
     commerceApi: {
@@ -66,6 +70,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -78,6 +84,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Hanoi",
       address: "45 Trang Tien",
       manager_name: "Linh Pham",
+      description: "",
+      translations: {},
       is_headquarters: false,
       is_active: true,
       version_lock: 1,
@@ -107,7 +115,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -195,7 +209,15 @@ describe("InventoryAdminView & Dedicated Adjust/Transfer Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockInventoryList.mockResolvedValue(SAMPLE_INVENTORY);
+    mockInventoryListStockPaginated.mockResolvedValue({
+      items: SAMPLE_INVENTORY,
+      total: SAMPLE_INVENTORY.length,
+    });
     mockInventoryListTransfers.mockResolvedValue(SAMPLE_TRANSFERS);
+    mockInventoryListTransfersPaginated.mockResolvedValue({
+      items: SAMPLE_TRANSFERS,
+      total: SAMPLE_TRANSFERS.length,
+    });
     mockGetProductById.mockResolvedValue({
       id: "prod-1",
       sku: "ESP-001",
@@ -237,35 +259,39 @@ describe("InventoryAdminView & Dedicated Adjust/Transfer Views", () => {
     );
   });
 
-  it("filters inventory client-side by SKU/name and paginates 15 rows per page", async () => {
-    const manyRows: BranchInventory[] = Array.from({ length: 18 }, (_, i) => ({
-      id: `inv-${i + 1}`,
-      branch_id: "branch-hq",
-      branch_name: "Saigon HQ",
-      branch_code: "HQ-01",
-      product_id: `prod-${i + 1}`,
-      sku: `SKU-${String(i + 1).padStart(3, "0")}`,
-      product_name: i === 17 ? "Special Matcha Reserve" : `Roast Blend ${i + 1}`,
-      stock_qty: 10 + i,
-      updated_at: "2026-12-01T10:00:00Z",
-    }));
-    mockInventoryList.mockResolvedValueOnce(manyRows);
+  it("supports server-side stock search and PaginationBar navigation", async () => {
+    mockInventoryListStockPaginated.mockResolvedValue({
+      items: SAMPLE_INVENTORY,
+      total: 42,
+    });
 
     renderListView();
 
     expect(await screen.findByTestId("inventory-row-inv-1")).toBeInTheDocument();
-    expect(screen.getByTestId("inventory-row-inv-15")).toBeInTheDocument();
-    expect(screen.queryByTestId("inventory-row-inv-16")).not.toBeInTheDocument();
-    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("18 · 1 / 2");
+    const [stockBar] = screen.getAllByTestId("pagination-bar");
+    expect(within(stockBar).getByTestId("pagination-total")).toHaveTextContent("42");
 
-    fireEvent.click(screen.getByTestId("inventory-pagination-next"));
-    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
+    fireEvent.click(within(stockBar).getByRole("button", { name: /next/i }));
+    await waitFor(() => {
+      expect(mockInventoryListStockPaginated).toHaveBeenLastCalledWith("test-jwt-token", {
+        branchId: undefined,
+        q: undefined,
+        page: 2,
+        pageSize: 20,
+      });
+    });
 
     fireEvent.change(screen.getByTestId("inventory-filter-input"), {
       target: { value: "Matcha" },
     });
-    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
-    expect(screen.queryByTestId("inventory-row-inv-1")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(mockInventoryListStockPaginated).toHaveBeenLastCalledWith("test-jwt-token", {
+        branchId: undefined,
+        q: "Matcha",
+        page: 1,
+        pageSize: 20,
+      });
+    });
   });
 
   it("hides write links without catalog:write and filters by branch", async () => {
@@ -294,8 +320,17 @@ describe("InventoryAdminView & Dedicated Adjust/Transfer Views", () => {
     });
 
     await waitFor(() => {
-      expect(mockInventoryList).toHaveBeenCalledWith("test-jwt-token", { branchId: "branch-hn" });
-      expect(mockInventoryListTransfers).toHaveBeenCalledWith("test-jwt-token", "branch-hn");
+      expect(mockInventoryListStockPaginated).toHaveBeenLastCalledWith("test-jwt-token", {
+        branchId: "branch-hn",
+        q: undefined,
+        page: 1,
+        pageSize: 20,
+      });
+      expect(mockInventoryListTransfersPaginated).toHaveBeenLastCalledWith("test-jwt-token", {
+        branchId: "branch-hn",
+        page: 1,
+        pageSize: 20,
+      });
     });
   });
 

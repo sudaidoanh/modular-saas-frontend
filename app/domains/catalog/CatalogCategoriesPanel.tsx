@@ -1,20 +1,31 @@
 import { Link } from "react-router";
 import { Pencil, Trash2 } from "lucide-react";
-import { adminCatalogCategoryEditPath } from "~/core/constants";
+import { PAGINATION_LIMITS, adminCatalogCategoryEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category } from "~/core/schemas";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 interface CatalogCategoriesPanelProps {
   categories: Category[];
+  totalCategories: number;
+  page: number;
+  pageSize: number;
   canWrite: boolean;
   hasToken: boolean;
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
   onRequestDeleteCategory: (category: Category) => void;
 }
 
 export function CatalogCategoriesPanel({
   categories,
+  totalCategories,
+  page,
+  pageSize,
   canWrite,
   hasToken,
+  onPageChange,
+  onPageSizeChange,
   onRequestDeleteCategory,
 }: CatalogCategoriesPanelProps) {
   const { t } = useLocale();
@@ -22,7 +33,7 @@ export function CatalogCategoriesPanel({
   return (
     <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-stone-900">
-        {t.categoriesHeading} ({categories.length})
+        {t.categoriesHeading} ({totalCategories})
       </h2>
 
       <div className="overflow-x-auto rounded-lg border border-stone-200">
@@ -85,6 +96,16 @@ export function CatalogCategoriesPanel({
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalCategories}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

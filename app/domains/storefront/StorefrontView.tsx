@@ -1,16 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Settings, ShoppingBag, Sparkles, UserCheck } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { commerceApi, lookupApi, paymentsApi, portalApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, MODULE_KEYS, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
-import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
+import { APP_ROUTES, MODULE_KEYS, SEO_DEFAULTS, STORAGE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PortalBundle, Product } from "~/core/schemas";
-import { hubUrl, isSafeHref } from "~/core/tenant/tenantHost";
 import { StorefrontCartDrawer, type CartItem } from "./StorefrontCartDrawer";
 import { StorefrontCatalogSection } from "./StorefrontCatalogSection";
 import { StorefrontEditorialSection } from "./StorefrontEditorialSection";
+import { TenantPublicShell } from "./TenantPublicShell";
 
 interface PendingCartItemPayload {
   product_id: string;
@@ -34,19 +33,18 @@ function buildFallbackProduct(item: PendingCartItemPayload): Product {
     currency: "USD",
     stock_qty: 1,
     image_url: "",
+    translations: {},
     is_active: true,
     version_lock: 1,
   };
 }
 
 export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle | null }) {
-  const { user, token } = useAuth();
-  const { t } = useLocale();
+  const { user } = useAuth();
+  const { locale, t } = useLocale();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [bundle, setBundle] = useState<PortalBundle | null>(initialBundle);
-  const [activeCat, setActiveCat] = useState("");
-  const [activeBranchId, setActiveBranchId] = useState("");
   const [cart, setCart] = useState<Record<string, CartItem>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -56,16 +54,30 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
   const [lookupBusy, setLookupBusy] = useState("");
   const [error, setError] = useState("");
 
+  const companySlug = bundle?.company.slug || initialBundle?.company.slug;
+  const loadedLocaleRef = useRef<string | null>(initialBundle ? locale : null);
+
   useEffect(() => {
-    if (!activeCat && !activeBranchId && initialBundle) {
-      setBundle(initialBundle);
-      return;
-    }
+    if (loadedLocaleRef.current === locale && initialBundle) return;
+    let cancelled = false;
     portalApi
-      .getBundle({ category: activeCat || undefined, branchId: activeBranchId || undefined })
-      .then(setBundle)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [activeCat, activeBranchId, initialBundle]);
+      .publicPortal(companySlug, locale)
+      .then((next) => {
+        if (!cancelled) {
+          loadedLocaleRef.current = locale;
+          setBundle(next);
+          setError("");
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : "Load failed");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, companySlug, initialBundle]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !bundle) return;
@@ -145,7 +157,7 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
     setCheckingOut(true);
     setError("");
     try {
-      const chosenBranchId = activeBranchId || bundle?.branches[0]?.id;
+      const chosenBranchId = bundle?.branches[0]?.id;
       const order = await commerceApi.createOrder({
         branch_id: chosenBranchId,
         customer_name: customerName,
@@ -191,10 +203,7 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
     return (
       <div className="mx-auto max-w-xl p-10">
         <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-          <p className="font-semibold">{error || "Company portal unavailable"}</p>
-          <a href={hubUrl()} className="mt-3 inline-block underline">
-            {t.backToHub}
-          </a>
+          <p className="font-semibold">{error || t.recordNotFound}</p>
         </div>
       </div>
     );
@@ -203,149 +212,78 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
   const ui = bundle.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
   const modules = new Set(bundle.company.enabled_modules);
-  const announcement = ui.homepage_blocks.find((b) => b.type === "announcement" && b.enabled);
   const hero = ui.homepage_blocks.find((b) => b.type === "hero" && b.enabled);
   const featured = ui.homepage_blocks.find((b) => b.type === "featured_products" && b.enabled);
   const editorial = ui.homepage_blocks.find((b) => b.type === "editorial" && b.enabled);
+  const rawHeroCta = hero?.cta_label?.trim() || "";
+  const heroCtaLabel =
+    rawHeroCta &&
+    locale === "vi" &&
+    /^(browse catalog|explore catalog|shop catalog|view catalog|browse products|explore)$/i.test(
+      rawHeroCta
+    )
+      ? t.browseCatalogBtn
+      : rawHeroCta;
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
-      {announcement && (
-        <div
-          className="px-4 py-2 text-center text-xs font-medium text-white"
-          style={{ backgroundColor: accent }}
-        >
-          {announcement.title}
+    <TenantPublicShell
+      portal={bundle}
+      activePath={APP_ROUTES.HOME}
+      cartCount={cartCount}
+      onOpenCart={() => setCartOpen(true)}
+      showCartButton={modules.has(MODULE_KEYS.COMMERCE)}
+    >
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          {error}
         </div>
       )}
 
-      <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-4 py-3 sm:px-6 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-4 lg:py-4">
-          <div className="flex min-w-0 items-center gap-5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: accent }}
-                />
-                <span className="truncate text-base font-bold tracking-tight">{ui.brand_name}</span>
-                <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
-                  {bundle.company.plan_code}
-                </span>
-              </div>
-              <p className="truncate font-mono text-[11px] text-stone-500">
-                {bundle.company.slug}
-                {SUBDOMAINS.LOCALHOST_SUFFIX} · {bundle.company.schema_name}
-              </p>
-            </div>
-            <nav className="hidden items-center gap-4 lg:flex">
-              {ui.header_menu
-                .filter((item) => isSafeHref(item.href))
-                .map((item, idx) => (
-                  <a
-                    key={`${item.label}-${idx}`}
-                    href={item.href.trim()}
-                    className="whitespace-nowrap text-sm font-medium text-stone-600 transition hover:text-stone-900"
-                  >
-                    {item.label}
-                  </a>
-                ))}
-            </nav>
-          </div>
-
-          {modules.has(MODULE_KEYS.COMMERCE) && (
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold text-white lg:order-3"
+      {hero && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8 md:p-10">
+          <div className="max-w-2xl space-y-4">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-white"
               style={{ backgroundColor: accent }}
             >
-              <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
-              {t.cartLabel} ({cartCount})
-            </button>
-          )}
-
-          <div className="col-span-2 flex flex-wrap items-center gap-1.5 lg:order-2 lg:ml-auto lg:flex-nowrap lg:gap-2">
-            <LanguageSwitcher />
-            <Link
-              to={APP_ROUTES.MY_PORTAL}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <UserCheck className="h-3.5 w-3.5 shrink-0" /> {t.myPortalLink}
-            </Link>
-            <Link
-              to={APP_ROUTES.ADMIN}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
-            >
-              <Settings className="h-3.5 w-3.5 shrink-0" /> {t.adminPanel}
-            </Link>
-            <a
-              href={hubUrl(APP_ROUTES.HOME, token)}
-              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50"
-            >
-              {t.switchCompany}
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:space-y-12 sm:px-6 sm:py-10">
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            {error}
-          </div>
-        )}
-
-        {hero && (
-          <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8 md:p-12">
-            <div className="max-w-2xl space-y-4">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-white"
+              <Sparkles className="h-3.5 w-3.5" />
+              {bundle.company.industry.toUpperCase()} · {bundle.branches.length} BRANCHES
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl md:text-4xl">
+              {hero.title}
+            </h1>
+            <p className="text-sm leading-relaxed text-stone-600 md:text-base">{hero.subtitle}</p>
+            {heroCtaLabel && (
+              <Link
+                to={APP_ROUTES.PUBLIC_CATALOG}
+                className="inline-block rounded-lg px-5 py-2.5 text-sm font-medium text-white"
                 style={{ backgroundColor: accent }}
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                {bundle.company.industry.toUpperCase()} · {bundle.branches.length} BRANCHES
-              </span>
-              <h1 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl md:text-4xl">
-                {hero.title}
-              </h1>
-              <p className="text-sm leading-relaxed text-stone-600 md:text-base">{hero.subtitle}</p>
-              {hero.cta_label && (
-                <a
-                  href="#catalog"
-                  className="inline-block rounded-lg px-5 py-2.5 text-sm font-medium text-white"
-                  style={{ backgroundColor: accent }}
-                >
-                  {hero.cta_label}
-                </a>
-              )}
-            </div>
-          </section>
-        )}
+                {heroCtaLabel}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
-        {modules.has(MODULE_KEYS.COMMERCE) && (
-          <StorefrontCatalogSection
-            bundle={bundle}
-            featured={featured}
-            accent={accent}
-            activeCat={activeCat}
-            activeBranchId={activeBranchId}
-            onActiveCatChange={setActiveCat}
-            onActiveBranchIdChange={setActiveBranchId}
-            onAddToCart={addToCart}
-          />
-        )}
-
-        <StorefrontEditorialSection
+      {modules.has(MODULE_KEYS.COMMERCE) && (
+        <StorefrontCatalogSection
           bundle={bundle}
-          modules={modules}
-          editorial={editorial}
+          featured={featured}
           accent={accent}
-          unlockedLookup={unlockedLookup}
-          lookupBusy={lookupBusy}
-          onUnlockLookup={payAndUnlockLookup}
+          onAddToCart={addToCart}
         />
-      </main>
+      )}
+
+      <StorefrontEditorialSection
+        bundle={bundle}
+        modules={modules}
+        editorial={editorial}
+        accent={accent}
+        unlockedLookup={unlockedLookup}
+        lookupBusy={lookupBusy}
+        onUnlockLookup={payAndUnlockLookup}
+      />
 
       {cartOpen && (
         <StorefrontCartDrawer
@@ -363,6 +301,6 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
           onSubmitCheckout={submitCheckout}
         />
       )}
-    </div>
+    </TenantPublicShell>
   );
 }

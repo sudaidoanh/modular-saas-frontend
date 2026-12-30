@@ -7,7 +7,7 @@ import { APP_ROUTES, MODULE_KEYS, PERMISSIONS, SEO_DEFAULTS } from "~/core/const
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse } from "~/core/schemas";
-import { hubUrl } from "~/core/tenant/tenantHost";
+import { hubUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LoginView } from "~/domains/identity/LoginView";
 import { AdminSidebarContent, type AdminSidebarItem } from "./AdminSidebarContent";
 
@@ -42,7 +42,7 @@ function canViewSidebarItem(itemId: string, actorPermissions: Set<string>): bool
 
 export function AdminShellView() {
   const { user, token, loading, logout } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const location = useLocation();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState("");
@@ -98,6 +98,8 @@ export function AdminShellView() {
 
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
+  const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const enabledModules = new Set(dashboard.company.enabled_modules);
   const actorPermissions = new Set(dashboard.actor.permissions);
   const sidebarItems: AdminSidebarItem[] = ui.sidebar_items.filter((i) => i.enabled);
@@ -182,8 +184,26 @@ export function AdminShellView() {
           >
             <Menu className="h-4 w-4" />
           </button>
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-          <span className="truncate text-sm font-bold text-stone-900">{ui.brand_name}</span>
+          {safeLogoUrl ? (
+            <img
+              src={safeLogoUrl}
+              alt={displayBrandName}
+              data-testid="admin-mobile-header-logo"
+              className="h-6 w-6 shrink-0 rounded-md object-contain"
+            />
+          ) : (
+            <span
+              data-testid="admin-mobile-header-dot"
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: accent }}
+            />
+          )}
+          <span
+            data-testid="admin-mobile-header-brand"
+            className="truncate text-sm font-bold text-stone-900"
+          >
+            {displayBrandName}
+          </span>
         </div>
         <LanguageSwitcher />
       </header>

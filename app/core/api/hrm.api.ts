@@ -5,11 +5,33 @@ import {
   PayrollRunListSchema,
   PayrollRunSchema,
 } from "../schemas";
-import { buildQueryString, httpRequest } from "./httpClient";
+import { buildQueryString, httpRequest, httpRequestPaged } from "./httpClient";
 
 export const hrmApi = {
   listEmployees: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_HRM_EMPLOYEES, { token, schema: EmployeeListSchema }),
+  listEmployeesPaginated: (
+    token: string,
+    params?: {
+      branchId?: string;
+      q?: string;
+      status?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_HRM_EMPLOYEES,
+      token,
+      {
+        branch_id: params?.branchId,
+        q: params?.q,
+        status: params?.status,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      EmployeeListSchema
+    ),
   getEmployeeById: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, { token, schema: EmployeeSchema }),
   createEmployee: (token: string, payload: Record<string, unknown>, idempotencyKey?: string) =>
@@ -38,6 +60,21 @@ export const hrmApi = {
       schema: PayrollRunListSchema,
     });
   },
+  listPayrollPaginated: (
+    token: string,
+    params?: { branchId?: string; payMonth?: string; page?: number; pageSize?: number }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_HRM_PAYROLL,
+      token,
+      {
+        branch_id: params?.branchId,
+        pay_month: params?.payMonth,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      PayrollRunListSchema
+    ),
   runPayroll: (
     token: string,
     payload: { pay_month: string; branch_id?: string | null },

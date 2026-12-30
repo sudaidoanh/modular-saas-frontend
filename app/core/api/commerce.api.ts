@@ -7,12 +7,24 @@ import {
   OrderRefundListSchema,
   ProductListSchema,
   ProductSchema,
+  PublicProductDetailSchema,
+  type TranslationsMap,
 } from "../schemas";
-import { httpRequest, httpRequestPaged } from "./httpClient";
+import { buildQueryString, httpRequest, httpRequestPaged } from "./httpClient";
 
 export const commerceApi = {
   listCategories: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_CATEGORIES, { token, schema: CategoryListSchema }),
+  listCategoriesPaginated: (
+    token: string,
+    params?: { q?: string; page?: number; pageSize?: number }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_CATEGORIES,
+      token,
+      { q: params?.q, page: params?.page, page_size: params?.pageSize },
+      CategoryListSchema
+    ),
   getCategoryById: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_CATEGORIES}/${id}`, { token, schema: CategorySchema }),
   createCategory: (
@@ -24,6 +36,7 @@ export const commerceApi = {
       icon?: string;
       sort_order?: number;
       is_visible?: boolean;
+      translations?: TranslationsMap;
     },
     idempotencyKey?: string
   ) =>
@@ -148,4 +161,34 @@ export const commerceApi = {
       token,
       schema: OrderRefundListSchema,
     }),
+  publicCatalog: (
+    companySlug?: string,
+    params?: {
+      q?: string;
+      category?: string;
+      branchId?: string;
+      lang?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.PUBLIC_CATALOG,
+      null,
+      {
+        q: params?.q,
+        category: params?.category,
+        branch_id: params?.branchId,
+        lang: params?.lang,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      ProductListSchema,
+      companySlug
+    ),
+  publicProductDetail: (companySlug: string | undefined, sku: string, lang?: string) =>
+    httpRequest(
+      `${API_ENDPOINTS.PUBLIC_PRODUCTS}/${encodeURIComponent(sku)}${buildQueryString({ lang })}`,
+      { companySlug, schema: PublicProductDetailSchema }
+    ),
 };

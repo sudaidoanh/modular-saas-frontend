@@ -8,13 +8,14 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { LookupAdminRecord } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function LookupRecordDetailView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canManage = dashboard.actor.permissions.includes(PERMISSIONS.LOOKUP_MANAGE);
 
@@ -126,14 +127,27 @@ export function LookupRecordDetailView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
               <SearchCheck className="h-6 w-6 text-teal-700" />
-              {record.subject_name}
+              {record.translations?.[locale]?.subject_name?.trim() || record.subject_name}
             </h1>
             <span className="rounded-lg bg-stone-100 px-3 py-1 font-mono text-sm font-bold text-stone-900">
               {formatMoney(record.query_fee_cents)}
             </span>
           </div>
 
-          <p className="text-sm leading-relaxed text-stone-700">{record.summary}</p>
+          <p className="text-sm leading-relaxed text-stone-700">
+            {record.translations?.[locale]?.summary?.trim() || record.summary}
+          </p>
+
+          {(record.translations?.[locale]?.description?.trim() || record.description) && (
+            <div className="rounded-xl border border-stone-100 bg-stone-50 p-4">
+              <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                {t.lookupDescriptionLabel}
+              </h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
+                {record.translations?.[locale]?.description?.trim() || record.description}
+              </p>
+            </div>
+          )}
 
           <div>
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -146,6 +160,15 @@ export function LookupRecordDetailView() {
               {JSON.stringify(record.details, null, 2)}
             </pre>
           </div>
+
+          <TranslationsPreviewCard
+            translations={record.translations}
+            fields={[
+              { key: "subject_name", label: "Subject Name" },
+              { key: "summary", label: "Summary" },
+              { key: "description", label: t.lookupDescriptionLabel },
+            ]}
+          />
 
           <p className="font-mono text-[11px] text-stone-500">Created At: {record.created_at}</p>
         </div>

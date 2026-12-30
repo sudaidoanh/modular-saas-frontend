@@ -1,14 +1,46 @@
+import { useEffect, useRef, useState } from "react";
 import { Building2, Package, ShoppingBag, Tag, UserCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router";
+import { publicSeoApi } from "~/core/api/domainApis";
 import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicProductDetail } from "~/core/schemas";
-import { formatMoney, isSafeAssetUrl, resolveProductImage } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveAssetUrl, resolveProductImage } from "~/core/tenant/tenantHost";
 
-export function ProductDetailView({ detail }: { detail: PublicProductDetail | null }) {
-  const { t } = useLocale();
+export function ProductDetailView({
+  detail: initialDetail,
+}: {
+  detail: PublicProductDetail | null;
+}) {
+  const { locale, t } = useLocale();
   const navigate = useNavigate();
+  const [detail, setDetail] = useState<PublicProductDetail | null>(initialDetail);
+  const loadedLocaleRef = useRef<string>(locale);
+
+  useEffect(() => {
+    setDetail(initialDetail);
+  }, [initialDetail]);
+
+  const sku = detail?.product.sku;
+  const companySlug = detail?.company.slug;
+
+  useEffect(() => {
+    if (loadedLocaleRef.current === locale || !sku || !companySlug) return;
+    loadedLocaleRef.current = locale;
+    let cancelled = false;
+    publicSeoApi
+      .getProduct(sku, companySlug, locale)
+      .then((fresh) => {
+        if (!cancelled) setDetail(fresh);
+      })
+      .catch(() => {
+        // Fallback seamlessly to inline translations[locale] when API reload is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, sku, companySlug]);
 
   if (!detail) {
     return (
@@ -31,13 +63,16 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
   }
 
   const { company, ui_config: ui, product, branch_stock: branchStock } = detail;
+  const localizedProduct = product.translations?.[locale];
+  const displayName = localizedProduct?.name?.trim() || product.name;
+  const displayDesc = localizedProduct?.description?.trim() || product.description;
+  const localizedBrand = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
   const rawImageUrl = product.image_url?.trim() || "";
   const safeImageUrl = rawImageUrl
-    ? isSafeAssetUrl(rawImageUrl)
-      ? rawImageUrl
-      : null
+    ? resolveAssetUrl(rawImageUrl)
     : resolveProductImage(null, product.sku, product.category_slug);
 
   function handleAddToCart() {
@@ -48,7 +83,7 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
         JSON.stringify({
           product_id: product.id,
           sku: product.sku,
-          name: product.name,
+          name: displayName,
           price_cents: product.price_cents,
         })
       );
@@ -62,14 +97,23 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
       <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            {safeLogoUrl ? (
+              <img
+                src={safeLogoUrl}
+                alt={localizedBrand}
+                data-testid="tenant-brand-logo"
+                className="h-8 w-8 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link
                   to={APP_ROUTES.HOME}
                   className="truncate text-base font-bold tracking-tight text-stone-900 hover:underline"
                 >
-                  {ui.brand_name}
+                  {localizedBrand}
                 </Link>
                 <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
                   {company.plan_code}
@@ -107,10 +151,12 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
           className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500"
         >
           <Link to={APP_ROUTES.HOME} className="font-medium text-stone-700 hover:underline">
-            {ui.brand_name}
+            {localizedBrand}
           </Link>
           <span>/</span>
-          <span>{t.productsHeading}</span>
+          <Link to={APP_ROUTES.PUBLIC_CATALOG} className="hover:underline">
+            {t.productsHeading}
+          </Link>
           <span>/</span>
           <span className="break-all font-mono text-stone-900">{product.sku}</span>
         </nav>
@@ -134,18 +180,16 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
               </div>
 
               <h1 className="text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
-                {product.name}
+                {displayName}
               </h1>
 
-              <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
-                {product.description}
-              </p>
+              <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{displayDesc}</p>
 
               {safeImageUrl && (
                 <div className="pt-2">
                   <img
                     src={safeImageUrl}
-                    alt={product.name}
+                    alt={displayName}
                     className="aspect-[4/3] max-h-80 w-full max-w-xl rounded-xl border border-stone-200 bg-stone-100 object-cover"
                   />
                 </div>
@@ -174,10 +218,10 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                 {t.addToCartBtn}
               </button>
               <Link
-                to={APP_ROUTES.HOME}
+                to={APP_ROUTES.PUBLIC_CATALOG}
                 className="mt-2 inline-flex w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
               >
-                {t.backToPortal}
+                {t.viewAllCatalogBtn}
               </Link>
             </div>
           </div>

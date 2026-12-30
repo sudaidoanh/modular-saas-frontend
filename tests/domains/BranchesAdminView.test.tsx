@@ -13,6 +13,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockBranchesList = vi.fn();
+const mockBranchesListPaginated = vi.fn();
 const mockBranchesGetById = vi.fn();
 const mockBranchesCreate = vi.fn();
 const mockBranchesUpdate = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     branchesApi: {
       list: (...args: unknown[]) => mockBranchesList(...args),
+      listPaginated: (...args: unknown[]) => mockBranchesListPaginated(...args),
       getById: (...args: unknown[]) => mockBranchesGetById(...args),
       create: (...args: unknown[]) => mockBranchesCreate(...args),
       update: (...args: unknown[]) => mockBranchesUpdate(...args),
@@ -54,6 +56,8 @@ const SAMPLE_BRANCHES: Branch[] = [
     city: "Ho Chi Minh City",
     address: "123 Nguyen Hue",
     manager_name: "Minh Tran",
+    description: "",
+    translations: {},
     is_headquarters: true,
     is_active: true,
     version_lock: 1,
@@ -66,6 +70,8 @@ const SAMPLE_BRANCHES: Branch[] = [
     city: "Hanoi",
     address: "45 Trang Tien",
     manager_name: "Linh Pham",
+    description: "",
+    translations: {},
     is_headquarters: false,
     is_active: true,
     version_lock: 2,
@@ -78,6 +84,8 @@ const SAMPLE_BRANCHES: Branch[] = [
     city: "Da Nang",
     address: "88 Bach Dang",
     manager_name: "An Vo",
+    description: "",
+    translations: {},
     is_headquarters: false,
     is_active: false,
     version_lock: 1,
@@ -120,7 +128,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -156,6 +170,10 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockBranchesList.mockResolvedValue(SAMPLE_BRANCHES);
+    mockBranchesListPaginated.mockResolvedValue({
+      items: SAMPLE_BRANCHES,
+      total: SAMPLE_BRANCHES.length,
+    });
     mockBranchesGetById.mockResolvedValue(SAMPLE_BRANCHES[1]);
     mockBranchesCreate.mockResolvedValue({ id: "branch-new" });
     mockBranchesUpdate.mockResolvedValue({ status: "updated" });
@@ -163,7 +181,7 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
   });
 
   it("renders read-only branch cards with zero inline forms, status badges, and dedicated links", async () => {
-    const { container } = render(
+    render(
       <MemoryRouter>
         <LocaleProvider>
           <BranchesAdminView />
@@ -172,7 +190,10 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
     );
 
     expect(await screen.findByText("Saigon HQ")).toBeInTheDocument();
-    expect(container.querySelectorAll("form, input, select")).toHaveLength(0);
+    expect(
+      screen.getByTestId("branch-card-branch-hq").querySelectorAll("form, input, select")
+    ).toHaveLength(0);
+    expect(screen.getByTestId("pagination-bar")).toBeInTheDocument();
 
     expect(screen.getByTestId("branch-status-branch-hq")).toHaveTextContent("Active");
     expect(screen.getByTestId("branch-status-branch-hn")).toHaveTextContent("Active");
@@ -217,7 +238,7 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
 
     await waitFor(() => {
       expect(mockBranchesArchive).toHaveBeenCalledWith("test-jwt-token", "branch-hn");
-      expect(mockBranchesList).toHaveBeenCalledTimes(2);
+      expect(mockBranchesListPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -274,6 +295,9 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
     fireEvent.change(screen.getByLabelText("Branch Manager Name"), {
       target: { value: "Huy Nguyen" },
     });
+    fireEvent.change(screen.getByLabelText("Branch Description"), {
+      target: { value: "Mekong riverside flagship" },
+    });
     fireEvent.click(screen.getByTestId("submit-branch-form"));
 
     await waitFor(() => {
@@ -285,6 +309,8 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
           city: "Can Tho",
           address: "10 Ninh Kieu",
           manager_name: "Huy Nguyen",
+          description: "Mekong riverside flagship",
+          translations: {},
         },
         expect.stringMatching(/^branch-create-/)
       );

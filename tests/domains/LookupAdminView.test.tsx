@@ -13,6 +13,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockListAdminRecords = vi.fn();
+const mockListAdminPaginated = vi.fn();
 const mockGetRecordById = vi.fn();
 const mockCreateRecord = vi.fn();
 const mockUpdateRecord = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     lookupApi: {
       listAdminRecords: (...args: unknown[]) => mockListAdminRecords(...args),
+      listAdminPaginated: (...args: unknown[]) => mockListAdminPaginated(...args),
       getRecordById: (...args: unknown[]) => mockGetRecordById(...args),
       createRecord: (...args: unknown[]) => mockCreateRecord(...args),
       updateRecord: (...args: unknown[]) => mockUpdateRecord(...args),
@@ -54,8 +56,10 @@ const SAMPLE_RECORDS: LookupAdminRecord[] = [
     subject_name: "Organic Lot #01",
     status_badge: "verified",
     summary: "Verified organic single-origin batch",
+    description: "",
     details: { issued_by: "Kuro Lab", origin: "Da Lat" },
     query_fee_cents: 350,
+    translations: {},
     version_lock: 2,
     created_at: "2026-05-01T00:00:00Z",
   },
@@ -99,7 +103,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -135,6 +145,10 @@ describe("LookupAdminView & Dedicated Detail/Form Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListAdminRecords.mockResolvedValue(SAMPLE_RECORDS);
+    mockListAdminPaginated.mockResolvedValue({
+      items: SAMPLE_RECORDS,
+      total: SAMPLE_RECORDS.length,
+    });
     mockGetRecordById.mockResolvedValue(SAMPLE_RECORDS[0]);
     mockCreateRecord.mockResolvedValue({ id: "rec-new" });
     mockUpdateRecord.mockResolvedValue({ status: "updated" });
@@ -151,7 +165,10 @@ describe("LookupAdminView & Dedicated Detail/Form Views", () => {
     );
 
     expect(await screen.findByText("CERT-2026-01")).toBeInTheDocument();
-    expect(container.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+    const tbody = container.querySelector("tbody");
+    expect(tbody).not.toBeNull();
+    expect(tbody?.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+    expect(screen.getByTestId("pagination-bar")).toBeInTheDocument();
 
     expect(screen.getByText("Organic Lot #01")).toBeInTheDocument();
     expect(screen.getByTestId("lookup-status-rec-1")).toHaveTextContent("verified");
@@ -188,7 +205,7 @@ describe("LookupAdminView & Dedicated Detail/Form Views", () => {
 
     await waitFor(() => {
       expect(mockDeleteRecord).toHaveBeenCalledWith("test-jwt-token", "rec-1");
-      expect(mockListAdminRecords).toHaveBeenCalledTimes(2);
+      expect(mockListAdminPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -335,7 +352,7 @@ describe("LookupAdminView & Dedicated Detail/Form Views", () => {
       </MemoryRouter>
     );
 
-    expect(mockListAdminRecords).not.toHaveBeenCalled();
+    expect(mockListAdminPaginated).not.toHaveBeenCalled();
     expect(screen.getByText(/No lookup records published yet/i)).toBeInTheDocument();
     expect(screen.queryByTestId("new-lookup-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-lookup-rec-1")).not.toBeInTheDocument();

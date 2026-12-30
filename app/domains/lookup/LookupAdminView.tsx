@@ -5,6 +5,8 @@ import { lookupApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import {
   CRUD_ROUTES,
+  PAGINATION,
+  PAGINATION_LIMITS,
   PERMISSIONS,
   adminLookupDetailPath,
   adminLookupEditPath,
@@ -13,6 +15,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { LookupAdminRecord } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function LookupAdminView() {
@@ -22,14 +25,19 @@ export function LookupAdminView() {
   const canManage = dashboard.actor.permissions.includes(PERMISSIONS.LOOKUP_MANAGE);
 
   const [records, setRecords] = useState<LookupAdminRecord[]>([]);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [deleteTarget, setDeleteTarget] = useState<LookupAdminRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!token || !canManage) return;
-    setRecords(await lookupApi.listAdminRecords(token));
-  }, [token, canManage]);
+    const res = await lookupApi.listAdminPaginated(token, { page, pageSize });
+    setRecords(res.items);
+    setTotalRecords(res.total);
+  }, [token, canManage, page, pageSize]);
 
   useEffect(() => {
     if (!canManage) return;
@@ -173,6 +181,19 @@ export function LookupAdminView() {
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalRecords}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
 
       <ConfirmDangerModal
         open={deleteTarget !== null}

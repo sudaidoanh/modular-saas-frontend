@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TranslationsMapSchema } from "./auth.schema";
 
 export const CategorySchema = z.object({
   id: z.string(),
@@ -8,6 +9,7 @@ export const CategorySchema = z.object({
   icon: z.string(),
   sort_order: z.number(),
   is_visible: z.boolean(),
+  translations: TranslationsMapSchema,
   version_lock: z.number().int().optional().default(1),
 });
 export type Category = z.infer<typeof CategorySchema>;
@@ -27,10 +29,14 @@ export const ProductSchema = z.object({
   currency: z.string(),
   stock_qty: z.number(),
   image_url: z.string().nullable().optional(),
+  seo_title: z.string().nullable().optional(),
+  seo_description: z.string().nullable().optional(),
+  translations: TranslationsMapSchema,
   is_active: z.boolean(),
   version_lock: z.number().int().optional().default(1),
 });
 export type Product = z.infer<typeof ProductSchema>;
+export const PublicProductSchema = ProductSchema;
 export const ProductListSchema = z.array(ProductSchema);
 
 export const OrderSchema = z.object({

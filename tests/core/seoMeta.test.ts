@@ -4,6 +4,7 @@ import {
   buildBlogSeoMeta,
   buildHomeSeoMeta,
   buildProductSeoMeta,
+  buildPublicSectionSeoMeta,
   serializeJsonLd,
 } from "~/core/seo/buildMeta";
 import type { PortalBundle, PublicBlogDetail, PublicProductDetail } from "~/core/schemas";
@@ -35,7 +36,13 @@ const MOCK_BUNDLE: PortalBundle = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-12-30T00:00:00Z",
   },
@@ -88,6 +95,7 @@ describe("Dynamic per-company SEO meta builder", () => {
         currency: "USD",
         stock_qty: 12,
         image_url: "https://example.com/tee.jpg",
+        translations: {},
         is_active: true,
         version_lock: 1,
       },
@@ -141,6 +149,7 @@ describe("Dynamic per-company SEO meta builder", () => {
         seo_description: "Explore our new multi-branch autumn collection.",
         author_name: "Kuro Editorial",
         is_published: true,
+        translations: {},
         version_lock: 1,
         published_at: "2026-12-30T00:00:00Z",
       },
@@ -209,5 +218,48 @@ describe("Dynamic per-company SEO meta builder", () => {
     expect(serialized).toContain("\\u003c/script>");
     expect(serialized).toContain("\\u003cscript>");
     expect(JSON.parse(serialized)).toEqual(payload);
+  });
+
+  it("emits og:locale (vi_VN / en_US) and localized product seo_title/seo_description", () => {
+    const viHome = buildHomeSeoMeta({ kind: "company", slug: "kuro-group" }, MOCK_BUNDLE, "vi");
+    expect(viHome).toContainEqual({ property: "og:locale", content: "vi_VN" });
+
+    const enSection = buildPublicSectionSeoMeta(MOCK_BUNDLE, "Product Catalog", "All items", "en");
+    expect(enSection).toContainEqual({ title: "Product Catalog — Kuro Commerce Group" });
+    expect(enSection).toContainEqual({ property: "og:locale", content: "en_US" });
+
+    const viSection = buildPublicSectionSeoMeta(MOCK_BUNDLE, "Danh mục Sản phẩm", "Tất cả", "vi");
+    expect(viSection).toContainEqual({ title: "Danh mục Sản phẩm — Kuro Commerce Group" });
+    expect(viSection).toContainEqual({ property: "og:locale", content: "vi_VN" });
+
+    const viProduct = buildProductSeoMeta(
+      {
+        company: MOCK_BUNDLE.company,
+        ui_config: MOCK_BUNDLE.ui_config,
+        product: {
+          id: "prod-1",
+          branch_id: null,
+          category_id: null,
+          category_name: null,
+          category_slug: null,
+          sku: "KURO-TEE-01",
+          name: "Áo thun Kuro",
+          description: "Mô tả ngắn",
+          seo_title: "Áo thun Kuro Cao cấp",
+          seo_description: "SEO mô tả tiếng Việt",
+          price_cents: 4900,
+          currency: "USD",
+          stock_qty: 5,
+          translations: {},
+          is_active: true,
+          version_lock: 1,
+        },
+        branch_stock: [],
+      },
+      "vi"
+    );
+    expect(viProduct).toContainEqual({ title: "Áo thun Kuro Cao cấp — Kuro Commerce Group" });
+    expect(viProduct).toContainEqual({ name: "description", content: "SEO mô tả tiếng Việt" });
+    expect(viProduct).toContainEqual({ property: "og:locale", content: "vi_VN" });
   });
 });

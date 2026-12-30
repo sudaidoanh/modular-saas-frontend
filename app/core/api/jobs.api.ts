@@ -1,10 +1,36 @@
 import { API_ENDPOINTS } from "../constants";
 import { JobsResponseSchema } from "../schemas";
-import { httpRequest, httpRequestBlob } from "./httpClient";
+import {
+  buildQueryString,
+  httpRequest,
+  httpRequestBlob,
+  httpRequestWithResponse,
+  parseTotalCountHeader,
+} from "./httpClient";
 
 export const jobsApi = {
   list: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_JOBS, { token, schema: JobsResponseSchema }),
+  listPaginated: async (
+    token: string,
+    params?: { status?: string; jobType?: string; page?: number; pageSize?: number }
+  ) => {
+    const qs = buildQueryString({
+      status: params?.status,
+      job_type: params?.jobType,
+      page: params?.page,
+      page_size: params?.pageSize,
+    });
+    const { data, headers } = await httpRequestWithResponse(`${API_ENDPOINTS.ADMIN_JOBS}${qs}`, {
+      token,
+      schema: JobsResponseSchema,
+    });
+    return {
+      ...data,
+      items: data.jobs,
+      total: parseTotalCountHeader(headers, data.jobs.length),
+    };
+  },
   importProducts: (token: string, formData: FormData) =>
     httpRequest<{ storage_location: string; message_id: string }>(API_ENDPOINTS.ADMIN_JOBS_IMPORT, {
       method: "POST",

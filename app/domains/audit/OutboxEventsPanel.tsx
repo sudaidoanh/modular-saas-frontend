@@ -1,7 +1,8 @@
 import { Send } from "lucide-react";
-import { OUTBOX_STATUSES } from "~/core/constants";
+import { OUTBOX_STATUSES, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { OutboxEvent } from "~/core/schemas";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 function formatTimestamp(iso: string): string {
   return iso.replace("T", " ").slice(0, 19);
@@ -18,24 +19,26 @@ interface OutboxEventsPanelProps {
   outboxEvents: OutboxEvent[];
   outboxTotal: number;
   outboxPage: number;
-  outboxTotalPages: number;
+  outboxPageSize: number;
   outboxStatusFilter: string;
   relayBusy: boolean;
   onStatusFilterChange: (value: string) => void;
   onRelayOutbox: () => void;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
 }
 
 export function OutboxEventsPanel({
   outboxEvents,
   outboxTotal,
   outboxPage,
-  outboxTotalPages,
+  outboxPageSize,
   outboxStatusFilter,
   relayBusy,
   onStatusFilterChange,
   onRelayOutbox,
   onPageChange,
+  onPageSizeChange,
 }: OutboxEventsPanelProps) {
   const { t } = useLocale();
 
@@ -121,32 +124,17 @@ export function OutboxEventsPanel({
             )}
           </tbody>
         </table>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
-          <span data-testid="outbox-pagination-summary" className="font-mono text-[11px]">
-            {t.paginationTotal}: {outboxTotal} · {outboxPage} / {outboxTotalPages}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="outbox-pagination-prev"
-              disabled={outboxPage <= 1}
-              onClick={() => onPageChange(Math.max(1, outboxPage - 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationPrev}
-            </button>
-            <button
-              type="button"
-              data-testid="outbox-pagination-next"
-              disabled={outboxPage >= outboxTotalPages}
-              onClick={() => onPageChange(Math.min(outboxTotalPages, outboxPage + 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationNext}
-            </button>
-          </div>
-        </div>
       </div>
+
+      <PaginationBar
+        page={outboxPage}
+        pageSize={outboxPageSize}
+        total={outboxTotal}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

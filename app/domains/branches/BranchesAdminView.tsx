@@ -5,6 +5,8 @@ import { branchesApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import {
   CRUD_ROUTES,
+  PAGINATION,
+  PAGINATION_LIMITS,
   PERMISSIONS,
   adminBranchDetailPath,
   adminBranchEditPath,
@@ -12,6 +14,7 @@ import {
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BranchesAdminView() {
@@ -21,14 +24,19 @@ export function BranchesAdminView() {
   const canManage = dashboard.actor.permissions.includes(PERMISSIONS.BRANCHES_MANAGE);
 
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [totalBranches, setTotalBranches] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [archiveTarget, setArchiveTarget] = useState<Branch | null>(null);
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!token) return;
-    setBranches(await branchesApi.list(token));
-  }, [token]);
+    const res = await branchesApi.listPaginated(token, { page, pageSize });
+    setBranches(res.items);
+    setTotalBranches(res.total);
+  }, [token, page, pageSize]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -60,8 +68,8 @@ export function BranchesAdminView() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-mono text-xs text-stone-700">
-            quota: {branches.length} / {dashboard.company.max_branches} (
-            {dashboard.company.plan_code})
+            quota: {totalBranches} / {dashboard.company.max_branches} ({dashboard.company.plan_code}
+            )
           </span>
           {canManage && (
             <Link
@@ -157,6 +165,19 @@ export function BranchesAdminView() {
           </div>
         ))}
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalBranches}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
 
       <ConfirmDangerModal
         open={archiveTarget !== null}

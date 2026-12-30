@@ -6,15 +6,16 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PERMISSIONS, adminBlogEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BlogPost } from "~/core/schemas";
-import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BlogPostDetailView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.BLOG_WRITE);
 
@@ -105,14 +106,10 @@ export function BlogPostDetailView() {
         </div>
       ) : (
         <article className="space-y-5 overflow-hidden rounded-xl border border-stone-200 bg-white p-6">
-          <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50 aspect-video">
+          <div className="aspect-video overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
             <img
-              src={
-                isSafeAssetUrl(post.cover_image_url)
-                  ? post.cover_image_url.trim()
-                  : CURATED_IMAGES.BLOG_RETAIL
-              }
-              alt={post.title}
+              src={resolveAssetUrl(post.cover_image_url) ?? CURATED_IMAGES.BLOG_RETAIL}
+              alt={post.translations?.[locale]?.title?.trim() || post.title}
               data-testid="blog-detail-cover"
               className="h-full w-full object-cover"
             />
@@ -140,23 +137,29 @@ export function BlogPostDetailView() {
 
           <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
             <BookOpen className="h-6 w-6 text-teal-700" />
-            {post.title}
+            {post.translations?.[locale]?.title?.trim() || post.title}
           </h1>
 
-          <p className="text-sm leading-relaxed text-stone-700">{post.excerpt}</p>
+          <p className="text-sm leading-relaxed text-stone-700">
+            {post.translations?.[locale]?.excerpt?.trim() || post.excerpt}
+          </p>
 
           <dl className="grid gap-3 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
             <div>
               <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                 SEO Title
               </dt>
-              <dd className="mt-1 text-xs font-medium text-stone-900">{post.seo_title}</dd>
+              <dd className="mt-1 text-xs font-medium text-stone-900">
+                {post.translations?.[locale]?.seo_title?.trim() || post.seo_title}
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                 SEO Description
               </dt>
-              <dd className="mt-1 text-xs text-stone-700">{post.seo_description}</dd>
+              <dd className="mt-1 text-xs text-stone-700">
+                {post.translations?.[locale]?.seo_description?.trim() || post.seo_description}
+              </dd>
             </div>
           </dl>
 
@@ -165,9 +168,20 @@ export function BlogPostDetailView() {
               Markdown Body
             </h2>
             <pre className="whitespace-pre-wrap rounded-xl border border-stone-100 bg-stone-50 p-4 font-mono text-xs leading-relaxed text-stone-800">
-              {post.content_md}
+              {post.translations?.[locale]?.content_md?.trim() || post.content_md}
             </pre>
           </div>
+
+          <TranslationsPreviewCard
+            translations={post.translations}
+            fields={[
+              { key: "title", label: "Title" },
+              { key: "excerpt", label: "Excerpt" },
+              { key: "content_md", label: "Content (Markdown)" },
+              { key: "seo_title", label: t.seoTitleLabel },
+              { key: "seo_description", label: t.seoDescLabel },
+            ]}
+          />
         </article>
       )}
 

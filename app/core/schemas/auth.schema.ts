@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export const TranslationsMapSchema = z
+  .record(z.string(), z.record(z.string(), z.string()))
+  .optional()
+  .default({});
+export type TranslationsMap = Record<string, Record<string, string>>;
+
 export const MembershipSchema = z.object({
   role: z.string(),
   branch_id: z.string().nullable(),

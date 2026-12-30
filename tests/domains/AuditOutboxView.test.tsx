@@ -120,6 +120,8 @@ const BASE_DASHBOARD: DashboardResponse = {
       city: "Ho Chi Minh City",
       address: "123 Nguyen Hue",
       manager_name: "Minh Tran",
+      description: "",
+      translations: {},
       is_headquarters: true,
       is_active: true,
       version_lock: 1,
@@ -152,7 +154,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     header_menu: [],
     homepage_blocks: [],
     sidebar_items: [],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [],
+    translations: {},
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
@@ -225,11 +233,11 @@ describe("AuditOutboxView", () => {
       pageSize: 20,
     });
 
-    expect(screen.getByTestId("audit-logs-pagination-summary")).toHaveTextContent("42");
-    expect(screen.getByTestId("audit-logs-pagination-prev")).toBeDisabled();
-    expect(screen.getByTestId("audit-logs-pagination-next")).toBeEnabled();
+    expect(screen.getByTestId("pagination-total")).toHaveTextContent("42");
+    expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
 
-    fireEvent.click(screen.getByTestId("audit-logs-pagination-next"));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
     await waitFor(() => {
       expect(mockListLogsPaged).toHaveBeenLastCalledWith("audit-jwt-token", {
         q: undefined,

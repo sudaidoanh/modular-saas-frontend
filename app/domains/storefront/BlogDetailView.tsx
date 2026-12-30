@@ -1,13 +1,41 @@
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Calendar, User, UserCheck } from "lucide-react";
 import { Link } from "react-router";
+import { publicSeoApi } from "~/core/api/domainApis";
 import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicBlogDetail } from "~/core/schemas";
-import { isSafeAssetUrl, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
+import { resolveAssetUrl, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
 
-export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) {
-  const { t } = useLocale();
+export function BlogDetailView({ detail: initialDetail }: { detail: PublicBlogDetail | null }) {
+  const { locale, t } = useLocale();
+  const [detail, setDetail] = useState<PublicBlogDetail | null>(initialDetail);
+  const loadedLocaleRef = useRef<string>(locale);
+
+  useEffect(() => {
+    setDetail(initialDetail);
+  }, [initialDetail]);
+
+  const slug = detail?.post.slug;
+  const companySlug = detail?.company.slug;
+
+  useEffect(() => {
+    if (loadedLocaleRef.current === locale || !slug || !companySlug) return;
+    loadedLocaleRef.current = locale;
+    let cancelled = false;
+    publicSeoApi
+      .getBlogPost(slug, companySlug, locale)
+      .then((fresh) => {
+        if (!cancelled) setDetail(fresh);
+      })
+      .catch(() => {
+        // Fallback seamlessly to inline translations[locale] when API reload is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, slug, companySlug]);
 
   if (!detail) {
     return (
@@ -30,17 +58,21 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
   }
 
   const { company, ui_config: ui, post } = detail;
+  const localizedPost = post.translations?.[locale];
+  const displayTitle = localizedPost?.title?.trim() || post.title;
+  const displayExcerpt = localizedPost?.excerpt?.trim() || post.excerpt;
+  const displayBody = localizedPost?.content_md?.trim() || post.content_md;
+  const localizedBrand = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const rawCoverUrl = post.cover_image_url?.trim() || "";
   const safeCoverUrl = rawCoverUrl
-    ? isSafeAssetUrl(rawCoverUrl)
-      ? rawCoverUrl
-      : null
+    ? resolveAssetUrl(rawCoverUrl)
     : resolveBlogCoverImage(null, post.slug, company.industry);
   const publishedDate = post.published_at ? new Date(post.published_at) : null;
   const formattedDate =
     publishedDate && !Number.isNaN(publishedDate.getTime())
-      ? publishedDate.toLocaleDateString("en-US", {
+      ? publishedDate.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
           year: "numeric",
           month: "short",
           day: "numeric",
@@ -52,14 +84,23 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
       <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            {safeLogoUrl ? (
+              <img
+                src={safeLogoUrl}
+                alt={localizedBrand}
+                data-testid="tenant-brand-logo"
+                className="h-8 w-8 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link
                   to={APP_ROUTES.HOME}
                   className="truncate text-base font-bold tracking-tight text-stone-900 hover:underline"
                 >
-                  {ui.brand_name}
+                  {localizedBrand}
                 </Link>
                 <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
                   {company.plan_code}
@@ -97,10 +138,12 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
           className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500"
         >
           <Link to={APP_ROUTES.HOME} className="font-medium text-stone-700 hover:underline">
-            {ui.brand_name}
+            {localizedBrand}
           </Link>
           <span>/</span>
-          <span>{t.blogPublicTitle}</span>
+          <Link to={APP_ROUTES.PUBLIC_BLOG} className="hover:underline">
+            {t.blogPublicTitle}
+          </Link>
           <span>/</span>
           <span className="break-all font-mono text-stone-900">{post.slug}</span>
         </nav>
@@ -119,36 +162,42 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
           </div>
 
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
-            {post.title}
+            {displayTitle}
           </h1>
 
           {safeCoverUrl && (
             <div className="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
               <img
                 src={safeCoverUrl}
-                alt={post.title}
+                alt={displayTitle}
                 className="aspect-video max-h-80 w-full object-cover"
               />
             </div>
           )}
 
-          {post.excerpt && (
+          {displayExcerpt && (
             <p className="mt-4 border-l-2 border-stone-300 pl-4 text-sm italic text-stone-600">
-              {post.excerpt}
+              {displayExcerpt}
             </p>
           )}
 
           <div className="mt-8 break-words border-t border-stone-100 pt-6 text-sm leading-7 whitespace-pre-wrap text-stone-800">
-            {post.content_md}
+            {displayBody}
           </div>
 
-          <div className="mt-10 border-t border-stone-100 pt-6">
+          <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-stone-100 pt-6">
             <Link
               to={APP_ROUTES.HOME}
               className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
               style={{ backgroundColor: accent }}
             >
               {t.backToPortal}
+            </Link>
+            <Link
+              to={APP_ROUTES.PUBLIC_BLOG}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              {t.viewAllBlogBtn}
             </Link>
           </div>
         </article>
