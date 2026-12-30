@@ -50,14 +50,17 @@ describe("ConfirmDangerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onCancel).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByTestId("confirm-danger-backdrop"));
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(3);
+
+    fireEvent.click(screen.getByTestId("confirm-danger-backdrop"));
+    expect(onCancel).toHaveBeenCalledTimes(4);
   });
 
   it("blocks Escape, backdrop click, and button clicks while loading", () => {
@@ -79,9 +82,8 @@ describe("ConfirmDangerModal", () => {
     );
 
     expect(screen.getByRole("button", { name: "Lock Now" })).toBeDisabled();
-    for (const cancelBtn of screen.getAllByRole("button", { name: "Keep Open" })) {
-      expect(cancelBtn).toBeDisabled();
-    }
+    expect(screen.getByRole("button", { name: "Keep Open" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
 
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByTestId("confirm-danger-backdrop"));

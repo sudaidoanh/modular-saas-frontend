@@ -387,4 +387,8 @@ export interface TranslationDictionary {
   dangerUnlockPeriodDesc: string;
   dangerCloseMonthTitle: string;
   dangerCloseMonthDesc: string;
+  dangerBillingCloseMonthDesc: string;
+  dangerPayInvoiceTitle: string;
+  dangerPayInvoiceDesc: string;
+  invalidImageUrlError: string;
 }

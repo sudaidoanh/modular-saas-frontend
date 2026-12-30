@@ -117,7 +117,7 @@ export function CatalogAdminView() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="space-y-6">
         <CatalogCategoriesPanel
           categories={categories}
           canWrite={canWrite}

@@ -12,6 +12,7 @@ import {
 } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BlogPost } from "~/core/schemas";
+import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -98,7 +99,9 @@ export function BlogAdminView() {
             ) : (
               posts.map((post) => {
                 const isBusy = busyId === post.id;
-                const coverSrc = post.cover_image_url || CURATED_IMAGES.BLOG_RETAIL;
+                const coverSrc = isSafeAssetUrl(post.cover_image_url)
+                  ? post.cover_image_url.trim()
+                  : CURATED_IMAGES.BLOG_RETAIL;
 
                 return (
                   <tr key={post.id} data-testid={`blog-row-${post.id}`}>

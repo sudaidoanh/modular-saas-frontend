@@ -18,13 +18,13 @@ describe("i18n VI/EN dictionary parity", () => {
     }
   });
 
-  it("references 22 FORCE RLS tables and includes PR #4 audit and migration keys", () => {
-    expect(en.platformOnboardDesc).toContain("22 FORCE RLS");
-    expect(en.isolationSubtitle).toContain("22 FORCE RLS");
-    expect(en.layer3Rls).toContain("22 TABLES");
-    expect(vi.platformOnboardDesc).toContain("22 bảng FORCE RLS");
-    expect(vi.isolationSubtitle).toContain("22 bảng FORCE RLS");
-    expect(vi.layer3Rls).toContain("22 BẢNG");
+  it("references 23 FORCE RLS tables and includes PR #4 audit and migration keys", () => {
+    expect(en.platformOnboardDesc).toContain("23 FORCE RLS");
+    expect(en.isolationSubtitle).toContain("23 FORCE RLS");
+    expect(en.layer3Rls).toContain("23 TABLES");
+    expect(vi.platformOnboardDesc).toContain("23 bảng FORCE RLS");
+    expect(vi.isolationSubtitle).toContain("23 bảng FORCE RLS");
+    expect(vi.layer3Rls).toContain("23 BẢNG");
 
     const pr4Keys = [
       "auditTitle",

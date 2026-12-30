@@ -354,4 +354,72 @@ describe("BlogAdminView & Dedicated Detail/Form Views", () => {
       expect(mockNavigate).toHaveBeenCalledWith("/admin/blog");
     });
   });
+
+  it("falls back to safe cover image and rejects unsafe coverImageUrl on submit across admin blog views", async () => {
+    const unsafePost: BlogPost = {
+      ...SAMPLE_POSTS[0],
+      id: "post-unsafe",
+      title: "Unsafe Cover Post",
+      cover_image_url: "javascript:alert(1)",
+    };
+    mockListAdmin.mockResolvedValueOnce([unsafePost]);
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <BlogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("Unsafe Cover Post")).toBeInTheDocument();
+    expect(screen.getByAltText("Unsafe Cover Post")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.BLOG_RETAIL
+    );
+    unmount();
+
+    mockGetPostById.mockResolvedValueOnce({
+      ...unsafePost,
+      cover_image_url: "data:image/svg+xml,<svg/>",
+    });
+    const detail = render(
+      <MemoryRouter initialEntries={["/admin/blog/post-unsafe"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/blog/:id" element={<BlogPostDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("heading", { name: "Unsafe Cover Post" })).toBeInTheDocument();
+    expect(screen.getByTestId("blog-detail-cover")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.BLOG_RETAIL
+    );
+    detail.unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/admin/blog/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/blog/new" element={<BlogPostFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Safe Check" } });
+    fireEvent.change(screen.getByLabelText("Cover Image URL"), {
+      target: { value: "//evil.com/pwn.png" },
+    });
+    expect(screen.getByTestId("blog-cover-preview")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.BLOG_RETAIL
+    );
+    fireEvent.change(screen.getByLabelText("Excerpt"), { target: { value: "Excerpt" } });
+    fireEvent.change(screen.getByLabelText("Content (Markdown)"), { target: { value: "Body" } });
+    fireEvent.click(screen.getByTestId("submit-blog-form"));
+
+    expect(await screen.findByTestId("blog-cover-url-error")).toBeInTheDocument();
+    expect(mockCreatePost).not.toHaveBeenCalled();
+  });
 });

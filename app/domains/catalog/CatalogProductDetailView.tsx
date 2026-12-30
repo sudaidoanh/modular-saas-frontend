@@ -6,7 +6,7 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PERMISSIONS, adminCatalogEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Product } from "~/core/schemas";
-import { formatMoney } from "~/core/tenant/tenantHost";
+import { formatMoney, isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -107,7 +107,11 @@ export function CatalogProductDetailView() {
         <div className="grid gap-6 rounded-xl border border-stone-200 bg-white p-6 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <img
-              src={product.image_url || CURATED_IMAGES.PRODUCT_COAT}
+              src={
+                isSafeAssetUrl(product.image_url)
+                  ? product.image_url.trim()
+                  : CURATED_IMAGES.PRODUCT_COAT
+              }
               alt={product.name}
               className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-50 object-cover"
             />

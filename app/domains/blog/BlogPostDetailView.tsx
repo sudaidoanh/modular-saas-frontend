@@ -6,6 +6,7 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PERMISSIONS, adminBlogEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BlogPost } from "~/core/schemas";
+import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -106,7 +107,11 @@ export function BlogPostDetailView() {
         <article className="space-y-5 overflow-hidden rounded-xl border border-stone-200 bg-white p-6">
           <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50 aspect-video">
             <img
-              src={post.cover_image_url || CURATED_IMAGES.BLOG_RETAIL}
+              src={
+                isSafeAssetUrl(post.cover_image_url)
+                  ? post.cover_image_url.trim()
+                  : CURATED_IMAGES.BLOG_RETAIL
+              }
               alt={post.title}
               data-testid="blog-detail-cover"
               className="h-full w-full object-cover"

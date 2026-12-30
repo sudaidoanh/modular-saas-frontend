@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
 import { Check, Plus, Save, Search, Trash2 } from "lucide-react";
-import { portalApi } from "~/core/api/domainApis";
+import { isConflictError, portalApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DashboardPanel, HomepageBlock, MenuLink, SidebarItem } from "~/core/schemas";
+import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function LayoutBuilderView() {
@@ -26,14 +27,43 @@ export function LayoutBuilderView() {
   const [sidebar, setSidebar] = useState<SidebarItem[]>(ui.sidebar_items);
   const [panels, setPanels] = useState<DashboardPanel[]>(ui.dashboard_panels);
   const [saving, setSaving] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
+  const [staleConflict, setStaleConflict] = useState(false);
+
+  useEffect(() => {
+    setBrandName(ui.brand_name);
+    setTagline(ui.tagline);
+    setAccentColor(ui.accent_color);
+    setSeoTitle(ui.seo_title);
+    setSeoDescription(ui.seo_description);
+    setSeoKeywords(ui.seo_keywords);
+    setMenu(ui.header_menu);
+    setBlocks(ui.homepage_blocks);
+    setSidebar(ui.sidebar_items);
+    setPanels(ui.dashboard_panels);
+  }, [ui]);
+
+  async function handleReload() {
+    setReloading(true);
+    setError("");
+    try {
+      await reloadDashboard();
+      setStaleConflict(false);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Reload failed");
+    } finally {
+      setReloading(false);
+    }
+  }
 
   async function handleSave() {
     if (!token) return;
     setSaving(true);
     setSavedMsg("");
     setError("");
+    setStaleConflict(false);
     try {
       await portalApi.updateLayout(token, {
         brand_name: brandName,
@@ -47,11 +77,16 @@ export function LayoutBuilderView() {
         homepage_blocks: blocks,
         sidebar_items: sidebar,
         dashboard_panels: panels,
+        version_lock: ui.version_lock,
       });
       await reloadDashboard();
       setSavedMsg("Saved! Storefront UI, SSR SEO meta tags, sidebar, and panels updated.");
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Save failed");
+      if (isConflictError(e)) {
+        setStaleConflict(true);
+      } else {
+        setError(e instanceof Error ? e.message : "Save failed");
+      }
     } finally {
       setSaving(false);
     }
@@ -64,17 +99,28 @@ export function LayoutBuilderView() {
           <h1 className="text-2xl font-bold text-stone-900">{t.builderTitle}</h1>
           <p className="text-xs text-stone-500">{t.builderSubtitle}</p>
         </div>
-        {canEdit && (
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="layout-version-lock"
+            className="rounded-lg bg-teal-50 px-3 py-1.5 font-mono text-xs font-semibold text-teal-800"
           >
-            <Save className="h-4 w-4" />
-            {saving ? t.saving : t.saveConfig}
-          </button>
-        )}
+            {t.versionLockLabel}: v{ui.version_lock}
+          </span>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? t.saving : t.saveConfig}
+            </button>
+          )}
+        </div>
       </div>
+
+      {staleConflict && <StaleVersionBanner onReload={handleReload} reloading={reloading} />}
 
       {savedMsg && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">

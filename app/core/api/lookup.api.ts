@@ -24,7 +24,7 @@ export const lookupApi = {
       schema: LookupAdminRecordListSchema,
     }),
   getRecordById: (token: string, id: string) =>
-    httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP}/${id}`, {
+    httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/${encodeURIComponent(id)}`, {
       token,
       schema: LookupAdminRecordSchema,
     }),

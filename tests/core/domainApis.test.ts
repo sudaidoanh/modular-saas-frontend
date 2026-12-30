@@ -832,7 +832,7 @@ describe("domainApis PR #4 endpoints", () => {
 
     const rec = await lookupApi.getRecordById("tok-1", "rec-1");
     expect(rec.version_lock).toBe(2);
-    expect(fetchSpy.mock.calls[4]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_LOOKUP}/rec-1`);
+    expect(fetchSpy.mock.calls[4]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/rec-1`);
 
     await branchesApi.create(
       "tok-1",

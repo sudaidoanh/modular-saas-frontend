@@ -483,4 +483,75 @@ describe("CatalogAdminView & Dedicated CRUD Views", () => {
       expect.objectContaining({ version_lock: 2 })
     );
   });
+
+  it("falls back to safe product image and rejects unsafe imageUrl on submit across admin catalog views", async () => {
+    const unsafeProduct: Product = {
+      ...SAMPLE_PRODUCTS[0],
+      id: "prod-unsafe",
+      name: "Unsafe Image Item",
+      image_url: "javascript:alert(1)",
+    };
+    mockListProductsPaged.mockResolvedValueOnce({ items: [unsafeProduct], total: 1 });
+
+    const { container, unmount } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <CatalogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("Unsafe Image Item")).toBeInTheDocument();
+    expect(screen.getByAltText("Unsafe Image Item")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.PRODUCT_COAT
+    );
+    // Stacked full-width layout (no side-by-side 12-col grid clipping action buttons)
+    expect(container.querySelector(".lg\\:grid-cols-12")).toBeNull();
+    unmount();
+
+    mockGetProductById.mockResolvedValueOnce({
+      ...unsafeProduct,
+      image_url: "data:image/svg+xml,<svg/>",
+    });
+    const detail = render(
+      <MemoryRouter initialEntries={["/admin/catalog/prod-unsafe"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/catalog/:id" element={<CatalogProductDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("Unsafe Image Item")).toBeInTheDocument();
+    expect(screen.getByAltText("Unsafe Image Item")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.PRODUCT_COAT
+    );
+    detail.unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/admin/catalog/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/catalog/new" element={<CatalogProductFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(mockListCategories).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText("SKU"), { target: { value: "SAFE-01" } });
+    fireEvent.change(screen.getByLabelText("Product Name"), { target: { value: "Safe Check" } });
+    fireEvent.change(screen.getByLabelText("Product Image URL"), {
+      target: { value: "//evil.com/pwn.png" },
+    });
+    expect(screen.getByTestId("product-image-preview")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.PRODUCT_COAT
+    );
+    fireEvent.click(screen.getByTestId("submit-product-form"));
+
+    expect(await screen.findByTestId("product-image-url-error")).toBeInTheDocument();
+    expect(mockCreateProduct).not.toHaveBeenCalled();
+  });
 });

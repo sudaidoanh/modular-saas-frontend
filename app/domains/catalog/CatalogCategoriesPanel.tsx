@@ -20,7 +20,7 @@ export function CatalogCategoriesPanel({
   const { t } = useLocale();
 
   return (
-    <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-5">
+    <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-stone-900">
         {t.categoriesHeading} ({categories.length})
       </h2>

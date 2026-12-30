@@ -48,7 +48,7 @@ export const vi: TranslationDictionary = {
   platformCloseAllBtn: "Chạy Chốt sổ Ngày 1 (Toàn bộ Công ty)",
   platformOnboardTitle: "Khởi tạo Công ty Mới",
   platformOnboardDesc:
-    "Tự động chạy DDL tạo schema company_<slug> với 22 bảng FORCE RLS, gán phân hệ theo gói và khởi tạo chi nhánh trụ sở + hệ thống tài khoản kế toán.",
+    "Tự động chạy DDL tạo schema company_<slug> với 23 bảng FORCE RLS, gán phân hệ theo gói và khởi tạo chi nhánh trụ sở + hệ thống tài khoản kế toán.",
   platformOnboardBtn: "Khởi tạo Schema Công ty",
   platformOnboarding: "Đang tạo Schema + FORCE RLS...",
   platformInvoicesTitle: "Danh sách Hóa đơn Hoa hồng 1% Toàn Nền tảng",
@@ -146,11 +146,11 @@ export const vi: TranslationDictionary = {
   runWorker: "Chạy Worker Xử lý",
   isolationTitle: "Kiểm chứng Cô lập PostgreSQL 3 Lớp Trực tiếp",
   isolationSubtitle:
-    "Thực thi truy vấn thật và giả lập truy cập chéo công ty trong savepoint trên toàn bộ 22 bảng FORCE RLS của PostgreSQL 16.",
+    "Thực thi truy vấn thật và giả lập truy cập chéo công ty trong savepoint trên toàn bộ 23 bảng FORCE RLS của PostgreSQL 16.",
   rerunProbe: "Chạy lại Kiểm chứng",
   layer1Schema: "LỚP 1 · SCHEMA CÔNG TY",
   layer2Role: "LỚP 2 · DB ROLE",
-  layer3Rls: "LỚP 3 · FORCE RLS (22 BẢNG)",
+  layer3Rls: "LỚP 3 · FORCE RLS (23 BẢNG)",
   rlsAuditTitle: "Kiểm toán FORCE ROW LEVEL SECURITY",
   viewLivePortal: "Xem Cổng Công ty",
   moduleLockedBadge: "Nâng cấp",
@@ -417,4 +417,11 @@ export const vi: TranslationDictionary = {
   dangerCloseMonthTitle: "Chốt sổ tháng (phí hoa hồng 1%)?",
   dangerCloseMonthDesc:
     "Thao tác này tính doanh thu thuần trên toàn bộ công ty đang hoạt động và phát hành hóa đơn phí 1% hàng tháng.",
+  dangerBillingCloseMonthDesc:
+    "Thao tác này tính doanh thu thuần tháng hiện tại và phát hành hóa đơn hoa hồng 1% hàng tháng của công ty.",
+  dangerPayInvoiceTitle: "Thanh toán hóa đơn hoa hồng 1%?",
+  dangerPayInvoiceDesc:
+    "Thao tác này thanh toán hóa đơn và ghi sổ bút toán bù trừ cân đối (Nợ 2150 / Có 1120).",
+  invalidImageUrlError:
+    "Đường dẫn ảnh phải bắt đầu bằng /images/, http:// hoặc https:// (các giao thức không an toàn như javascript: hoặc data: bị chặn).",
 };

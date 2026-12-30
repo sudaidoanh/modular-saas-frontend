@@ -6,6 +6,7 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PRODUCT_IMAGE_PRESETS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category } from "~/core/schemas";
+import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -36,6 +37,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
   const [loading, setLoading] = useState(mode === "edit");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [imageUrlError, setImageUrlError] = useState("");
   const [staleConflict, setStaleConflict] = useState(false);
 
   const resetCreateKey = () => {
@@ -48,6 +50,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
     if (!token) return;
     setLoading(mode === "edit");
     setError("");
+    setImageUrlError("");
     setStaleConflict(false);
     try {
       const catList = await commerceApi.listCategories(token);
@@ -78,15 +81,22 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!token) return;
-    setSaving(true);
     setError("");
+    setImageUrlError("");
     setStaleConflict(false);
 
+    const trimmedImageUrl = imageUrl.trim();
+    if (trimmedImageUrl && !isSafeAssetUrl(trimmedImageUrl)) {
+      setImageUrlError(t.invalidImageUrlError);
+      return;
+    }
+
+    setSaving(true);
     const payload = {
       sku: sku.trim(),
       name: name.trim(),
       description: description.trim(),
-      image_url: imageUrl.trim() || null,
+      image_url: trimmedImageUrl || null,
       branch_id: branchId || null,
       category_id: categoryId || null,
       price_cents: Math.round(Number(priceDollars) * 100),
@@ -226,7 +236,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               </label>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <img
-                  src={imageUrl || CURATED_IMAGES.PRODUCT_COAT}
+                  src={isSafeAssetUrl(imageUrl) ? imageUrl.trim() : CURATED_IMAGES.PRODUCT_COAT}
                   alt={name || "Product preview"}
                   data-testid="product-image-preview"
                   className="h-20 w-20 shrink-0 rounded-lg border border-stone-200 bg-stone-50 object-cover"
@@ -236,13 +246,24 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
                     id="product-image-url"
                     type="text"
                     value={imageUrl}
+                    aria-invalid={Boolean(imageUrlError)}
                     onChange={(e) => {
                       setImageUrl(e.target.value);
+                      setImageUrlError("");
                       resetCreateKey();
                     }}
                     placeholder="/images/product-coat.svg"
                     className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
                   />
+                  {imageUrlError && (
+                    <p
+                      role="alert"
+                      data-testid="product-image-url-error"
+                      className="text-xs font-medium text-red-600"
+                    >
+                      {imageUrlError}
+                    </p>
+                  )}
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-stone-500">{t.imagePresetLabel}</p>
                     <div className="flex flex-wrap gap-1.5">
@@ -252,6 +273,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
                           type="button"
                           onClick={() => {
                             setImageUrl(preset.url);
+                            setImageUrlError("");
                             resetCreateKey();
                           }}
                           className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${

@@ -8,7 +8,7 @@ import {
 } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Product } from "~/core/schemas";
-import { formatMoney } from "~/core/tenant/tenantHost";
+import { formatMoney, isSafeAssetUrl } from "~/core/tenant/tenantHost";
 
 interface CatalogProductsPanelProps {
   products: Product[];
@@ -37,7 +37,7 @@ export function CatalogProductsPanel({
   const totalPages = Math.max(1, Math.ceil(totalProducts / PAGINATION.DEFAULT_PAGE_SIZE));
 
   return (
-    <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-7">
+    <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-stone-900">
           {t.productsHeading} ({totalProducts})
@@ -81,7 +81,11 @@ export function CatalogProductsPanel({
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={product.image_url || CURATED_IMAGES.PRODUCT_COAT}
+                        src={
+                          isSafeAssetUrl(product.image_url)
+                            ? product.image_url.trim()
+                            : CURATED_IMAGES.PRODUCT_COAT
+                        }
                         alt={product.name}
                         className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 bg-stone-50 object-cover"
                       />

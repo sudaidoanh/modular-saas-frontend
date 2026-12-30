@@ -48,7 +48,7 @@ export const en: TranslationDictionary = {
   platformCloseAllBtn: "Run 1st-of-Month Billing Close (All Companies)",
   platformOnboardTitle: "Onboard New Company",
   platformOnboardDesc:
-    "Provisions company_<slug> schema with 22 FORCE RLS tables, assigns initial subscription modules, and seeds HQ branch + Chart of Accounts.",
+    "Provisions company_<slug> schema with 23 FORCE RLS tables, assigns initial subscription modules, and seeds HQ branch + Chart of Accounts.",
   platformOnboardBtn: "Provision Company Schema",
   platformOnboarding: "Creating Schema + FORCE RLS...",
   platformInvoicesTitle: "Platform-Wide 1% Monthly Commission Invoices",
@@ -146,11 +146,11 @@ export const en: TranslationDictionary = {
   runWorker: "Run Worker Tick",
   isolationTitle: "Live 3-Layer PostgreSQL Isolation Proof",
   isolationSubtitle:
-    "Executes real queries and savepoint cross-company spoof probes against all 22 FORCE RLS tables in PostgreSQL 16.",
+    "Executes real queries and savepoint cross-company spoof probes against all 23 FORCE RLS tables in PostgreSQL 16.",
   rerunProbe: "Re-run Live Probe",
   layer1Schema: "LAYER 1 · COMPANY SCHEMA",
   layer2Role: "LAYER 2 · DB ROLE",
-  layer3Rls: "LAYER 3 · FORCE RLS (22 TABLES)",
+  layer3Rls: "LAYER 3 · FORCE RLS (23 TABLES)",
   rlsAuditTitle: "FORCE ROW LEVEL SECURITY Table Audit",
   viewLivePortal: "View Live Portal",
   moduleLockedBadge: "Upgrade",
@@ -418,4 +418,11 @@ export const en: TranslationDictionary = {
   dangerCloseMonthTitle: "Close billing month (1% commission)?",
   dangerCloseMonthDesc:
     "This calculates net sales across all active companies and issues monthly 1% commission invoices.",
+  dangerBillingCloseMonthDesc:
+    "This calculates current month net sales and issues your company's 1% monthly commission invoice.",
+  dangerPayInvoiceTitle: "Pay 1% commission invoice?",
+  dangerPayInvoiceDesc:
+    "This settles the invoice and posts a balanced clearing journal entry (DR 2150 / CR 1120).",
+  invalidImageUrlError:
+    "Image URL must start with /images/, http://, or https:// (unsafe schemes like javascript: or data: are blocked).",
 };

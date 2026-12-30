@@ -5,6 +5,7 @@ import { blogApi, generateIdempotencyKey, isConflictError } from "~/core/api/dom
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, BLOG_IMAGE_PRESETS, CURATED_IMAGES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -40,6 +41,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
   const [loading, setLoading] = useState(mode === "edit");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [coverUrlError, setCoverUrlError] = useState("");
   const [staleConflict, setStaleConflict] = useState(false);
 
   const resetCreateKey = () => {
@@ -52,6 +54,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
     if (!token || mode !== "edit" || !id) return;
     setLoading(true);
     setError("");
+    setCoverUrlError("");
     setStaleConflict(false);
     try {
       const post = await blogApi.getPostById(token, id);
@@ -79,13 +82,19 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!token) return;
-    setSaving(true);
     setError("");
+    setCoverUrlError("");
     setStaleConflict(false);
 
     const normalizedTitle = title.trim();
     const normalizedExcerpt = excerpt.trim();
-    const normalizedCover = coverImageUrl.trim() || null;
+    const trimmedCover = coverImageUrl.trim();
+    if (trimmedCover && !isSafeAssetUrl(trimmedCover)) {
+      setCoverUrlError(t.invalidImageUrlError);
+      return;
+    }
+    const normalizedCover = trimmedCover || null;
+    setSaving(true);
 
     try {
       if (mode === "create") {
@@ -228,7 +237,11 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
               </label>
               <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50 aspect-video max-w-md">
                 <img
-                  src={coverImageUrl || CURATED_IMAGES.BLOG_RETAIL}
+                  src={
+                    isSafeAssetUrl(coverImageUrl)
+                      ? coverImageUrl.trim()
+                      : CURATED_IMAGES.BLOG_RETAIL
+                  }
                   alt={title || "Cover preview"}
                   data-testid="blog-cover-preview"
                   className="h-full w-full object-cover"
@@ -238,13 +251,24 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
                 id="blog-cover-url"
                 type="text"
                 value={coverImageUrl}
+                aria-invalid={Boolean(coverUrlError)}
                 onChange={(e) => {
                   setCoverImageUrl(e.target.value);
+                  setCoverUrlError("");
                   resetCreateKey();
                 }}
                 placeholder="/images/blog-retail.svg"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
               />
+              {coverUrlError && (
+                <p
+                  role="alert"
+                  data-testid="blog-cover-url-error"
+                  className="text-xs font-medium text-red-600"
+                >
+                  {coverUrlError}
+                </p>
+              )}
               <div className="space-y-1">
                 <p className="text-[11px] font-medium text-stone-500">{t.imagePresetLabel}</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -254,6 +278,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
                       type="button"
                       onClick={() => {
                         setCoverImageUrl(preset.url);
+                        setCoverUrlError("");
                         resetCreateKey();
                       }}
                       className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
