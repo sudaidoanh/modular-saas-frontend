@@ -1,0 +1,55 @@
+import { API_ENDPOINTS } from "../constants";
+import {
+  BranchInventoryListSchema,
+  BranchInventorySchema,
+  StockTransferListSchema,
+  StockTransferSchema,
+} from "../schemas";
+import { buildQueryString, httpRequest } from "./httpClient";
+
+export const inventoryApi = {
+  list: (token: string, params?: { branchId?: string; productId?: string; q?: string }) => {
+    const qs = buildQueryString({
+      branch_id: params?.branchId,
+      product_id: params?.productId,
+      q: params?.q,
+    });
+    return httpRequest(`${API_ENDPOINTS.ADMIN_INVENTORY}${qs}`, {
+      token,
+      schema: BranchInventoryListSchema,
+    });
+  },
+  upsertStock: (
+    token: string,
+    payload: { branch_id: string; product_id: string; stock_qty: number }
+  ) =>
+    httpRequest(API_ENDPOINTS.ADMIN_INVENTORY, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(payload),
+      schema: BranchInventorySchema,
+    }),
+  listTransfers: (token: string, branchId?: string) => {
+    const qs = buildQueryString({ branch_id: branchId });
+    return httpRequest(`${API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS}${qs}`, {
+      token,
+      schema: StockTransferListSchema,
+    });
+  },
+  transfer: (
+    token: string,
+    payload: {
+      product_id: string;
+      from_branch_id: string;
+      to_branch_id: string;
+      quantity: number;
+      notes?: string;
+    }
+  ) =>
+    httpRequest(API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+      schema: StockTransferSchema,
+    }),
+};

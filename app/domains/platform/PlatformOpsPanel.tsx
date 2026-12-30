@@ -1,0 +1,159 @@
+import { Database, Play } from "lucide-react";
+import { useLocale } from "~/core/i18n/LocaleContext";
+import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
+import { formatMoney } from "~/core/tenant/tenantHost";
+
+interface PlatformOpsPanelProps {
+  overview: PlatformOverview;
+  migrations: PlatformMigrationsStatus | null;
+  busy: boolean;
+  onRunPendingMigrations: () => void;
+}
+
+export function PlatformOpsPanel({
+  overview,
+  migrations,
+  busy,
+  onRunPendingMigrations,
+}: PlatformOpsPanelProps) {
+  const { t } = useLocale();
+
+  return (
+    <>
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-3 text-sm font-semibold text-stone-900">{t.platformInvoicesTitle}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-stone-200 text-stone-500">
+              <tr>
+                <th className="py-2 pr-4">Invoice</th>
+                <th className="py-2 pr-4">Company</th>
+                <th className="py-2 pr-4">Month / Due</th>
+                <th className="py-2 pr-4">Net Sales</th>
+                <th className="py-2 pr-4">1% Due</th>
+                <th className="py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {overview.revenue.invoices.map((inv) => (
+                <tr key={inv.id}>
+                  <td className="py-2.5 pr-4 font-mono font-semibold">{inv.invoice_number}</td>
+                  <td className="py-2.5 pr-4">{inv.company_name || inv.company_slug}</td>
+                  <td className="py-2.5 pr-4 font-mono">
+                    {inv.billing_month} (due {inv.due_date})
+                  </td>
+                  <td className="py-2.5 pr-4">{formatMoney(inv.net_sales_cents)}</td>
+                  <td className="py-2.5 pr-4 font-semibold text-teal-800">
+                    {formatMoney(inv.commission_due_cents)}
+                  </td>
+                  <td className="py-2.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
+                        inv.status === "paid"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : inv.status === "overdue"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      {inv.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {migrations && (
+        <section
+          data-testid="platform-migrations-card"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                <Database className="h-4 w-4 text-teal-700" />
+                {t.platformMigrationsTitle}
+              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-600">
+                <span className="rounded bg-stone-100 px-2 py-0.5">
+                  {t.migrationsControlLabel}:{" "}
+                  <strong className="text-stone-900">{migrations.latest_control_version}</strong> (
+                  {migrations.total_control_migrations})
+                </span>
+                <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-900">
+                  {t.migrationsCompanySchemasLabel}:{" "}
+                  <strong>{migrations.latest_company_version}</strong> (
+                  {migrations.total_company_migrations})
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="platform-run-migrations-btn"
+              disabled={busy}
+              onClick={onRunPendingMigrations}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {t.platformRunMigrationsBtn}
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-stone-200 text-stone-500">
+                <tr>
+                  <th className="py-2 pr-4">{t.migrationsColSchema}</th>
+                  <th className="py-2 pr-4">{t.migrationsColApplied}</th>
+                  <th className="py-2 pr-4">{t.migrationsColLatestVersion}</th>
+                  <th className="py-2 pr-4">{t.migrationsColStatus}</th>
+                  <th className="py-2">{t.migrationsColLastApplied}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {migrations.schemas.map((s) => (
+                  <tr key={s.target_schema}>
+                    <td className="py-2.5 pr-4">
+                      <span className="font-mono font-semibold text-stone-900">
+                        {s.target_schema}
+                      </span>
+                      {s.company_slug && (
+                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                          {s.company_slug}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono">
+                      {s.applied_count} / {s.expected_count}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-stone-700">
+                      {s.latest_version ?? "—"}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <span
+                        data-testid={`migration-status-${s.target_schema}`}
+                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
+                          s.up_to_date
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {s.up_to_date ? t.migrationsUpToDate : t.migrationsPending}
+                      </span>
+                    </td>
+                    <td className="py-2.5 font-mono text-[11px] text-stone-500">
+                      {s.last_applied_at ? s.last_applied_at.replace("T", " ").slice(0, 19) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

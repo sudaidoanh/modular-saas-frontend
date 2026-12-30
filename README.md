@@ -22,17 +22,17 @@ Pairs with [`modular-saas-backend`](../modular-saas-backend).
 
 ```text
 app/
-├── routes.ts                     # React Router v7 App Router manifest (no BrowserRouter)
-├── routes/                       # Thin SSR loader + meta + view wrappers
+├── routes.ts                     # React Router v7 App Router manifest (<= 120L, no BrowserRouter)
+├── routes/                       # Thin SSR loader + meta + view wrappers (<= 120L each)
 ├── core/                         # Clustered shared core (zero magic constants in views)
-│   ├── constants/index.ts        # Routes, API endpoints, MODULE_KEYS, PERMISSIONS, DEMO_ACCOUNTS, SEO_DEFAULTS
-│   ├── schemas/index.ts          # Zod runtime contracts for every backend response
-│   ├── api/                      # httpClient (auto X-Company-Slug) + domainApis
-│   ├── auth/                     # JWT AuthContext + cross-subdomain #handoff=
+│   ├── constants/index.ts        # Routes, API endpoints, MODULE_KEYS, PERMISSIONS, DEMO_ACCOUNTS, SEO_DEFAULTS (<= 240L)
+│   ├── schemas/                  # Per-domain Zod runtime contracts (*.schema.ts <= 220L) + barrel-only index.ts (<= 60L)
+│   ├── api/                      # httpClient.ts (<= 180L, ONLY fetch() site) + *.api.ts (<= 200L) + barrel domainApis.ts (<= 60L)
+│   ├── auth/                     # JWT AuthContext + cross-subdomain #handoff= (<= 180L)
 │   ├── i18n/                     # Strict EN/VI dictionaries + LanguageSwitcher
-│   ├── seo/buildMeta.ts          # Dynamic per-company SSR <meta> & admin noindex
-│   └── tenant/tenantHost.ts      # hub | platform | company subdomain detector
-└── domains/                      # Modular vertical UI domains
+│   ├── seo/buildMeta.ts          # Dynamic per-company SSR <meta> & admin noindex (<= 180L)
+│   └── tenant/tenantHost.ts      # hub | platform | company subdomain detector (<= 180L)
+└── domains/                      # Modular vertical UI domains (*View.tsx <= 420L, subcomponents <= 320L, helpers/hooks <= 200L)
     ├── portal/                   # Platform Hub
     ├── platform/                 # Platform Operator Console
     ├── identity/                 # Login + 1-click DemoRoleButtons
@@ -53,8 +53,26 @@ app/
     ├── async_jobs/               # Dual-Cloud Floci Import/Export & DLQ Console
     ├── audit/                    # Audit Log & Transactional Outbox Console (/admin/audit)
     └── isolation/                # AdminShell, Executive Dashboard & Live 3-Layer RLS Proof
+scripts/check-architecture.mjs    # TypeScript AST file-role & layer-boundary CI gate (`npm run arch:check`)
 deploy/k8s/                       # Production Kubernetes Deployment, Service, HPA & Kustomization
 e2e/                              # Playwright multi-subdomain E2E smoke suite (`npm run test:e2e`)
+```
+
+---
+
+## Frontend File-Role Architecture & TypeScript AST CI Gate (`npm run arch:check`)
+
+Every `.ts` / `.tsx` module under `app/` is statically verified by `scripts/check-architecture.mjs` (backed by the TypeScript Compiler AST and Vitest gate in `tests/ops/architectureRules.test.ts`):
+
+- **Strict 13-Role Registry (`FE_ARCH001` / `FE_ARCH002`):** Unclassified files under `app/` are rejected, and each role has an enforced line cap (`app/root.tsx`, `app/routes.ts`, and `app/routes/*.tsx <= 120L`; `app/core/constants/index.ts` or `app/core/constants/*.constants.ts` `<= 240L`; `app/core/schemas/*.schema.ts <= 220L`; `app/core/api/httpClient.ts <= 180L`; `app/core/api/*.api.ts <= 200L`; barrels `<= 60L`; `core_support <= 180L`; `*View.tsx <= 420L`; focused subcomponents `<= 320L`; domain `validators.ts`/`types.ts`/`hooks/use*.ts <= 200L`).
+- **Single `fetch()` Chokepoint (`FE_ARCH101`):** `app/core/api/httpClient.ts` is the ONLY file in `app/` allowed to invoke or reference `fetch()` (including `window.fetch`, `globalThis.fetch`, casts, aliases, or destructuring).
+- **Zod Schema Isolation (`FE_ARCH102`):** Runtime `zod` imports and inline `z.<builder>()` calls belong strictly in `app/core/schemas/*.schema.ts` (re-exporting `zod` is forbidden; domain schemas are re-exported through barrel-only `app/core/schemas/index.ts`, `FE_ARCH302`), while `app/core/api/httpClient.ts` is permitted only type-only `import type { z } from "zod"` for generic `z.ZodType` typing.
+- **Directional Layer Boundaries (`FE_ARCH103`–`FE_ARCH602`):** Pure core layers (`constants`, `schemas`, `api`) cannot import React/React Router, `domains/`, or `routes/`; `app/core/api/domainApis.ts` is barrel-only (`./*.api`); routes, `core_i18n`, `core_support`, and domain modules cannot import `httpClient.ts` directly; domain modules cannot import `app/routes/*`.
+
+Run the gate locally (also runs as the dedicated `Architecture & File-Role Gate` job in `.github/workflows/ci.yml`):
+
+```bash
+npm run arch:check
 ```
 
 ---
@@ -66,13 +84,14 @@ npm ci
 npm run dev           # http://localhost:5173 (expects modular-saas-backend on :8000)
 ```
 
-All 6 CI gates enforced in `.github/workflows/ci.yml`:
+All 7 CI gates enforced in `.github/workflows/ci.yml`:
 
 ```bash
+npm run arch:check    # TypeScript AST file-role & layer-boundary gate (0 violations)
 npm run format:check  # Prettier strict check (CI fails on unformatted code)
 npm run lint          # ESLint --max-warnings=0
 npm run typecheck     # react-router typegen && tsc --noEmit
-npm test              # Vitest + Testing Library suite (unit, component & K8s manifest tests)
+npm test              # Vitest + Testing Library suite (unit, component, arch & K8s manifest tests)
 npm run build         # React Router v7 SSR production build
 docker build -t modular-saas-frontend:local .
 ```

@@ -7,6 +7,7 @@ import {
   customerPortalApi,
   hrmApi,
   inventoryApi,
+  jobsApi,
   platformApi,
   publicSeoApi,
 } from "~/core/api/domainApis";
@@ -668,5 +669,61 @@ describe("domainApis PR #4 endpoints", () => {
     expect(runRes).toEqual(runPayload);
     expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.PLATFORM_MIGRATIONS_RUN);
     expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("POST");
+  });
+
+  it("calls jobsApi.downloadExportBlob via httpRequestBlob and handles errors with ApiError", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response("order_number,total_cents\nORD-1,1000\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Export job-missing not found" }, 404))
+      .mockResolvedValueOnce(new Response("Service Unavailable", { status: 503 }));
+
+    const blob = await jobsApi.downloadExportBlob("tok-1", "kuro-group", "job-1");
+    expect(blob.type).toContain("text/csv");
+    expect(await blob.text()).toContain("ORD-1,1000");
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_JOBS}/job-1/download`);
+    expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
+      Authorization: "Bearer tok-1",
+      "X-Company-Slug": "kuro-group",
+    });
+
+    await expect(
+      jobsApi.downloadExportBlob("tok-1", "kuro-group", "job-missing")
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+      message: "Export job-missing not found",
+    });
+
+    await expect(
+      jobsApi.downloadExportBlob("tok-1", "kuro-group", "job-err")
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 503,
+      message: "HTTP 503",
+    });
+  });
+
+  it("omits X-Company-Slug on empty companySlug in httpRequestRaw and URI-encodes periodMonth in unlockPeriod", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("<html>ok</html>", { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await billingApi.fetchPrintableInvoiceHtml("tok-1", "", "inv-1");
+    expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
+      Authorization: "Bearer tok-1",
+    });
+
+    await accountingApi.unlockPeriod("tok-1", "2026/12?foo=bar");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/2026%2F12%3Ffoo%3Dbar`
+    );
+    expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("DELETE");
   });
 });

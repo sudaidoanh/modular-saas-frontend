@@ -1,6 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { publicSeoApi } from "~/core/api/domainApis";
-import { ApiError } from "~/core/api/httpClient";
+import { ApiError, publicSeoApi } from "~/core/api/domainApis";
 import { APP_ROUTES } from "~/core/constants";
 import type { SitemapData } from "~/core/schemas";
 import { detectHostModeFromHost, resolveRequestOrigin } from "~/core/tenant/tenantHost";
