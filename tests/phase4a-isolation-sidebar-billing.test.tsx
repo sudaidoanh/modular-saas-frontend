@@ -157,6 +157,8 @@ const SAMPLE_DASHBOARD: DashboardResponse = {
     role: "company_owner",
     branch_scope_id: null,
     permissions: Object.values(PERMISSIONS),
+    is_temp_maintenance: false,
+    expires_at: null,
   },
 };
 

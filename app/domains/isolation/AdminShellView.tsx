@@ -3,11 +3,18 @@ import { Outlet, useLocation } from "react-router";
 import { Menu, ShieldAlert } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, PERMISSIONS, SEO_DEFAULTS } from "~/core/constants";
+import {
+  APP_ROUTES,
+  PERMISSIONS,
+  PHASE4C_PERMISSIONS,
+  PHASE4C_ROLES,
+  PHASE4C_ROUTES,
+  SEO_DEFAULTS,
+} from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
-import type { DashboardResponse } from "~/core/schemas";
+import type { DashboardResponse, NotificationEvent } from "~/core/schemas";
 import { hubUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LiveToastStack } from "~/core/ui/LiveToastStack";
 import { NotificationBell } from "~/core/ui/NotificationBell";
@@ -18,6 +25,7 @@ import { RetentionCountdownBanner } from "./RetentionCountdownBanner";
 export interface AdminOutletContext {
   dashboard: DashboardResponse;
   reloadDashboard: () => Promise<void>;
+  lastNotification?: NotificationEvent | null;
 }
 
 const SIDEBAR_PERMISSION_GATE: Record<string, readonly string[]> = {
@@ -35,10 +43,21 @@ const SIDEBAR_PERMISSION_GATE: Record<string, readonly string[]> = {
   jobs: [PERMISSIONS.JOBS_IMPORT, PERMISSIONS.JOBS_EXPORT],
   isolation: [PERMISSIONS.ISOLATION_INSPECT],
   audit: [PERMISSIONS.ISOLATION_INSPECT],
+  messages: [],
+  maintenance: [PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE, PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
 };
 
-function canViewSidebarItem(itemId: string, actorPermissions: Set<string>): boolean {
-  if (itemId === "dashboard" || itemId === "team") return true;
+const MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS = new Set(["dashboard", "messages", "maintenance"]);
+
+function canViewSidebarItem(
+  itemId: string,
+  actorPermissions: Set<string>,
+  isTempMaintenance: boolean
+): boolean {
+  if (isTempMaintenance) {
+    return MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS.has(itemId);
+  }
+  if (itemId === "dashboard" || itemId === "messages" || itemId === "team") return true;
   const requiredAny = SIDEBAR_PERMISSION_GATE[itemId];
   if (!requiredAny || requiredAny.length === 0) return true;
   return requiredAny.some((perm) => actorPermissions.has(perm));
@@ -49,6 +68,7 @@ export function AdminShellView() {
   const { locale, t } = useLocale();
   const location = useLocation();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [dashboardToken, setDashboardToken] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -56,7 +76,9 @@ export function AdminShellView() {
     if (!token) return;
     setError("");
     try {
-      setDashboard(await isolationApi.dashboard(token));
+      const data = await isolationApi.dashboard(token);
+      setDashboard(data);
+      setDashboardToken(token);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Access denied");
     }
@@ -72,9 +94,15 @@ export function AdminShellView() {
   });
 
   useEffect(() => {
-    if (token && user && !isPlatformUser) {
-      reloadDashboard();
+    if (!token || !user || isPlatformUser) {
+      setDashboard(null);
+      setDashboardToken(null);
+      setError("");
+      return;
     }
+    setDashboard(null);
+    setDashboardToken(null);
+    reloadDashboard();
   }, [token, user, isPlatformUser, reloadDashboard]);
 
   useEffect(() => {
@@ -143,7 +171,9 @@ export function AdminShellView() {
       </div>
     );
   }
-  if (!dashboard) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  if (!dashboard || dashboardToken !== token) {
+    return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  }
 
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
@@ -211,8 +241,39 @@ export function AdminShellView() {
     }
   }
 
+  const hasMessagesItem = sidebarItems.some(
+    (i) => i.id === "messages" || i.path === PHASE4C_ROUTES.ADMIN_MESSAGES
+  );
+  if (!hasMessagesItem) {
+    sidebarItems.push({
+      id: "messages",
+      label: t.sidebarMessages,
+      path: PHASE4C_ROUTES.ADMIN_MESSAGES,
+      enabled: true,
+    });
+  }
+
+  const hasMaintenanceItem = sidebarItems.some(
+    (i) => i.id === "maintenance" || i.path === PHASE4C_ROUTES.ADMIN_MAINTENANCE
+  );
+  const canSeeMaintenance =
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE);
+  if (canSeeMaintenance && !hasMaintenanceItem) {
+    sidebarItems.push({
+      id: "maintenance",
+      label: t.sidebarMaintenance,
+      path: PHASE4C_ROUTES.ADMIN_MAINTENANCE,
+      enabled: true,
+    });
+  }
+
+  const isTempMaintenance = Boolean(
+    dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
+  );
+
   const visibleSidebarItems = sidebarItems.filter((item) =>
-    canViewSidebarItem(item.id, actorPermissions)
+    canViewSidebarItem(item.id, actorPermissions, isTempMaintenance)
   );
 
   const scopedBranchName = dashboard.actor.branch_scope_id
@@ -303,12 +364,21 @@ export function AdminShellView() {
               notifications={notifSocket.notifications}
               unreadCount={notifSocket.unreadCount}
               onMarkAllRead={notifSocket.markAllRead}
+              canMarkAllRead={!isTempMaintenance}
             />
           </div>
           {(dashboard.retention_notices?.length ?? 0) > 0 && (
             <RetentionCountdownBanner notices={dashboard.retention_notices ?? []} />
           )}
-          <Outlet context={{ dashboard, reloadDashboard } satisfies AdminOutletContext} />
+          <Outlet
+            context={
+              {
+                dashboard,
+                reloadDashboard,
+                lastNotification: notifSocket.notifications[0] ?? null,
+              } satisfies AdminOutletContext
+            }
+          />
         </div>
       </main>
       <LiveToastStack toasts={notifSocket.toasts} onDismiss={notifSocket.dismissToast} />

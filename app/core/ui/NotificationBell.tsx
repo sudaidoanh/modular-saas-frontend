@@ -8,6 +8,7 @@ export interface NotificationBellProps {
   notifications: NotificationEvent[];
   unreadCount: number;
   onMarkAllRead: () => Promise<void> | void;
+  canMarkAllRead?: boolean;
 }
 
 function severityBarClass(severity: NotificationSeverity): string {
@@ -26,6 +27,7 @@ export function NotificationBell({
   notifications,
   unreadCount,
   onMarkAllRead,
+  canMarkAllRead = true,
 }: NotificationBellProps) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -111,16 +113,18 @@ export function NotificationBell({
                 {connected ? t.notificationsLive : t.notificationsOffline}
               </span>
             </div>
-            <button
-              type="button"
-              data-testid="notification-mark-read-btn"
-              disabled={marking || unreadCount === 0}
-              onClick={handleMarkAllRead}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-teal-700 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <CheckCheck className="h-3.5 w-3.5" />
-              {t.notificationsMarkAllRead}
-            </button>
+            {canMarkAllRead && (
+              <button
+                type="button"
+                data-testid="notification-mark-read-btn"
+                disabled={marking || unreadCount === 0}
+                onClick={handleMarkAllRead}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-teal-700 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                {t.notificationsMarkAllRead}
+              </button>
+            )}
           </div>
 
           <div className="max-h-80 divide-y divide-stone-100 overflow-y-auto">

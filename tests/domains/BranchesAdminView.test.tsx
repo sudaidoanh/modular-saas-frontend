@@ -146,6 +146,8 @@ const BASE_DASHBOARD: DashboardResponse = {
     role: "company_owner",
     branch_scope_id: null,
     permissions: [PERMISSIONS.BRANCHES_MANAGE],
+    is_temp_maintenance: false,
+    expires_at: null,
   },
 };
 

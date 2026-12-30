@@ -1,13 +1,17 @@
 import { ShieldCheck } from "lucide-react";
-import { DEMO_ACCOUNTS } from "~/core/constants";
+import { DEMO_ACCOUNTS, PLATFORM_EXTRA_DEMO_ACCOUNTS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { HostMode } from "~/core/tenant/tenantHost";
 
 const PLATFORM_EMAIL = "platform@nexus.dev";
 
 function selectAccountsForHost(hostMode?: HostMode | null) {
+  const platformAccounts = [
+    ...DEMO_ACCOUNTS.filter((acc) => acc.email === PLATFORM_EMAIL),
+    ...PLATFORM_EXTRA_DEMO_ACCOUNTS,
+  ];
   if (hostMode?.kind === "platform") {
-    return DEMO_ACCOUNTS.filter((acc) => acc.email === PLATFORM_EMAIL);
+    return platformAccounts;
   }
   if (hostMode?.kind === "company") {
     const tenantOnly = DEMO_ACCOUNTS.filter((acc) => acc.email !== PLATFORM_EMAIL);
@@ -19,7 +23,7 @@ function selectAccountsForHost(hostMode?: HostMode | null) {
       return aMatches - bMatches;
     });
   }
-  return DEMO_ACCOUNTS;
+  return [...platformAccounts, ...DEMO_ACCOUNTS.filter((acc) => acc.email !== PLATFORM_EMAIL)];
 }
 
 export function DemoRoleButtons({

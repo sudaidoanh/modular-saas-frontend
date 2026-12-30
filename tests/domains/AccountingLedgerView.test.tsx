@@ -273,6 +273,8 @@ const BASE_DASHBOARD: DashboardResponse = {
     role: "accountant",
     branch_scope_id: null,
     permissions: [PERMISSIONS.ACCOUNTING_READ, PERMISSIONS.ACCOUNTING_WRITE],
+    is_temp_maintenance: false,
+    expires_at: null,
   },
 };
 
