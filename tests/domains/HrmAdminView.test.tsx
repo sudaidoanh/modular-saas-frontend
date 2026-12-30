@@ -13,11 +13,13 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockListEmployees = vi.fn();
+const mockListEmployeesPaginated = vi.fn();
 const mockGetEmployeeById = vi.fn();
 const mockCreateEmployee = vi.fn();
 const mockUpdateEmployee = vi.fn();
 const mockDeleteEmployee = vi.fn();
 const mockListPayrollRuns = vi.fn();
+const mockListPayrollPaginated = vi.fn();
 const mockRunPayroll = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
@@ -40,11 +42,13 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     hrmApi: {
       listEmployees: (...args: unknown[]) => mockListEmployees(...args),
+      listEmployeesPaginated: (...args: unknown[]) => mockListEmployeesPaginated(...args),
       getEmployeeById: (...args: unknown[]) => mockGetEmployeeById(...args),
       createEmployee: (...args: unknown[]) => mockCreateEmployee(...args),
       updateEmployee: (...args: unknown[]) => mockUpdateEmployee(...args),
       deleteEmployee: (...args: unknown[]) => mockDeleteEmployee(...args),
       listPayrollRuns: (...args: unknown[]) => mockListPayrollRuns(...args),
+      listPayrollPaginated: (...args: unknown[]) => mockListPayrollPaginated(...args),
       runPayroll: (...args: unknown[]) => mockRunPayroll(...args),
     },
   };
@@ -202,11 +206,19 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListEmployees.mockResolvedValue(SAMPLE_EMPLOYEES);
+    mockListEmployeesPaginated.mockResolvedValue({
+      items: SAMPLE_EMPLOYEES,
+      total: SAMPLE_EMPLOYEES.length,
+    });
     mockGetEmployeeById.mockResolvedValue(SAMPLE_EMPLOYEES[0]);
     mockCreateEmployee.mockResolvedValue({ id: "emp-new" });
     mockUpdateEmployee.mockResolvedValue({ status: "updated" });
     mockDeleteEmployee.mockResolvedValue({ status: "deleted" });
     mockListPayrollRuns.mockResolvedValue(SAMPLE_PAYROLL_RUNS);
+    mockListPayrollPaginated.mockResolvedValue({
+      items: SAMPLE_PAYROLL_RUNS,
+      total: SAMPLE_PAYROLL_RUNS.length,
+    });
     mockRunPayroll.mockResolvedValue({
       id: "pay-2",
       branch_id: "branch-hn",
@@ -256,7 +268,7 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
 
     await waitFor(() => {
       expect(mockDeleteEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1");
-      expect(mockListEmployees).toHaveBeenCalledTimes(2);
+      expect(mockListEmployeesPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -367,8 +379,8 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
     renderView();
 
     expect(screen.getByText(/HTTP 402 Payment Required/i)).toBeInTheDocument();
-    expect(mockListEmployees).not.toHaveBeenCalled();
-    expect(mockListPayrollRuns).not.toHaveBeenCalled();
+    expect(mockListEmployeesPaginated).not.toHaveBeenCalled();
+    expect(mockListPayrollPaginated).not.toHaveBeenCalled();
   });
 
   it("creates an employee on /admin/hrm/new with Idempotency-Key", async () => {
@@ -504,7 +516,7 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
 
     renderView();
     expect(screen.getByTestId("hrm-permission-denied")).toHaveTextContent(PERMISSIONS.HRM_READ);
-    expect(mockListEmployees).not.toHaveBeenCalled();
-    expect(mockListPayrollRuns).not.toHaveBeenCalled();
+    expect(mockListEmployeesPaginated).not.toHaveBeenCalled();
+    expect(mockListPayrollPaginated).not.toHaveBeenCalled();
   });
 });

@@ -233,11 +233,11 @@ describe("AuditOutboxView", () => {
       pageSize: 20,
     });
 
-    expect(screen.getByTestId("audit-logs-pagination-summary")).toHaveTextContent("42");
-    expect(screen.getByTestId("audit-logs-pagination-prev")).toBeDisabled();
-    expect(screen.getByTestId("audit-logs-pagination-next")).toBeEnabled();
+    expect(screen.getByTestId("pagination-total")).toHaveTextContent("42");
+    expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
 
-    fireEvent.click(screen.getByTestId("audit-logs-pagination-next"));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
     await waitFor(() => {
       expect(mockListLogsPaged).toHaveBeenLastCalledWith("audit-jwt-token", {
         q: undefined,

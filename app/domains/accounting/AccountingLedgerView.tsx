@@ -3,9 +3,14 @@ import { useOutletContext } from "react-router";
 import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { accountingApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PERMISSIONS } from "~/core/constants";
+import { PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { AccountingPeriodLock, FinancialStatements, TrialBalance } from "~/core/schemas";
+import type {
+  AccountingPeriodLock,
+  FinancialStatements,
+  JournalEntry,
+  TrialBalance,
+} from "~/core/schemas";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { AccountingPeriodsPanel } from "./AccountingPeriodsPanel";
 import { AccountingStatementsPanel } from "./AccountingStatementsPanel";
@@ -26,6 +31,10 @@ export function AccountingLedgerView() {
   const [dateTo, setDateTo] = useState("");
 
   const [data, setData] = useState<TrialBalance | null>(null);
+  const [journals, setJournals] = useState<JournalEntry[]>([]);
+  const [journalsTotal, setJournalsTotal] = useState(0);
+  const [journalsPage, setJournalsPage] = useState(1);
+  const [journalsPageSize, setJournalsPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [statements, setStatements] = useState<FinancialStatements | null>(null);
   const [periodLocks, setPeriodLocks] = useState<AccountingPeriodLock[]>([]);
   const [lockMonth, setLockMonth] = useState(() => new Date().toISOString().slice(0, 7));
@@ -62,6 +71,19 @@ export function AccountingLedgerView() {
     setStatements(fs);
   }, [token, canRead, filterBranchId, dateFrom, dateTo]);
 
+  const loadJournals = useCallback(async () => {
+    if (!token || !canRead) return;
+    const res = await accountingApi.listJournalsPaginated(token, {
+      branchId: filterBranchId || undefined,
+      dateFrom: dateFrom || undefined,
+      dateTo: dateTo || undefined,
+      page: journalsPage,
+      pageSize: journalsPageSize,
+    });
+    setJournals(res.items);
+    setJournalsTotal(res.total);
+  }, [token, canRead, filterBranchId, dateFrom, dateTo, journalsPage, journalsPageSize]);
+
   const loadPeriodLocks = useCallback(async () => {
     if (!token || !canRead) return;
     setPeriodLocks(await accountingApi.listPeriodLocks(token));
@@ -71,6 +93,11 @@ export function AccountingLedgerView() {
     if (!canRead) return;
     loadReports().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
   }, [canRead, loadReports]);
+
+  useEffect(() => {
+    if (!canRead) return;
+    loadJournals().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+  }, [canRead, loadJournals]);
 
   useEffect(() => {
     if (!canRead) return;
@@ -123,7 +150,7 @@ export function AccountingLedgerView() {
       );
       setJournalIdempotencyKey(generateIdempotencyKey("journal-post"));
       setMsg("Balanced Double-Entry journal posted!");
-      await loadReports();
+      await Promise.all([loadReports(), loadJournals()]);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to post journal");
     }
@@ -212,6 +239,7 @@ export function AccountingLedgerView() {
             value={filterBranchId}
             onChange={(e) => {
               setFilterBranchId(e.target.value);
+              setJournalsPage(1);
               resetJournalKey();
             }}
             className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
@@ -236,7 +264,10 @@ export function AccountingLedgerView() {
             data-testid="accounting-filter-date-from"
             type="date"
             value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setJournalsPage(1);
+            }}
             className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
           />
         </div>
@@ -252,7 +283,10 @@ export function AccountingLedgerView() {
             data-testid="accounting-filter-date-to"
             type="date"
             value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setJournalsPage(1);
+            }}
             className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
           />
         </div>
@@ -307,6 +341,10 @@ export function AccountingLedgerView() {
       {activeTab === "trial_balance" && data && (
         <AccountingTrialBalancePanel
           data={data}
+          journals={journals}
+          journalsTotal={journalsTotal}
+          journalsPage={journalsPage}
+          journalsPageSize={journalsPageSize}
           canWrite={canWrite}
           description={description}
           debitAccount={debitAccount}
@@ -327,6 +365,11 @@ export function AccountingLedgerView() {
           onAmountDollarsChange={(v) => {
             setAmountDollars(v);
             resetJournalKey();
+          }}
+          onJournalsPageChange={setJournalsPage}
+          onJournalsPageSizeChange={(nextSize) => {
+            setJournalsPageSize(nextSize);
+            setJournalsPage(1);
           }}
           onPostManual={postManual}
         />

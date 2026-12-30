@@ -13,6 +13,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockBranchesList = vi.fn();
+const mockBranchesListPaginated = vi.fn();
 const mockBranchesGetById = vi.fn();
 const mockBranchesCreate = vi.fn();
 const mockBranchesUpdate = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     branchesApi: {
       list: (...args: unknown[]) => mockBranchesList(...args),
+      listPaginated: (...args: unknown[]) => mockBranchesListPaginated(...args),
       getById: (...args: unknown[]) => mockBranchesGetById(...args),
       create: (...args: unknown[]) => mockBranchesCreate(...args),
       update: (...args: unknown[]) => mockBranchesUpdate(...args),
@@ -168,6 +170,10 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockBranchesList.mockResolvedValue(SAMPLE_BRANCHES);
+    mockBranchesListPaginated.mockResolvedValue({
+      items: SAMPLE_BRANCHES,
+      total: SAMPLE_BRANCHES.length,
+    });
     mockBranchesGetById.mockResolvedValue(SAMPLE_BRANCHES[1]);
     mockBranchesCreate.mockResolvedValue({ id: "branch-new" });
     mockBranchesUpdate.mockResolvedValue({ status: "updated" });
@@ -175,7 +181,7 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
   });
 
   it("renders read-only branch cards with zero inline forms, status badges, and dedicated links", async () => {
-    const { container } = render(
+    render(
       <MemoryRouter>
         <LocaleProvider>
           <BranchesAdminView />
@@ -184,7 +190,10 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
     );
 
     expect(await screen.findByText("Saigon HQ")).toBeInTheDocument();
-    expect(container.querySelectorAll("form, input, select")).toHaveLength(0);
+    expect(
+      screen.getByTestId("branch-card-branch-hq").querySelectorAll("form, input, select")
+    ).toHaveLength(0);
+    expect(screen.getByTestId("pagination-bar")).toBeInTheDocument();
 
     expect(screen.getByTestId("branch-status-branch-hq")).toHaveTextContent("Active");
     expect(screen.getByTestId("branch-status-branch-hn")).toHaveTextContent("Active");
@@ -229,7 +238,7 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
 
     await waitFor(() => {
       expect(mockBranchesArchive).toHaveBeenCalledWith("test-jwt-token", "branch-hn");
-      expect(mockBranchesList).toHaveBeenCalledTimes(2);
+      expect(mockBranchesListPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -286,6 +295,9 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
     fireEvent.change(screen.getByLabelText("Branch Manager Name"), {
       target: { value: "Huy Nguyen" },
     });
+    fireEvent.change(screen.getByLabelText("Branch Description"), {
+      target: { value: "Mekong riverside flagship" },
+    });
     fireEvent.click(screen.getByTestId("submit-branch-form"));
 
     await waitFor(() => {
@@ -297,6 +309,8 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
           city: "Can Tho",
           address: "10 Ninh Kieu",
           manager_name: "Huy Nguyen",
+          description: "Mekong riverside flagship",
+          translations: {},
         },
         expect.stringMatching(/^branch-create-/)
       );

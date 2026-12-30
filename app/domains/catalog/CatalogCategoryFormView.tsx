@@ -5,6 +5,8 @@ import { commerceApi, generateIdempotencyKey, isConflictError } from "~/core/api
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { TranslationsMap } from "~/core/schemas";
+import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -29,6 +31,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
+  const [translations, setTranslations] = useState<TranslationsMap>({});
   const [icon, setIcon] = useState("tag");
   const [sortOrder, setSortOrder] = useState("0");
   const [isVisible, setIsVisible] = useState(true);
@@ -57,6 +60,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
       setName(cat.name);
       setSlug(cat.slug);
       setDescription(cat.description || "");
+      setTranslations(cat.translations ?? {});
       setIcon(cat.icon || "tag");
       setSortOrder(String(cat.sort_order));
       setIsVisible(cat.is_visible);
@@ -86,6 +90,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
       icon: icon.trim() || "tag",
       sort_order: Number(sortOrder) || 0,
       is_visible: isVisible,
+      translations,
     };
 
     try {
@@ -263,6 +268,23 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
             />
             <span>Visible on storefront</span>
           </label>
+
+          <LocalizedFieldsInput
+            value={translations}
+            onChange={(next) => {
+              setTranslations(next);
+              resetCreateKey();
+            }}
+            fields={[
+              { key: "name", label: "Category Name", placeholder: name },
+              {
+                key: "description",
+                label: "Description",
+                multiline: true,
+                placeholder: description,
+              },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
             <Link

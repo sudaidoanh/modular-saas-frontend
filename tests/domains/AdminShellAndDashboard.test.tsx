@@ -212,4 +212,22 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
     expect(screen.getByRole("link", { name: "Tổng quan" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tồn kho" })).toBeInTheDocument();
   });
+
+  it("renders uploaded company logo in AdminSidebarContent when logo_url is configured", async () => {
+    mockDashboard.mockResolvedValueOnce({
+      ...BASE_DASHBOARD,
+      ui_config: {
+        ...BASE_DASHBOARD.ui_config,
+        logo_url: "/api/public/workspace/logo?company=kuro-group",
+      },
+    });
+
+    renderShell();
+
+    const logo = await screen.findByTestId("admin-sidebar-logo");
+    expect(logo).toHaveAttribute(
+      "src",
+      expect.stringContaining("/api/public/workspace/logo?company=kuro-group")
+    );
+  });
 });

@@ -5,7 +5,7 @@ import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PortalBundle } from "~/core/schemas";
-import { isSafeAssetUrl, isSafeHref } from "~/core/tenant/tenantHost";
+import { isSafeHref, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { TenantSidebarNav } from "./TenantSidebarNav";
 
 export interface TenantPublicShellProps {
@@ -25,14 +25,15 @@ export function TenantPublicShell({
   showCartButton = false,
   children,
 }: TenantPublicShellProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const { company, ui_config: ui, categories, branches } = portal;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
   const showSidebar = ui.show_storefront_sidebar !== false;
   const announcement = ui.homepage_blocks.find((b) => b.type === "announcement" && b.enabled);
-  const safeLogoUrl = isSafeAssetUrl(ui.logo_url) ? ui.logo_url.trim() : null;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
+  const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const safeHeaderMenu = ui.header_menu.filter((item) => isSafeHref(item.href));
 
   return (
@@ -65,7 +66,7 @@ export function TenantPublicShell({
               {safeLogoUrl ? (
                 <img
                   src={safeLogoUrl}
-                  alt={ui.brand_name}
+                  alt={displayBrandName}
                   data-testid="tenant-brand-logo"
                   className="h-8 w-8 shrink-0 rounded-lg object-contain"
                 />
@@ -79,7 +80,7 @@ export function TenantPublicShell({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-base font-bold tracking-tight text-stone-900">
-                    {ui.brand_name}
+                    {displayBrandName}
                   </span>
                   <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
                     {company.plan_code}
@@ -163,7 +164,7 @@ export function TenantPublicShell({
           />
           <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto bg-stone-50 p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
-              <span className="truncate text-sm font-bold text-stone-900">{ui.brand_name}</span>
+              <span className="truncate text-sm font-bold text-stone-900">{displayBrandName}</span>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}

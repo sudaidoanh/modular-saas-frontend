@@ -6,7 +6,7 @@ import { APP_ROUTES, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CustomerOrder, CustomerUnlockedLookup, PortalBundle } from "~/core/schemas";
-import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { CustomerLookupsPanel } from "./CustomerLookupsPanel";
 import { CustomerOrdersPanel } from "./CustomerOrdersPanel";
 import { CustomerOtpCard } from "./CustomerOtpCard";
@@ -162,9 +162,7 @@ export function CustomerPortalView({
     void loadCustomerData(customerToken, companySlug, { storageKey, emailStorageKey });
   }
 
-  const safeLogoUrl = isSafeAssetUrl(initialPortal?.ui_config.logo_url)
-    ? initialPortal.ui_config.logo_url.trim()
-    : null;
+  const safeLogoUrl = resolveAssetUrl(initialPortal?.ui_config.logo_url);
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">

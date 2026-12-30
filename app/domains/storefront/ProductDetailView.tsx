@@ -6,7 +6,7 @@ import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/const
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicProductDetail } from "~/core/schemas";
-import { formatMoney, isSafeAssetUrl, resolveProductImage } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveAssetUrl, resolveProductImage } from "~/core/tenant/tenantHost";
 
 export function ProductDetailView({
   detail: initialDetail,
@@ -68,13 +68,11 @@ export function ProductDetailView({
   const displayDesc = localizedProduct?.description?.trim() || product.description;
   const localizedBrand = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
-  const safeLogoUrl = isSafeAssetUrl(ui.logo_url) ? ui.logo_url.trim() : null;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
   const rawImageUrl = product.image_url?.trim() || "";
   const safeImageUrl = rawImageUrl
-    ? isSafeAssetUrl(rawImageUrl)
-      ? rawImageUrl
-      : null
+    ? resolveAssetUrl(rawImageUrl)
     : resolveProductImage(null, product.sku, product.category_slug);
 
   function handleAddToCart() {

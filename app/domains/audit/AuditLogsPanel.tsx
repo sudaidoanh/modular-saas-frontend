@@ -1,7 +1,8 @@
 import { Search } from "lucide-react";
-import { AUDIT_ACTIONS } from "~/core/constants";
+import { AUDIT_ACTIONS, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { AuditLog } from "~/core/schemas";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 function formatTimestamp(iso: string): string {
   return iso.replace("T", " ").slice(0, 19);
@@ -11,24 +12,26 @@ interface AuditLogsPanelProps {
   logs: AuditLog[];
   logsTotal: number;
   logsPage: number;
-  logsTotalPages: number;
+  logsPageSize: number;
   searchQuery: string;
   actionFilter: string;
   onSearchQueryChange: (value: string) => void;
   onActionFilterChange: (value: string) => void;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
 }
 
 export function AuditLogsPanel({
   logs,
   logsTotal,
   logsPage,
-  logsTotalPages,
+  logsPageSize,
   searchQuery,
   actionFilter,
   onSearchQueryChange,
   onActionFilterChange,
   onPageChange,
+  onPageSizeChange,
 }: AuditLogsPanelProps) {
   const { t } = useLocale();
 
@@ -120,32 +123,17 @@ export function AuditLogsPanel({
             )}
           </tbody>
         </table>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
-          <span data-testid="audit-logs-pagination-summary" className="font-mono text-[11px]">
-            {t.paginationTotal}: {logsTotal} · {logsPage} / {logsTotalPages}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="audit-logs-pagination-prev"
-              disabled={logsPage <= 1}
-              onClick={() => onPageChange(Math.max(1, logsPage - 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationPrev}
-            </button>
-            <button
-              type="button"
-              data-testid="audit-logs-pagination-next"
-              disabled={logsPage >= logsTotalPages}
-              onClick={() => onPageChange(Math.min(logsTotalPages, logsPage + 1))}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
-            >
-              {t.paginationNext}
-            </button>
-          </div>
-        </div>
       </div>
+
+      <PaginationBar
+        page={logsPage}
+        pageSize={logsPageSize}
+        total={logsTotal}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

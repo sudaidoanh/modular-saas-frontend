@@ -3,8 +3,10 @@ import { useOutletContext } from "react-router";
 import { AlertTriangle, Download, Play, Upload } from "lucide-react";
 import { jobsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
+import { PAGINATION, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { JobsResponse } from "~/core/schemas";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function AsyncJobsView() {
@@ -12,14 +14,19 @@ export function AsyncJobsView() {
   const { t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const [data, setData] = useState<JobsResponse | null>(null);
+  const [totalJobs, setTotalJobs] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!token) return;
-    setData(await jobsApi.list(token));
-  }, [token]);
+    const res = await jobsApi.listPaginated(token, { page, pageSize });
+    setData({ cloud_provider: res.cloud_provider, jobs: res.items, dlq: res.dlq });
+    setTotalJobs(res.total);
+  }, [token, page, pageSize]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -197,6 +204,19 @@ export function AsyncJobsView() {
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalJobs}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
     </div>
   );
 }

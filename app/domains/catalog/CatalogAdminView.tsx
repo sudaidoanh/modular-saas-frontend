@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router";
 import { Plus } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { CRUD_ROUTES, PAGINATION, PERMISSIONS } from "~/core/constants";
+import { CRUD_ROUTES, PAGINATION, PAGINATION_LIMITS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category, Product } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
@@ -23,29 +23,38 @@ export function CatalogAdminView() {
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.CATALOG_WRITE);
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [totalCategories, setTotalCategories] = useState(0);
+  const [catPage, setCatPage] = useState(1);
+  const [catPageSize, setCatPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [products, setProducts] = useState<Product[]>([]);
   const [totalProducts, setTotalProducts] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [deleting, setDeleting] = useState(false);
 
   const loadCategories = useCallback(async () => {
     if (!token) return;
-    setCategories(await commerceApi.listCategories(token));
-  }, [token]);
+    const result = await commerceApi.listCategoriesPaginated(token, {
+      page: catPage,
+      pageSize: catPageSize,
+    });
+    setCategories(result.items);
+    setTotalCategories(result.total);
+  }, [token, catPage, catPageSize]);
 
   const loadProducts = useCallback(async () => {
     if (!token) return;
     const result = await commerceApi.listProductsPaged(token, {
       q: searchQuery.trim() || undefined,
       page,
-      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+      pageSize,
     });
     setProducts(result.items);
     setTotalProducts(result.total);
-  }, [token, searchQuery, page]);
+  }, [token, searchQuery, page, pageSize]);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -120,8 +129,16 @@ export function CatalogAdminView() {
       <div className="space-y-6">
         <CatalogCategoriesPanel
           categories={categories}
+          totalCategories={totalCategories}
+          page={catPage}
+          pageSize={catPageSize}
           canWrite={canWrite}
           hasToken={Boolean(token)}
+          onPageChange={setCatPage}
+          onPageSizeChange={(nextSize) => {
+            setCatPageSize(Math.min(PAGINATION_LIMITS.MAX_PAGE_SIZE, nextSize));
+            setCatPage(1);
+          }}
           onRequestDeleteCategory={(category) =>
             setDeleteTarget({ kind: "category", id: category.id, label: category.name })
           }
@@ -132,6 +149,7 @@ export function CatalogAdminView() {
           totalProducts={totalProducts}
           searchQuery={searchQuery}
           page={page}
+          pageSize={pageSize}
           canWrite={canWrite}
           hasToken={Boolean(token)}
           onSearchChange={(value) => {
@@ -139,6 +157,10 @@ export function CatalogAdminView() {
             setPage(1);
           }}
           onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(Math.min(PAGINATION_LIMITS.MAX_PAGE_SIZE, nextSize));
+            setPage(1);
+          }}
           onRequestDeleteProduct={(product) =>
             setDeleteTarget({ kind: "product", id: product.id, label: product.name })
           }

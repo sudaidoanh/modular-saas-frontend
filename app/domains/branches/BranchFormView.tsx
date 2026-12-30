@@ -5,6 +5,8 @@ import { branchesApi, generateIdempotencyKey, isConflictError } from "~/core/api
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { TranslationsMap } from "~/core/schemas";
+import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -24,6 +26,8 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [managerName, setManagerName] = useState("");
+  const [description, setDescription] = useState("");
+  const [translations, setTranslations] = useState<TranslationsMap>({});
   const [versionLock, setVersionLock] = useState(1);
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     generateIdempotencyKey("branch-create")
@@ -51,6 +55,8 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
       setCity(branch.city);
       setAddress(branch.address);
       setManagerName(branch.manager_name || "");
+      setDescription(branch.description || "");
+      setTranslations(branch.translations ?? {});
       setVersionLock(branch.version_lock);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load branch");
@@ -80,6 +86,8 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
             city: city.trim(),
             address: address.trim(),
             manager_name: managerName.trim(),
+            description: description.trim(),
+            translations,
           },
           idempotencyKey
         );
@@ -90,6 +98,8 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
           city: city.trim(),
           address: address.trim(),
           manager_name: managerName.trim(),
+          description: description.trim(),
+          translations,
           version_lock: versionLock,
         });
       }
@@ -253,6 +263,44 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
             />
           </div>
+
+          <div>
+            <label
+              htmlFor="branch-description"
+              className="mb-1 block text-xs font-medium text-stone-700"
+            >
+              {t.branchDescriptionLabel}
+            </label>
+            <textarea
+              id="branch-description"
+              rows={3}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                resetCreateKey();
+              }}
+              placeholder="Branch overview and storefront notes"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+            />
+          </div>
+
+          <LocalizedFieldsInput
+            value={translations}
+            onChange={(next) => {
+              setTranslations(next);
+              resetCreateKey();
+            }}
+            fields={[
+              { key: "name", label: "Branch Name", placeholder: name },
+              {
+                key: "description",
+                label: t.branchDescriptionLabel,
+                multiline: true,
+                placeholder: description,
+              },
+              { key: "address", label: "Street Address", placeholder: address },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
             <Link

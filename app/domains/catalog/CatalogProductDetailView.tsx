@@ -6,15 +6,16 @@ import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PERMISSIONS, adminCatalogEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Product } from "~/core/schemas";
-import { formatMoney, isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function CatalogProductDetailView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.CATALOG_WRITE);
 
@@ -104,82 +105,112 @@ export function CatalogProductDetailView() {
           {t.recordNotFound}
         </div>
       ) : (
-        <div className="grid gap-6 rounded-xl border border-stone-200 bg-white p-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <img
-              src={
-                isSafeAssetUrl(product.image_url)
-                  ? product.image_url.trim()
-                  : CURATED_IMAGES.PRODUCT_COAT
-              }
-              alt={product.name}
-              className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-50 object-cover"
-            />
-          </div>
-
-          <div className="space-y-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs text-stone-700">
-                {product.sku}
-              </span>
-              <span
-                data-testid="product-version-lock"
-                className="rounded bg-teal-50 px-2 py-0.5 font-mono text-xs text-teal-800"
-              >
-                {t.versionLockLabel}: v{product.version_lock}
-              </span>
-              <span
-                className={`rounded px-2 py-0.5 font-mono text-xs ${
-                  product.is_active
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-stone-100 text-stone-500"
-                }`}
-              >
-                {product.is_active ? t.statusActive : t.statusArchived}
-              </span>
+        <div className="space-y-6 rounded-xl border border-stone-200 bg-white p-6">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <img
+                src={resolveAssetUrl(product.image_url) ?? CURATED_IMAGES.PRODUCT_COAT}
+                alt={product.translations?.[locale]?.name?.trim() || product.name}
+                className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-50 object-cover"
+              />
             </div>
 
-            <h1 className="text-2xl font-bold text-stone-900">{product.name}</h1>
+            <div className="space-y-4 lg:col-span-7">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs text-stone-700">
+                  {product.sku}
+                </span>
+                <span
+                  data-testid="product-version-lock"
+                  className="rounded bg-teal-50 px-2 py-0.5 font-mono text-xs text-teal-800"
+                >
+                  {t.versionLockLabel}: v{product.version_lock}
+                </span>
+                <span
+                  className={`rounded px-2 py-0.5 font-mono text-xs ${
+                    product.is_active
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-stone-100 text-stone-500"
+                  }`}
+                >
+                  {product.is_active ? t.statusActive : t.statusArchived}
+                </span>
+              </div>
 
-            <p className="text-sm leading-relaxed text-stone-600">
-              {product.description || "No product description provided."}
-            </p>
+              <h1 className="text-2xl font-bold text-stone-900">
+                {product.translations?.[locale]?.name?.trim() || product.name}
+              </h1>
 
-            <dl className="grid gap-4 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                  {t.catalogPriceLabel}
-                </dt>
-                <dd className="mt-1 text-lg font-bold text-stone-900">
-                  {formatMoney(product.price_cents, product.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                  {t.catalogStockLabel}
-                </dt>
-                <dd className="mt-1 font-mono text-lg font-bold text-teal-800">
-                  {product.stock_qty}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                  Category
-                </dt>
-                <dd className="mt-1 text-sm font-medium text-stone-800">
-                  {product.category_name || "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                  {t.branchLabel}
-                </dt>
-                <dd className="mt-1 text-sm font-medium text-stone-800">
-                  {product.branch_name || t.allBranches}
-                </dd>
-              </div>
-            </dl>
+              <p className="text-sm leading-relaxed text-stone-600">
+                {product.translations?.[locale]?.description?.trim() ||
+                  product.description ||
+                  "No product description provided."}
+              </p>
+
+              <dl className="grid gap-4 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    {t.catalogPriceLabel}
+                  </dt>
+                  <dd className="mt-1 text-lg font-bold text-stone-900">
+                    {formatMoney(product.price_cents, product.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    {t.catalogStockLabel}
+                  </dt>
+                  <dd className="mt-1 font-mono text-lg font-bold text-teal-800">
+                    {product.stock_qty}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    Category
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-stone-800">
+                    {product.category_name || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    {t.branchLabel}
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-stone-800">
+                    {product.branch_name || t.allBranches}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    {t.seoTitleLabel}
+                  </dt>
+                  <dd className="mt-1 text-xs font-medium text-stone-800">
+                    {product.translations?.[locale]?.seo_title?.trim() || product.seo_title || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                    {t.seoDescLabel}
+                  </dt>
+                  <dd className="mt-1 text-xs text-stone-700">
+                    {product.translations?.[locale]?.seo_description?.trim() ||
+                      product.seo_description ||
+                      "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
+
+          <TranslationsPreviewCard
+            translations={product.translations}
+            fields={[
+              { key: "name", label: "Product Name" },
+              { key: "description", label: "Description" },
+              { key: "seo_title", label: t.seoTitleLabel },
+              { key: "seo_description", label: t.seoDescLabel },
+            ]}
+          />
         </div>
       )}
 

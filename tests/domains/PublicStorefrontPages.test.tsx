@@ -210,6 +210,7 @@ describe("PublicStorefrontPages (/catalog, /blog, /lookup & TenantPublicShell)",
 
     const customSidebarPortal = makePortal({
       show_storefront_sidebar: true,
+      translations: { vi: { brand_name: "Tập đoàn Kuro" } },
       storefront_sidebar: [
         { id: "s1", label: "Custom Shop", path: APP_ROUTES.PUBLIC_CATALOG, enabled: true },
         { id: "s2", label: "Hidden Link", path: APP_ROUTES.PUBLIC_BLOG, enabled: false },
@@ -232,6 +233,60 @@ describe("PublicStorefrontPages (/catalog, /blog, /lookup & TenantPublicShell)",
       "aria-current",
       "page"
     );
+
+    fireEvent.click(screen.getByRole("button", { name: /switch language/i }));
+    expect(screen.getByText("Tập đoàn Kuro")).toBeInTheDocument();
+  });
+
+  it("PublicCatalogView clears initialCategory on All Categories and resets page to 1 when sidebar category is clicked", async () => {
+    const portal = makePortal();
+    mockPublicCatalog.mockResolvedValue({ items: [SAMPLE_PRODUCT], total: 36 });
+
+    render(
+      <MemoryRouter initialEntries={["/catalog?category=apparel&page=2"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route
+              path="/catalog"
+              element={
+                <PublicCatalogView
+                  initialPortal={portal}
+                  initialItems={[SAMPLE_PRODUCT]}
+                  initialTotal={36}
+                  initialCategory="apparel"
+                  initialPage={2}
+                />
+              }
+            />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "All Categories" }));
+    await waitFor(() => {
+      expect(mockPublicCatalog).toHaveBeenLastCalledWith(
+        "kuro-group",
+        expect.objectContaining({ category: undefined, page: 1 })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() => {
+      expect(mockPublicCatalog).toHaveBeenLastCalledWith(
+        "kuro-group",
+        expect.objectContaining({ category: undefined, page: 2 })
+      );
+    });
+
+    // Clicking sidebar category link from page 2 resets page to 1
+    fireEvent.click(screen.getByRole("link", { name: "Apparel" }));
+    await waitFor(() => {
+      expect(mockPublicCatalog).toHaveBeenLastCalledWith(
+        "kuro-group",
+        expect.objectContaining({ category: "apparel", page: 1 })
+      );
+    });
   });
 
   it("PublicCatalogView supports category pills, branch filter, search, pagination (12/24/50/100/200), and cart checkout", async () => {
@@ -414,7 +469,7 @@ describe("PublicStorefrontPages (/catalog, /blog, /lookup & TenantPublicShell)",
     );
 
     const catReq = new Request(
-      "http://kuro-group.localhost:5173/catalog?lang=vi&category=apparel&page=2",
+      "http://kuro-group.localhost:5173/catalog?lang=vi&category=apparel&page=2.9&page_size=24.7",
       {
         headers: { host: "kuro-group.localhost:5173" },
       }
@@ -428,7 +483,7 @@ describe("PublicStorefrontPages (/catalog, /blog, /lookup & TenantPublicShell)",
     });
     expect(mockPublicCatalog).toHaveBeenCalledWith(
       "kuro-group",
-      expect.objectContaining({ lang: "vi", category: "apparel", page: 2 })
+      expect.objectContaining({ lang: "vi", category: "apparel", page: 2, pageSize: 24 })
     );
     expect(
       catalogRouteMeta({ data: catData } as Parameters<typeof catalogRouteMeta>[0])

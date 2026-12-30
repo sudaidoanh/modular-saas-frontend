@@ -1,11 +1,17 @@
 import React from "react";
 import { Plus } from "lucide-react";
+import { PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TrialBalance } from "~/core/schemas";
+import type { JournalEntry, TrialBalance } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 interface AccountingTrialBalancePanelProps {
   data: TrialBalance;
+  journals: JournalEntry[];
+  journalsTotal: number;
+  journalsPage: number;
+  journalsPageSize: number;
   canWrite: boolean;
   description: string;
   debitAccount: string;
@@ -15,11 +21,17 @@ interface AccountingTrialBalancePanelProps {
   onDebitAccountChange: (value: string) => void;
   onCreditAccountChange: (value: string) => void;
   onAmountDollarsChange: (value: string) => void;
+  onJournalsPageChange: (nextPage: number) => void;
+  onJournalsPageSizeChange: (nextSize: number) => void;
   onPostManual: (e: React.FormEvent) => void;
 }
 
 export function AccountingTrialBalancePanel({
   data,
+  journals,
+  journalsTotal,
+  journalsPage,
+  journalsPageSize,
   canWrite,
   description,
   debitAccount,
@@ -29,6 +41,8 @@ export function AccountingTrialBalancePanel({
   onDebitAccountChange,
   onCreditAccountChange,
   onAmountDollarsChange,
+  onJournalsPageChange,
+  onJournalsPageSizeChange,
   onPostManual,
 }: AccountingTrialBalancePanelProps) {
   const { t } = useLocale();
@@ -139,25 +153,43 @@ export function AccountingTrialBalancePanel({
         </form>
       )}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-3 text-sm font-semibold text-stone-900">{t.accountingRecentEntries}</h2>
+      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-sm font-semibold text-stone-900">
+          {t.accountingRecentEntries} ({journalsTotal})
+        </h2>
         <div className="divide-y divide-stone-100 text-xs">
-          {data.recent_entries.map((entry) => (
-            <div key={entry.id} className="flex flex-wrap items-center justify-between py-2.5">
-              <div>
-                <span className="font-mono font-semibold text-stone-900">{entry.entry_number}</span>{" "}
-                <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
-                  {entry.reference_type}
-                </span>{" "}
-                <span className="text-stone-700">{entry.description}</span>
+          {journals.length === 0 ? (
+            <p className="py-4 text-center text-stone-500">—</p>
+          ) : (
+            journals.map((entry) => (
+              <div key={entry.id} className="flex flex-wrap items-center justify-between py-2.5">
+                <div>
+                  <span className="font-mono font-semibold text-stone-900">
+                    {entry.entry_number}
+                  </span>{" "}
+                  <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                    {entry.reference_type}
+                  </span>{" "}
+                  <span className="text-stone-700">{entry.description}</span>
+                </div>
+                <div className="font-mono text-stone-600">
+                  DR {formatMoney(entry.total_debit_cents)} / CR{" "}
+                  {formatMoney(entry.total_credit_cents)}
+                </div>
               </div>
-              <div className="font-mono text-stone-600">
-                DR {formatMoney(entry.total_debit_cents)} / CR{" "}
-                {formatMoney(entry.total_credit_cents)}
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
+
+        <PaginationBar
+          page={journalsPage}
+          pageSize={journalsPageSize}
+          total={journalsTotal}
+          maxPage={PAGINATION_LIMITS.MAX_PAGE}
+          pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+          onPageChange={onJournalsPageChange}
+          onPageSizeChange={onJournalsPageSizeChange}
+        />
       </section>
     </>
   );

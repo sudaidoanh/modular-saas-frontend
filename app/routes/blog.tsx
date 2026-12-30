@@ -14,10 +14,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const locale = readLocaleFromRequest(request);
   const sp = new URL(request.url).searchParams;
   const q = sp.get("q")?.trim() || "";
-  const page = Math.min(PAGINATION_LIMITS.MAX_PAGE, Math.max(1, Number(sp.get("page")) || 1));
+  const rawPage = Number(sp.get("page"));
+  const page = Math.min(
+    PAGINATION_LIMITS.MAX_PAGE,
+    Math.max(1, Number.isFinite(rawPage) ? Math.trunc(rawPage) || 1 : 1)
+  );
+  const rawPageSize = Number(sp.get("page_size"));
   const pageSize = Math.min(
     PAGINATION_LIMITS.MAX_PAGE_SIZE,
-    Math.max(1, Number(sp.get("page_size")) || PAGINATION.STOREFRONT_BLOG_PAGE_SIZE)
+    Math.max(
+      1,
+      Number.isFinite(rawPageSize)
+        ? Math.trunc(rawPageSize) || PAGINATION.STOREFRONT_BLOG_PAGE_SIZE
+        : PAGINATION.STOREFRONT_BLOG_PAGE_SIZE
+    )
   );
   const filters = { q, page, pageSize };
 

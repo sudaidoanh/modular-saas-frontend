@@ -29,11 +29,13 @@ export function AuditOutboxView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [logsPage, setLogsPage] = useState(1);
+  const [logsPageSize, setLogsPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
 
   const [outboxEvents, setOutboxEvents] = useState<OutboxEvent[]>([]);
   const [outboxTotal, setOutboxTotal] = useState(0);
   const [outboxStatusFilter, setOutboxStatusFilter] = useState("");
   const [outboxPage, setOutboxPage] = useState(1);
+  const [outboxPageSize, setOutboxPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [relayBusy, setRelayBusy] = useState(false);
 
   const fetchLogs = useCallback(async () => {
@@ -42,18 +44,18 @@ export function AuditOutboxView() {
       q: searchQuery.trim() || undefined,
       action: actionFilter || undefined,
       page: logsPage,
-      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+      pageSize: logsPageSize,
     });
-  }, [token, canInspect, searchQuery, actionFilter, logsPage]);
+  }, [token, canInspect, searchQuery, actionFilter, logsPage, logsPageSize]);
 
   const fetchOutbox = useCallback(async () => {
     if (!token || !canInspect || !isCompanyWide) return null;
     return auditApi.listOutbox(token, {
       status: outboxStatusFilter || undefined,
       page: outboxPage,
-      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+      pageSize: outboxPageSize,
     });
-  }, [token, canInspect, isCompanyWide, outboxStatusFilter, outboxPage]);
+  }, [token, canInspect, isCompanyWide, outboxStatusFilter, outboxPage, outboxPageSize]);
 
   useEffect(() => {
     if (!isCompanyWide && activeTab === "outbox") {
@@ -174,9 +176,6 @@ export function AuditOutboxView() {
     );
   }
 
-  const logsTotalPages = Math.max(1, Math.ceil(logsTotal / PAGINATION.DEFAULT_PAGE_SIZE));
-  const outboxTotalPages = Math.max(1, Math.ceil(outboxTotal / PAGINATION.DEFAULT_PAGE_SIZE));
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -252,7 +251,7 @@ export function AuditOutboxView() {
           logs={logs}
           logsTotal={logsTotal}
           logsPage={logsPage}
-          logsTotalPages={logsTotalPages}
+          logsPageSize={logsPageSize}
           searchQuery={searchQuery}
           actionFilter={actionFilter}
           onSearchQueryChange={(value) => {
@@ -264,6 +263,10 @@ export function AuditOutboxView() {
             setLogsPage(1);
           }}
           onPageChange={setLogsPage}
+          onPageSizeChange={(nextSize) => {
+            setLogsPageSize(nextSize);
+            setLogsPage(1);
+          }}
         />
       )}
 
@@ -272,7 +275,7 @@ export function AuditOutboxView() {
           outboxEvents={outboxEvents}
           outboxTotal={outboxTotal}
           outboxPage={outboxPage}
-          outboxTotalPages={outboxTotalPages}
+          outboxPageSize={outboxPageSize}
           outboxStatusFilter={outboxStatusFilter}
           relayBusy={relayBusy}
           onStatusFilterChange={(value) => {
@@ -281,6 +284,10 @@ export function AuditOutboxView() {
           }}
           onRelayOutbox={handleRelayOutbox}
           onPageChange={setOutboxPage}
+          onPageSizeChange={(nextSize) => {
+            setOutboxPageSize(nextSize);
+            setOutboxPage(1);
+          }}
         />
       )}
     </div>

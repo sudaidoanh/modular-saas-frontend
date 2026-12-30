@@ -6,14 +6,17 @@ import { useAuth } from "~/core/auth/AuthContext";
 import {
   CRUD_ROUTES,
   CURATED_IMAGES,
+  PAGINATION,
+  PAGINATION_LIMITS,
   PERMISSIONS,
   adminBlogDetailPath,
   adminBlogEditPath,
 } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BlogPost } from "~/core/schemas";
-import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BlogAdminView() {
@@ -23,14 +26,19 @@ export function BlogAdminView() {
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.BLOG_WRITE);
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [totalPosts, setTotalPosts] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [deleteTarget, setDeleteTarget] = useState<BlogPost | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!token) return;
-    setPosts(await blogApi.listAdmin(token));
-  }, [token]);
+    const res = await blogApi.listAdminPaginated(token, { page, pageSize });
+    setPosts(res.items);
+    setTotalPosts(res.total);
+  }, [token, page, pageSize]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -99,9 +107,8 @@ export function BlogAdminView() {
             ) : (
               posts.map((post) => {
                 const isBusy = busyId === post.id;
-                const coverSrc = isSafeAssetUrl(post.cover_image_url)
-                  ? post.cover_image_url.trim()
-                  : CURATED_IMAGES.BLOG_RETAIL;
+                const coverSrc =
+                  resolveAssetUrl(post.cover_image_url) ?? CURATED_IMAGES.BLOG_RETAIL;
 
                 return (
                   <tr key={post.id} data-testid={`blog-row-${post.id}`}>
@@ -180,6 +187,19 @@ export function BlogAdminView() {
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalPosts}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
 
       <ConfirmDangerModal
         open={deleteTarget !== null}

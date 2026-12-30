@@ -7,13 +7,14 @@ import { APP_ROUTES, PERMISSIONS, adminBranchEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 export function BranchDetailView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canManage = dashboard.actor.permissions.includes(PERMISSIONS.BRANCHES_MANAGE);
 
@@ -132,8 +133,14 @@ export function BranchDetailView() {
 
           <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
             <Building2 className="h-6 w-6 text-stone-400" />
-            {branch.name}
+            {branch.translations?.[locale]?.name?.trim() || branch.name}
           </h1>
+
+          {(branch.translations?.[locale]?.description?.trim() || branch.description) && (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
+              {branch.translations?.[locale]?.description?.trim() || branch.description}
+            </p>
+          )}
 
           <dl className="grid gap-4 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
             <div>
@@ -149,7 +156,9 @@ export function BranchDetailView() {
               <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                 Address
               </dt>
-              <dd className="mt-1 text-sm font-medium text-stone-900">{branch.address}</dd>
+              <dd className="mt-1 text-sm font-medium text-stone-900">
+                {branch.translations?.[locale]?.address?.trim() || branch.address}
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
@@ -166,6 +175,15 @@ export function BranchDetailView() {
               <dd className="mt-1 font-mono text-xs text-stone-700">{branch.created_at}</dd>
             </div>
           </dl>
+
+          <TranslationsPreviewCard
+            translations={branch.translations}
+            fields={[
+              { key: "name", label: "Branch Name" },
+              { key: "description", label: t.branchDescriptionLabel },
+              { key: "address", label: "Street Address" },
+            ]}
+          />
         </div>
       )}
 

@@ -6,7 +6,7 @@ import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicBlogDetail } from "~/core/schemas";
-import { isSafeAssetUrl, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
+import { resolveAssetUrl, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
 
 export function BlogDetailView({ detail: initialDetail }: { detail: PublicBlogDetail | null }) {
   const { locale, t } = useLocale();
@@ -64,12 +64,10 @@ export function BlogDetailView({ detail: initialDetail }: { detail: PublicBlogDe
   const displayBody = localizedPost?.content_md?.trim() || post.content_md;
   const localizedBrand = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
-  const safeLogoUrl = isSafeAssetUrl(ui.logo_url) ? ui.logo_url.trim() : null;
+  const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const rawCoverUrl = post.cover_image_url?.trim() || "";
   const safeCoverUrl = rawCoverUrl
-    ? isSafeAssetUrl(rawCoverUrl)
-      ? rawCoverUrl
-      : null
+    ? resolveAssetUrl(rawCoverUrl)
     : resolveBlogCoverImage(null, post.slug, company.industry);
   const publishedDate = post.published_at ? new Date(post.published_at) : null;
   const formattedDate =

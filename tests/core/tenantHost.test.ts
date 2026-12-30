@@ -4,6 +4,7 @@ import {
   formatMoney,
   isSafeAssetUrl,
   isSafeHref,
+  resolveAssetUrl,
   resolveBlogCoverImage,
   resolveProductImage,
 } from "~/core/tenant/tenantHost";
@@ -69,5 +70,17 @@ describe("tenantHost subdomain resolution", () => {
     expect(resolveBlogCoverImage(null, "autumn-lookbook", "fashion")).toBe(
       "/images/blog-retail.svg"
     );
+  });
+
+  it("resolves uploaded /api/... logo URLs against the backend API origin and rejects unsafe URLs", () => {
+    expect(resolveAssetUrl("/images/logo-kuro.svg")).toBe("/images/logo-kuro.svg");
+    expect(resolveAssetUrl("https://cdn.example.com/logo.png")).toBe(
+      "https://cdn.example.com/logo.png"
+    );
+    expect(resolveAssetUrl("/api/public/workspace/logo?company=kuro-group")).toMatch(
+      /^http:\/\/.+\/api\/public\/workspace\/logo\?company=kuro-group$/
+    );
+    expect(resolveAssetUrl("javascript:alert(1)")).toBeNull();
+    expect(resolveAssetUrl("")).toBeNull();
   });
 });

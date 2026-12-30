@@ -1,17 +1,31 @@
+import { PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { StockTransfer } from "~/core/schemas";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 interface InventoryTransferPanelProps {
   transfers: StockTransfer[];
+  total: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
 }
 
-export function InventoryTransferPanel({ transfers }: InventoryTransferPanelProps) {
+export function InventoryTransferPanel({
+  transfers,
+  total,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: InventoryTransferPanelProps) {
   const { t } = useLocale();
 
   return (
     <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-stone-900">
-        {t.inventoryTransfersHistory} ({transfers.length})
+        {t.inventoryTransfersHistory} ({total})
       </h2>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -58,6 +72,16 @@ export function InventoryTransferPanel({ transfers }: InventoryTransferPanelProp
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }

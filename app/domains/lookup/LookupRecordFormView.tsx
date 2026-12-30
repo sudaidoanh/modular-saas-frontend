@@ -5,6 +5,8 @@ import { generateIdempotencyKey, isConflictError, lookupApi } from "~/core/api/d
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { TranslationsMap } from "~/core/schemas";
+import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -26,6 +28,8 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
   const [subjectName, setSubjectName] = useState("");
   const [statusBadge, setStatusBadge] = useState("verified");
   const [summary, setSummary] = useState("");
+  const [description, setDescription] = useState("");
+  const [translations, setTranslations] = useState<TranslationsMap>({});
   const [feeDollars, setFeeDollars] = useState("3.50");
   const [detailsJson, setDetailsJson] = useState(DEFAULT_DETAILS_JSON);
   const [versionLock, setVersionLock] = useState(1);
@@ -55,6 +59,8 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
       setSubjectName(rec.subject_name);
       setStatusBadge(rec.status_badge);
       setSummary(rec.summary);
+      setDescription(rec.description || "");
+      setTranslations(rec.translations ?? {});
       setFeeDollars((rec.query_fee_cents / 100).toFixed(2));
       setDetailsJson(JSON.stringify(rec.details, null, 2));
       setVersionLock(rec.version_lock);
@@ -101,6 +107,8 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
             subject_name: subjectName.trim(),
             status_badge: statusBadge.trim() || "verified",
             summary: summary.trim(),
+            description: description.trim(),
+            translations,
             details: parsedDetails,
             query_fee_cents: feeCents,
           },
@@ -113,6 +121,8 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
           subject_name: subjectName.trim(),
           status_badge: statusBadge.trim(),
           summary: summary.trim(),
+          description: description.trim(),
+          translations,
           query_fee_cents: feeCents,
           details: parsedDetails,
           version_lock: versionLock,
@@ -308,6 +318,26 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
 
           <div>
             <label
+              htmlFor="lookup-description"
+              className="mb-1 block text-xs font-medium text-stone-700"
+            >
+              {t.lookupDescriptionLabel}
+            </label>
+            <textarea
+              id="lookup-description"
+              rows={3}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                resetCreateKey();
+              }}
+              placeholder="Detailed record description"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div>
+            <label
               htmlFor="lookup-details-json"
               className="mb-1 block text-xs font-medium text-stone-700"
             >
@@ -315,7 +345,7 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
             </label>
             <textarea
               id="lookup-details-json"
-              rows={5}
+              rows={4}
               value={detailsJson}
               onChange={(e) => {
                 setDetailsJson(e.target.value);
@@ -325,6 +355,24 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
               className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
             />
           </div>
+
+          <LocalizedFieldsInput
+            value={translations}
+            onChange={(next) => {
+              setTranslations(next);
+              resetCreateKey();
+            }}
+            fields={[
+              { key: "subject_name", label: "Subject Name", placeholder: subjectName },
+              { key: "summary", label: "Summary", placeholder: summary },
+              {
+                key: "description",
+                label: t.lookupDescriptionLabel,
+                multiline: true,
+                placeholder: description,
+              },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
             <Link

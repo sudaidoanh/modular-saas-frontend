@@ -12,6 +12,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockTeamList = vi.fn();
+const mockTeamListPaginated = vi.fn();
 const mockTeamGetById = vi.fn();
 const mockTeamInvite = vi.fn();
 const mockTeamUpdate = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     teamApi: {
       list: (...args: unknown[]) => mockTeamList(...args),
+      listPaginated: (...args: unknown[]) => mockTeamListPaginated(...args),
       getById: (...args: unknown[]) => mockTeamGetById(...args),
       invite: (...args: unknown[]) => mockTeamInvite(...args),
       update: (...args: unknown[]) => mockTeamUpdate(...args),
@@ -179,6 +181,10 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockTeamList.mockResolvedValue(SAMPLE_MEMBERS);
+    mockTeamListPaginated.mockResolvedValue({
+      items: SAMPLE_MEMBERS,
+      total: SAMPLE_MEMBERS.length,
+    });
     mockTeamGetById.mockResolvedValue(SAMPLE_MEMBERS[1]);
     mockTeamInvite.mockResolvedValue({ user_id: "user-new" });
     mockTeamUpdate.mockResolvedValue({ status: "updated" });
@@ -243,7 +249,7 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
 
     await waitFor(() => {
       expect(mockTeamRemove).toHaveBeenCalledWith("test-jwt-token", "user-mgr");
-      expect(mockTeamList).toHaveBeenCalledTimes(2);
+      expect(mockTeamListPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -357,7 +363,7 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
       </MemoryRouter>
     );
 
-    expect(mockTeamList).not.toHaveBeenCalled();
+    expect(mockTeamListPaginated).not.toHaveBeenCalled();
     expect(screen.queryByTestId("invite-member-link")).not.toBeInTheDocument();
     expect(screen.getByText(/read-only/i)).toBeInTheDocument();
 

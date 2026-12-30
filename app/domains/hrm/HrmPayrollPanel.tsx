@@ -1,12 +1,17 @@
 import React from "react";
 import { Play } from "lucide-react";
+import { PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch, PayrollRun } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 interface HrmPayrollPanelProps {
   branches: Branch[];
   payrollRuns: PayrollRun[];
+  total: number;
+  page: number;
+  pageSize: number;
   canWrite: boolean;
   payMonth: string;
   payrollBranchId: string;
@@ -14,12 +19,17 @@ interface HrmPayrollPanelProps {
   payrollNotice: string;
   onPayMonthChange: (value: string) => void;
   onPayrollBranchIdChange: (value: string) => void;
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
   onRunPayroll: (e: React.FormEvent) => void;
 }
 
 export function HrmPayrollPanel({
   branches,
   payrollRuns,
+  total,
+  page,
+  pageSize,
   canWrite,
   payMonth,
   payrollBranchId,
@@ -27,6 +37,8 @@ export function HrmPayrollPanel({
   payrollNotice,
   onPayMonthChange,
   onPayrollBranchIdChange,
+  onPageChange,
+  onPageSizeChange,
   onRunPayroll,
 }: HrmPayrollPanelProps) {
   const { t } = useLocale();
@@ -152,6 +164,16 @@ export function HrmPayrollPanel({
           </tbody>
         </table>
       </div>
+
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </section>
   );
 }

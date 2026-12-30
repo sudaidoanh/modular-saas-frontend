@@ -13,6 +13,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockNavigate = vi.fn();
 const mockListAdmin = vi.fn();
+const mockListAdminPaginated = vi.fn();
 const mockGetPostById = vi.fn();
 const mockCreatePost = vi.fn();
 const mockUpdatePost = vi.fn();
@@ -38,6 +39,7 @@ vi.mock("~/core/api/domainApis", async () => {
     ...actualErrors,
     blogApi: {
       listAdmin: (...args: unknown[]) => mockListAdmin(...args),
+      listAdminPaginated: (...args: unknown[]) => mockListAdminPaginated(...args),
       getPostById: (...args: unknown[]) => mockGetPostById(...args),
       createPost: (...args: unknown[]) => mockCreatePost(...args),
       updatePost: (...args: unknown[]) => mockUpdatePost(...args),
@@ -159,6 +161,10 @@ describe("BlogAdminView & Dedicated Detail/Form Views", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListAdmin.mockResolvedValue(SAMPLE_POSTS);
+    mockListAdminPaginated.mockResolvedValue({
+      items: SAMPLE_POSTS,
+      total: SAMPLE_POSTS.length,
+    });
     mockGetPostById.mockResolvedValue(SAMPLE_POSTS[0]);
     mockCreatePost.mockResolvedValue({ id: "post-new" });
     mockUpdatePost.mockResolvedValue({ status: "updated" });
@@ -175,7 +181,10 @@ describe("BlogAdminView & Dedicated Detail/Form Views", () => {
     );
 
     expect(await screen.findByText("Arabica Harvest 2026")).toBeInTheDocument();
-    expect(container.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+    const tbody = container.querySelector("tbody");
+    expect(tbody).not.toBeNull();
+    expect(tbody?.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+    expect(screen.getByTestId("pagination-bar")).toBeInTheDocument();
 
     const thumb = screen.getByAltText("Arabica Harvest 2026");
     expect(thumb).toHaveAttribute("src", CURATED_IMAGES.BLOG_RETAIL);
@@ -215,7 +224,7 @@ describe("BlogAdminView & Dedicated Detail/Form Views", () => {
 
     await waitFor(() => {
       expect(mockDeletePost).toHaveBeenCalledWith("test-jwt-token", "post-1");
-      expect(mockListAdmin).toHaveBeenCalledTimes(2);
+      expect(mockListAdminPaginated).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -370,7 +379,7 @@ describe("BlogAdminView & Dedicated Detail/Form Views", () => {
       title: "Unsafe Cover Post",
       cover_image_url: "javascript:alert(1)",
     };
-    mockListAdmin.mockResolvedValueOnce([unsafePost]);
+    mockListAdminPaginated.mockResolvedValueOnce({ items: [unsafePost], total: 1 });
 
     const { unmount } = render(
       <MemoryRouter>

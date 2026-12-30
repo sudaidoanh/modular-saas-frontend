@@ -335,7 +335,7 @@ describe("OrdersAdminView & OrderDetailView", () => {
     renderOrdersList();
 
     expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("orders-pagination-next"));
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
     await waitFor(() => {
       expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
         q: undefined,

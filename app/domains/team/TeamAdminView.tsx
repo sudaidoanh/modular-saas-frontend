@@ -3,10 +3,11 @@ import { Link, useOutletContext } from "react-router";
 import { ShieldAlert, UserPlus } from "lucide-react";
 import { authApi, teamApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { CRUD_ROUTES, PERMISSIONS } from "~/core/constants";
+import { CRUD_ROUTES, PAGINATION, PAGINATION_LIMITS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TeamMember } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { TeamMembersTable } from "./TeamMembersTable";
 import { TeamPasswordCard } from "./TeamPasswordCard";
@@ -18,6 +19,9 @@ export function TeamAdminView() {
   const canManageTeam = dashboard.actor.permissions.includes(PERMISSIONS.TEAM_MANAGE);
 
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [totalMembers, setTotalMembers] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<TeamMember | null>(null);
   const [teamError, setTeamError] = useState("");
@@ -37,14 +41,15 @@ export function TeamAdminView() {
   const loadMembers = useCallback(async () => {
     if (!token || !canManageTeam) return;
     setTeamError("");
-    const list = await teamApi.list(token);
+    const res = await teamApi.listPaginated(token, { page, pageSize });
     setMembers(
-      list.map((m) => ({
+      res.items.map((m) => ({
         ...m,
         is_active: m.is_active ?? true,
       }))
     );
-  }, [token, canManageTeam]);
+    setTotalMembers(res.total);
+  }, [token, canManageTeam, page, pageSize]);
 
   useEffect(() => {
     if (!canManageTeam) return;
@@ -134,6 +139,19 @@ export function TeamAdminView() {
             currentUserId={user?.id}
             busyUserId={busyUserId}
             onRequestRevoke={(member) => setRevokeTarget(member)}
+          />
+
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            total={totalMembers}
+            maxPage={PAGINATION_LIMITS.MAX_PAGE}
+            pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+            onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
           />
         </div>
       ) : (

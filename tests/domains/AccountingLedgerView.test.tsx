@@ -15,6 +15,7 @@ const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockTrialBalance = vi.fn();
 const mockFinancialStatements = vi.fn();
+const mockListJournalsPaginated = vi.fn();
 const mockListPeriodLocks = vi.fn();
 const mockLockPeriod = vi.fn();
 const mockUnlockPeriod = vi.fn();
@@ -40,6 +41,7 @@ vi.mock("~/core/api/domainApis", async () => {
     accountingApi: {
       trialBalance: (...args: unknown[]) => mockTrialBalance(...args),
       financialStatements: (...args: unknown[]) => mockFinancialStatements(...args),
+      listJournalsPaginated: (...args: unknown[]) => mockListJournalsPaginated(...args),
       listPeriodLocks: (...args: unknown[]) => mockListPeriodLocks(...args),
       lockPeriod: (...args: unknown[]) => mockLockPeriod(...args),
       unlockPeriod: (...args: unknown[]) => mockUnlockPeriod(...args),
@@ -304,6 +306,10 @@ describe("AccountingLedgerView", () => {
     });
     mockTrialBalance.mockResolvedValue(SAMPLE_TRIAL_BALANCE);
     mockFinancialStatements.mockResolvedValue(SAMPLE_STATEMENTS);
+    mockListJournalsPaginated.mockResolvedValue({
+      items: SAMPLE_TRIAL_BALANCE.recent_entries,
+      total: SAMPLE_TRIAL_BALANCE.recent_entries.length,
+    });
     mockListPeriodLocks.mockResolvedValue(SAMPLE_LOCKS);
     mockLockPeriod.mockResolvedValue({
       id: "lock-2",
@@ -520,6 +526,7 @@ describe("AccountingLedgerView", () => {
     );
     expect(mockTrialBalance).not.toHaveBeenCalled();
     expect(mockFinancialStatements).not.toHaveBeenCalled();
+    expect(mockListJournalsPaginated).not.toHaveBeenCalled();
     expect(mockListPeriodLocks).not.toHaveBeenCalled();
   });
 });

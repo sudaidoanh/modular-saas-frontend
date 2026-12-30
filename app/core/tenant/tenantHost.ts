@@ -4,14 +4,11 @@ export type HostMode = { kind: "hub" } | { kind: "platform" } | { kind: "company
 
 export function detectHostModeFromHost(hostHeader: string | null | undefined): HostMode {
   const raw = (hostHeader || "localhost").split(":")[0].trim().toLowerCase();
-  if (raw === `${SUBDOMAINS.PLATFORM}${SUBDOMAINS.LOCALHOST_SUFFIX}`) {
-    return { kind: "platform" };
-  }
-  if (raw.endsWith(SUBDOMAINS.LOCALHOST_SUFFIX)) {
-    const slug = raw.slice(0, -SUBDOMAINS.LOCALHOST_SUFFIX.length);
-    if (slug && slug !== "www" && !slug.includes(".")) {
-      return { kind: "company", slug };
-    }
+  const suffix = SUBDOMAINS.LOCALHOST_SUFFIX;
+  if (raw === `${SUBDOMAINS.PLATFORM}${suffix}`) return { kind: "platform" };
+  if (raw.endsWith(suffix)) {
+    const slug = raw.slice(0, -suffix.length);
+    if (slug && slug !== "www" && !slug.includes(".")) return { kind: "company", slug };
   }
   return { kind: "hub" };
 }
@@ -24,10 +21,8 @@ export function detectBrowserHostMode(): HostMode {
 
 function getOriginParts(): { protocol: string; port: string } {
   if (typeof window === "undefined") return { protocol: "http:", port: SUBDOMAINS.DEFAULT_PORT };
-  return {
-    protocol: window.location.protocol,
-    port: window.location.port ? `:${window.location.port}` : "",
-  };
+  const { protocol, port } = window.location;
+  return { protocol, port: port ? `:${port}` : "" };
 }
 
 function appendHandoff(url: string, token: string | null): string {
@@ -64,21 +59,14 @@ function stripControlChars(value: string): string {
 export function resolveRequestOrigin(request: Request): string {
   const url = new URL(request.url);
   const rawProto = request.headers.get("x-forwarded-proto");
-  const candidateProto = rawProto
+  const cProto = rawProto
     ? stripControlChars(rawProto.split(",")[0]).trim().replace(/:+$/, "").toLowerCase()
     : "";
-  const fallbackProto = url.protocol.replace(/:+$/, "").toLowerCase();
   const safeProto =
-    candidateProto === "http" || candidateProto === "https"
-      ? candidateProto
-      : fallbackProto === "https"
-        ? "https"
-        : "http";
-
+    cProto === "http" || cProto === "https" ? cProto : url.protocol === "https:" ? "https" : "http";
   const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const candidateHost = rawHost ? stripControlChars(rawHost.split(",")[0]).trim() : "";
-  const safeHost = candidateHost && !/[\s/@\\]/.test(candidateHost) ? candidateHost : url.host;
-  return `${safeProto}://${safeHost}`;
+  const cHost = rawHost ? stripControlChars(rawHost.split(",")[0]).trim() : "";
+  return `${safeProto}://${cHost && !/[\s/@\\]/.test(cHost) ? cHost : url.host}`;
 }
 
 export function formatMoney(cents: number, currency = "USD", locale = "en-US"): string {
@@ -101,7 +89,7 @@ function isValidHttpUrl(trimmed: string): boolean {
   }
 }
 
-/** Allow local `/images/...` assets and `http(s)://` URLs; reject javascript:, data:, vbscript:, //evil.com. */
+/** Allow local `/images/...`, logo API path, and `http(s)://` URLs. */
 export function isSafeAssetUrl(url: string | null | undefined): url is string {
   if (!url) return false;
   const trimmed = url.trim();
@@ -109,13 +97,23 @@ export function isSafeAssetUrl(url: string | null | undefined): url is string {
   if (trimmed.startsWith("/images/")) {
     return SAFE_LOCAL_IMAGE_RE.test(trimmed) && !trimmed.includes("..") && !trimmed.includes("//");
   }
-  if (
-    trimmed === API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO ||
-    trimmed.startsWith(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?`)
-  ) {
+  const logoEp = API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO;
+  if (trimmed === logoEp || trimmed.startsWith(`${logoEp}?`)) {
     return !trimmed.includes("..") && !trimmed.includes("//") && !trimmed.includes("\\");
   }
   return isValidHttpUrl(trimmed);
+}
+
+/** Resolve safe asset URL, prefixing `/api/...` paths with the backend API origin. */
+export function resolveAssetUrl(url: string | null | undefined): string | null {
+  if (!isSafeAssetUrl(url)) return null;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("/api/")) return trimmed;
+  const base =
+    typeof window === "undefined"
+      ? process.env.INTERNAL_API_BASE || process.env.VITE_API_BASE || "http://127.0.0.1:8000"
+      : import.meta.env.VITE_API_BASE || "http://localhost:8000";
+  return `${base.replace(/\/+$/, "")}${trimmed}`;
 }
 
 /** Allow `#anchor`, single-slash `/path`, and `http(s)://` links; block javascript:, data:, vbscript:, //evil.com. */
@@ -128,13 +126,13 @@ export function isSafeHref(href: string | null | undefined): href is string {
   return isValidHttpUrl(trimmed);
 }
 
-/** Resolve a product's safe image URL or choose a curated SVG matching its SKU/category. */
 export function resolveProductImage(
   imageUrl: string | null | undefined,
   sku?: string,
   categorySlug?: string | null
 ): string {
-  if (isSafeAssetUrl(imageUrl)) return imageUrl.trim();
+  const safe = resolveAssetUrl(imageUrl);
+  if (safe) return safe;
   const hint = `${sku || ""} ${categorySlug || ""}`.toLowerCase();
   if (TOTE_HINT_RE.test(hint)) return CURATED_IMAGES.PRODUCT_TOTE;
   if (DAC_HINT_RE.test(hint)) return CURATED_IMAGES.PRODUCT_DAC;
@@ -142,15 +140,16 @@ export function resolveProductImage(
   return CURATED_IMAGES.PRODUCT_COAT;
 }
 
-/** Resolve a blog post's safe cover URL or choose a curated editorial SVG. */
 export function resolveBlogCoverImage(
   coverImageUrl: string | null | undefined,
   slug?: string,
   industry?: string
 ): string {
-  if (isSafeAssetUrl(coverImageUrl)) return coverImageUrl.trim();
-  const hint = `${slug || ""} ${industry || ""}`.toLowerCase();
-  return HARDWARE_HINT_RE.test(hint) ? CURATED_IMAGES.BLOG_HARDWARE : CURATED_IMAGES.BLOG_RETAIL;
+  const safe = resolveAssetUrl(coverImageUrl);
+  if (safe) return safe;
+  return HARDWARE_HINT_RE.test(`${slug || ""} ${industry || ""}`.toLowerCase())
+    ? CURATED_IMAGES.BLOG_HARDWARE
+    : CURATED_IMAGES.BLOG_RETAIL;
 }
 
 export function readLocaleFromRequest(request: Request): "en" | "vi" {
@@ -172,8 +171,6 @@ export function readLocaleFromRequest(request: Request): "en" | "vi" {
     })
     .filter((x) => x.tag && Number.isFinite(x.q) && x.q > 0)
     .sort((a, b) => b.q - a.q);
-  const match = ranked.find(
-    ({ tag }) => tag === "vi" || tag.startsWith("vi-") || tag === "en" || tag.startsWith("en-")
-  );
-  return match && (match.tag === "vi" || match.tag.startsWith("vi-")) ? "vi" : "en";
+  const match = ranked.find(({ tag }) => /^(?:vi|en)(?:-|$)/.test(tag));
+  return match && match.tag.startsWith("vi") ? "vi" : "en";
 }

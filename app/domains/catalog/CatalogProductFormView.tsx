@@ -5,8 +5,10 @@ import { commerceApi, generateIdempotencyKey, isConflictError } from "~/core/api
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, CURATED_IMAGES, PRODUCT_IMAGE_PRESETS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { Category } from "~/core/schemas";
+import type { Category, TranslationsMap } from "~/core/schemas";
 import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { ImageUrlField } from "~/core/ui/ImageUrlField";
+import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -25,6 +27,9 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDescription, setSeoDescription] = useState("");
+  const [translations, setTranslations] = useState<TranslationsMap>({});
   const [imageUrl, setImageUrl] = useState<string>(CURATED_IMAGES.PRODUCT_COAT);
   const [branchId, setBranchId] = useState(dashboard.branches[0]?.id || "");
   const [categoryId, setCategoryId] = useState("");
@@ -60,6 +65,9 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
         setSku(prod.sku);
         setName(prod.name);
         setDescription(prod.description || "");
+        setSeoTitle(prod.seo_title || "");
+        setSeoDescription(prod.seo_description || "");
+        setTranslations(prod.translations ?? {});
         setImageUrl(prod.image_url || "");
         setBranchId(prod.branch_id ?? "");
         setCategoryId(prod.category_id ?? "");
@@ -96,6 +104,9 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
       sku: sku.trim(),
       name: name.trim(),
       description: description.trim(),
+      seo_title: seoTitle.trim() || null,
+      seo_description: seoDescription.trim() || null,
+      translations,
       image_url: trimmedImageUrl || null,
       branch_id: branchId || null,
       category_id: categoryId || null,
@@ -125,6 +136,13 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
       setSaving(false);
     }
   }
+
+  const bind =
+    (setter: (v: string) => void) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      setter(e.target.value);
+      resetCreateKey();
+    };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -178,10 +196,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               <input
                 id="product-sku"
                 value={sku}
-                onChange={(e) => {
-                  setSku(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setSku)}
                 placeholder="SKU-001"
                 required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
@@ -198,10 +213,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               <input
                 id="product-name"
                 value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setName)}
                 placeholder="Single Origin Reserve"
                 required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
@@ -219,77 +231,28 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
                 id="product-description"
                 rows={3}
                 value={description}
-                onChange={(e) => {
-                  setDescription(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setDescription)}
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="product-image-url"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.imageUrlLabel}
-              </label>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <img
-                  src={isSafeAssetUrl(imageUrl) ? imageUrl.trim() : CURATED_IMAGES.PRODUCT_COAT}
-                  alt={name || "Product preview"}
-                  data-testid="product-image-preview"
-                  className="h-20 w-20 shrink-0 rounded-lg border border-stone-200 bg-stone-50 object-cover"
-                />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <input
-                    id="product-image-url"
-                    type="text"
-                    value={imageUrl}
-                    aria-invalid={Boolean(imageUrlError)}
-                    onChange={(e) => {
-                      setImageUrl(e.target.value);
-                      setImageUrlError("");
-                      resetCreateKey();
-                    }}
-                    placeholder="/images/product-coat.svg"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
-                  />
-                  {imageUrlError && (
-                    <p
-                      role="alert"
-                      data-testid="product-image-url-error"
-                      className="text-xs font-medium text-red-600"
-                    >
-                      {imageUrlError}
-                    </p>
-                  )}
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-stone-500">{t.imagePresetLabel}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {PRODUCT_IMAGE_PRESETS.map((preset) => (
-                        <button
-                          key={preset.url}
-                          type="button"
-                          onClick={() => {
-                            setImageUrl(preset.url);
-                            setImageUrlError("");
-                            resetCreateKey();
-                          }}
-                          className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                            imageUrl === preset.url
-                              ? "border-teal-600 bg-teal-50 text-teal-800"
-                              : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ImageUrlField
+              inputId="product-image-url"
+              label={t.imageUrlLabel}
+              value={imageUrl}
+              fallbackUrl={CURATED_IMAGES.PRODUCT_COAT}
+              placeholder="/images/product-coat.svg"
+              alt={name || "Product preview"}
+              previewTestId="product-image-preview"
+              errorTestId="product-image-url-error"
+              error={imageUrlError}
+              presets={PRODUCT_IMAGE_PRESETS}
+              onChange={(nextUrl) => {
+                setImageUrl(nextUrl);
+                setImageUrlError("");
+                resetCreateKey();
+              }}
+            />
 
             <div>
               <label
@@ -301,10 +264,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               <select
                 id="product-branch"
                 value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setBranchId)}
                 className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
               >
                 <option value="">{t.allBranches}</option>
@@ -326,10 +286,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
               <select
                 id="product-category"
                 value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setCategoryId)}
                 className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
               >
                 <option value="">No category</option>
@@ -354,10 +311,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
                 step="0.01"
                 min="0"
                 value={priceDollars}
-                onChange={(e) => {
-                  setPriceDollars(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setPriceDollars)}
                 required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
               />
@@ -376,15 +330,63 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
                 min="0"
                 step="1"
                 value={stockQty}
-                onChange={(e) => {
-                  setStockQty(e.target.value);
-                  resetCreateKey();
-                }}
+                onChange={bind(setStockQty)}
                 required
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="product-seo-title"
+                className="mb-1 block text-xs font-medium text-stone-700"
+              >
+                {t.seoTitleLabel}
+              </label>
+              <input
+                id="product-seo-title"
+                value={seoTitle}
+                onChange={bind(setSeoTitle)}
+                placeholder="Optional SEO title"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="product-seo-description"
+                className="mb-1 block text-xs font-medium text-stone-700"
+              >
+                {t.seoDescLabel}
+              </label>
+              <input
+                id="product-seo-description"
+                value={seoDescription}
+                onChange={bind(setSeoDescription)}
+                placeholder="Optional SEO description"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              />
+            </div>
           </div>
+
+          <LocalizedFieldsInput
+            value={translations}
+            onChange={(next) => {
+              setTranslations(next);
+              resetCreateKey();
+            }}
+            fields={[
+              { key: "name", label: "Product Name", placeholder: name },
+              {
+                key: "description",
+                label: "Description",
+                multiline: true,
+                placeholder: description,
+              },
+              { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
+              { key: "seo_description", label: t.seoDescLabel, placeholder: seoDescription },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
             <Link

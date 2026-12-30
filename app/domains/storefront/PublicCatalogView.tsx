@@ -39,6 +39,9 @@ export function PublicCatalogView({
   const [items, setItems] = useState<Product[]>(initialItems);
   const [total, setTotal] = useState<number>(initialTotal);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [activeCategory, setActiveCategory] = useState(
+    () => searchParams.get("category") ?? initialCategory
+  );
   const [branchId, setBranchId] = useState(initialBranchId);
   const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -50,10 +53,26 @@ export function PublicCatalogView({
   const [customerEmail, setCustomerEmail] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
 
-  const activeCategory = searchParams.get("category") ?? initialCategory;
+  const searchParamsKey = searchParams.toString();
   const companySlug = portal?.company.slug || initialPortal?.company.slug;
   const mountedRef = useRef(false);
+  const paramsSyncedRef = useRef(false);
   const loadedLocaleRef = useRef<string>(locale);
+
+  useEffect(() => {
+    if (!paramsSyncedRef.current) {
+      paramsSyncedRef.current = true;
+      return;
+    }
+    const urlCategory = new URLSearchParams(searchParamsKey).get("category") || "";
+    setActiveCategory((prev) => {
+      if (prev !== urlCategory) {
+        setPage(1);
+        return urlCategory;
+      }
+      return prev;
+    });
+  }, [searchParamsKey]);
 
   useEffect(() => {
     if (!mountedRef.current) {
@@ -113,11 +132,12 @@ export function PublicCatalogView({
   );
 
   function selectCategory(slug: string) {
+    setActiveCategory(slug);
+    setPage(1);
     const next = new URLSearchParams(searchParams);
     if (slug) next.set("category", slug);
     else next.delete("category");
     setSearchParams(next, { replace: true });
-    setPage(1);
   }
 
   function addToCart(p: Product) {

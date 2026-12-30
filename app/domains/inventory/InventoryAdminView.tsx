@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router";
 import { ArrowLeftRight, RefreshCw, Warehouse } from "lucide-react";
 import { inventoryApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { CRUD_ROUTES, PERMISSIONS } from "~/core/constants";
+import { CRUD_ROUTES, PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BranchInventory, StockTransfer } from "~/core/schemas";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
@@ -17,28 +17,53 @@ export function InventoryAdminView() {
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.CATALOG_WRITE);
 
   const [selectedBranchId, setSelectedBranchId] = useState("");
+  const [filterQuery, setFilterQuery] = useState("");
+  const [stockPage, setStockPage] = useState(1);
+  const [stockPageSize, setStockPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
+  const [stockTotal, setStockTotal] = useState(0);
+  const [transferPage, setTransferPage] = useState(1);
+  const [transferPageSize, setTransferPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
+  const [transferTotal, setTransferTotal] = useState(0);
   const [inventory, setInventory] = useState<BranchInventory[]>([]);
   const [transfers, setTransfers] = useState<StockTransfer[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
+  const loadStock = useCallback(async () => {
     if (!token) return;
     setError("");
-    const [invRows, transferRows] = await Promise.all([
-      selectedBranchId
-        ? inventoryApi.list(token, { branchId: selectedBranchId })
-        : inventoryApi.list(token),
-      selectedBranchId
-        ? inventoryApi.listTransfers(token, selectedBranchId)
-        : inventoryApi.listTransfers(token),
-    ]);
-    setInventory(invRows);
-    setTransfers(transferRows);
-  }, [token, selectedBranchId]);
+    const res = await inventoryApi.listStockPaginated(token, {
+      branchId: selectedBranchId || undefined,
+      q: filterQuery.trim() || undefined,
+      page: stockPage,
+      pageSize: stockPageSize,
+    });
+    setInventory(res.items);
+    setStockTotal(res.total);
+  }, [token, selectedBranchId, filterQuery, stockPage, stockPageSize]);
+
+  const loadTransfers = useCallback(async () => {
+    if (!token) return;
+    setError("");
+    const res = await inventoryApi.listTransfersPaginated(token, {
+      branchId: selectedBranchId || undefined,
+      page: transferPage,
+      pageSize: transferPageSize,
+    });
+    setTransfers(res.items);
+    setTransferTotal(res.total);
+  }, [token, selectedBranchId, transferPage, transferPageSize]);
+
+  const load = useCallback(async () => {
+    await Promise.all([loadStock(), loadTransfers()]);
+  }, [loadStock, loadTransfers]);
 
   useEffect(() => {
-    load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [load]);
+    loadStock().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+  }, [loadStock]);
+
+  useEffect(() => {
+    loadTransfers().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+  }, [loadTransfers]);
 
   return (
     <div className="space-y-6">
@@ -56,7 +81,11 @@ export function InventoryAdminView() {
             aria-label={t.branchLabel}
             data-testid="inventory-branch-filter"
             value={selectedBranchId}
-            onChange={(e) => setSelectedBranchId(e.target.value)}
+            onChange={(e) => {
+              setSelectedBranchId(e.target.value);
+              setStockPage(1);
+              setTransferPage(1);
+            }}
             className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
           >
             <option value="">{t.allBranches}</option>
@@ -96,8 +125,34 @@ export function InventoryAdminView() {
         </div>
       )}
 
-      <InventoryStockPanel inventory={inventory} canWrite={canWrite} />
-      <InventoryTransferPanel transfers={transfers} />
+      <InventoryStockPanel
+        inventory={inventory}
+        total={stockTotal}
+        page={stockPage}
+        pageSize={stockPageSize}
+        filterQuery={filterQuery}
+        canWrite={canWrite}
+        onFilterChange={(value) => {
+          setFilterQuery(value);
+          setStockPage(1);
+        }}
+        onPageChange={setStockPage}
+        onPageSizeChange={(nextSize) => {
+          setStockPageSize(nextSize);
+          setStockPage(1);
+        }}
+      />
+      <InventoryTransferPanel
+        transfers={transfers}
+        total={transferTotal}
+        page={transferPage}
+        pageSize={transferPageSize}
+        onPageChange={setTransferPage}
+        onPageSizeChange={(nextSize) => {
+          setTransferPageSize(nextSize);
+          setTransferPage(1);
+        }}
+      />
     </div>
   );
 }

@@ -2,23 +2,26 @@ import { Link } from "react-router";
 import { Eye, Pencil, Search, Trash2 } from "lucide-react";
 import {
   CURATED_IMAGES,
-  PAGINATION,
+  PAGINATION_LIMITS,
   adminCatalogDetailPath,
   adminCatalogEditPath,
 } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Product } from "~/core/schemas";
-import { formatMoney, isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveAssetUrl } from "~/core/tenant/tenantHost";
+import { PaginationBar } from "~/core/ui/PaginationBar";
 
 interface CatalogProductsPanelProps {
   products: Product[];
   totalProducts: number;
   searchQuery: string;
   page: number;
+  pageSize: number;
   canWrite: boolean;
   hasToken: boolean;
   onSearchChange: (value: string) => void;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextSize: number) => void;
   onRequestDeleteProduct: (product: Product) => void;
 }
 
@@ -27,14 +30,15 @@ export function CatalogProductsPanel({
   totalProducts,
   searchQuery,
   page,
+  pageSize,
   canWrite,
   hasToken,
   onSearchChange,
   onPageChange,
+  onPageSizeChange,
   onRequestDeleteProduct,
 }: CatalogProductsPanelProps) {
   const { t } = useLocale();
-  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGINATION.DEFAULT_PAGE_SIZE));
 
   return (
     <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
@@ -81,11 +85,7 @@ export function CatalogProductsPanel({
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={
-                          isSafeAssetUrl(product.image_url)
-                            ? product.image_url.trim()
-                            : CURATED_IMAGES.PRODUCT_COAT
-                        }
+                        src={resolveAssetUrl(product.image_url) ?? CURATED_IMAGES.PRODUCT_COAT}
                         alt={product.name}
                         className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 bg-stone-50 object-cover"
                       />
@@ -152,31 +152,15 @@ export function CatalogProductsPanel({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs text-stone-600">
-        <span data-testid="catalog-pagination-summary" className="font-mono text-[11px]">
-          {t.paginationTotal}: {totalProducts} · {page} / {totalPages}
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="catalog-pagination-prev"
-            disabled={page <= 1}
-            onClick={() => onPageChange(Math.max(1, page - 1))}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-          >
-            {t.paginationPrev}
-          </button>
-          <button
-            type="button"
-            data-testid="catalog-pagination-next"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-          >
-            {t.paginationNext}
-          </button>
-        </div>
-      </div>
+      <PaginationBar
+        page={page}
+        pageSize={pageSize}
+        total={totalProducts}
+        maxPage={PAGINATION_LIMITS.MAX_PAGE}
+        pageSizeOptions={PAGINATION_LIMITS.PAGE_SIZE_OPTIONS}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }
