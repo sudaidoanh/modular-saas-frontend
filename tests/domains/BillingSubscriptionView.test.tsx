@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { CompanyBilling, DashboardResponse } from "~/core/schemas";

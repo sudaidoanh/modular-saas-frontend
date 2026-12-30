@@ -1,5 +1,16 @@
-import React from "react";
-import { Link, NavLink } from "react-router";
+import { Link, useLocation } from "react-router";
+import {
+  ActionIcon,
+  Badge,
+  Box,
+  Button,
+  Group,
+  NavLink as MantineNavLink,
+  Paper,
+  ScrollArea,
+  Stack,
+  Text,
+} from "@mantine/core";
 import {
   BookOpen,
   Building2,
@@ -8,6 +19,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Layers,
+  type LucideIcon,
   MessageSquare,
   Package,
   Palette,
@@ -38,86 +50,37 @@ export interface AdminSidebarItem {
   enabled: boolean;
 }
 
-const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
-  dashboard: <LayoutDashboard className="h-4 w-4 shrink-0" />,
-  branches: <Building2 className="h-4 w-4 shrink-0" />,
-  team: <UserCog className="h-4 w-4 shrink-0" />,
-  billing: <Receipt className="h-4 w-4 shrink-0" />,
-  catalog: <Package className="h-4 w-4 shrink-0" />,
-  inventory: <Warehouse className="h-4 w-4 shrink-0" />,
-  orders: <ShoppingCart className="h-4 w-4 shrink-0" />,
-  accounting: <Scale className="h-4 w-4 shrink-0" />,
-  hrm: <Users className="h-4 w-4 shrink-0" />,
-  lookup: <SearchCheck className="h-4 w-4 shrink-0" />,
-  blog: <BookOpen className="h-4 w-4 shrink-0" />,
-  builder: <Palette className="h-4 w-4 shrink-0" />,
-  jobs: <FileSpreadsheet className="h-4 w-4 shrink-0" />,
-  isolation: <ShieldCheck className="h-4 w-4 shrink-0" />,
-  audit: <ScrollText className="h-4 w-4 shrink-0" />,
-  messages: <MessageSquare className="h-4 w-4 shrink-0" />,
-  maintenance: <Wrench className="h-4 w-4 shrink-0" />,
+type ItemMeta = [LucideIcon, keyof TranslationDictionary, string?];
+
+const SIDEBAR_META: Record<string, ItemMeta> = {
+  dashboard: [LayoutDashboard, "sidebarDashboard"],
+  branches: [Building2, "sidebarBranches"],
+  team: [UserCog, "sidebarTeam"],
+  billing: [Receipt, "sidebarBilling"],
+  catalog: [Package, "sidebarCatalog", MODULE_KEYS.COMMERCE],
+  inventory: [Warehouse, "sidebarInventory", MODULE_KEYS.INVENTORY],
+  orders: [ShoppingCart, "sidebarOrders", MODULE_KEYS.COMMERCE],
+  accounting: [Scale, "sidebarAccounting", MODULE_KEYS.ACCOUNTING],
+  hrm: [Users, "sidebarHrm", MODULE_KEYS.HRM],
+  lookup: [SearchCheck, "sidebarLookup", MODULE_KEYS.LOOKUP],
+  blog: [BookOpen, "sidebarBlog", MODULE_KEYS.BLOG],
+  builder: [Palette, "sidebarBuilder"],
+  jobs: [FileSpreadsheet, "sidebarJobs", MODULE_KEYS.ASYNC_JOBS],
+  isolation: [ShieldCheck, "sidebarIsolation"],
+  audit: [ScrollText, "sidebarAudit"],
+  messages: [MessageSquare, "sidebarMessages"],
+  maintenance: [Wrench, "sidebarMaintenance"],
 };
 
-const SIDEBAR_MODULE_GATE: Record<string, string> = {
-  catalog: MODULE_KEYS.COMMERCE,
-  inventory: MODULE_KEYS.INVENTORY,
-  orders: MODULE_KEYS.COMMERCE,
-  accounting: MODULE_KEYS.ACCOUNTING,
-  hrm: MODULE_KEYS.HRM,
-  lookup: MODULE_KEYS.LOOKUP,
-  blog: MODULE_KEYS.BLOG,
-  jobs: MODULE_KEYS.ASYNC_JOBS,
-};
-
-const SIDEBAR_LABEL_KEY_BY_ID: Record<string, keyof TranslationDictionary> = {
-  dashboard: "sidebarDashboard",
-  branches: "sidebarBranches",
-  team: "sidebarTeam",
-  billing: "sidebarBilling",
-  catalog: "sidebarCatalog",
-  inventory: "sidebarInventory",
-  orders: "sidebarOrders",
-  accounting: "sidebarAccounting",
-  hrm: "sidebarHrm",
-  lookup: "sidebarLookup",
-  blog: "sidebarBlog",
-  builder: "sidebarBuilder",
-  jobs: "sidebarJobs",
-  isolation: "sidebarIsolation",
-  audit: "sidebarAudit",
-  messages: "sidebarMessages",
-  maintenance: "sidebarMaintenance",
-};
-
-const SIDEBAR_GROUPS: readonly {
-  key: string;
-  labelKey: keyof TranslationDictionary;
-  itemIds: readonly string[];
-}[] = [
-  {
-    key: "core",
-    labelKey: "sidebarGroupCore",
-    itemIds: ["dashboard", "branches", "team", "builder"],
-  },
-  {
-    key: "collaboration",
-    labelKey: "sidebarGroupCollaboration",
-    itemIds: ["messages"],
-  },
-  { key: "billing", labelKey: "sidebarGroupBilling", itemIds: ["billing"] },
-  {
-    key: "commerce",
-    labelKey: "sidebarGroupCommerce",
-    itemIds: ["catalog", "inventory", "orders"],
-  },
-  { key: "accounting", labelKey: "sidebarGroupAccounting", itemIds: ["accounting"] },
-  { key: "hrm", labelKey: "sidebarGroupHrm", itemIds: ["hrm"] },
-  { key: "content", labelKey: "sidebarGroupContent", itemIds: ["blog", "lookup"] },
-  {
-    key: "ops",
-    labelKey: "sidebarGroupOps",
-    itemIds: ["jobs", "audit", "isolation", "maintenance"],
-  },
+const SIDEBAR_GROUPS: readonly [string, keyof TranslationDictionary, readonly string[]][] = [
+  ["core", "sidebarGroupCore", ["dashboard", "branches", "team", "builder"]],
+  ["collaboration", "sidebarGroupCollaboration", ["messages"]],
+  ["billing", "sidebarGroupBilling", ["billing"]],
+  ["commerce", "sidebarGroupCommerce", ["catalog", "inventory", "orders"]],
+  ["accounting", "sidebarGroupAccounting", ["accounting"]],
+  ["hrm", "sidebarGroupHrm", ["hrm"]],
+  ["content", "sidebarGroupContent", ["blog", "lookup"]],
+  ["ops", "sidebarGroupOps", ["jobs", "audit", "isolation", "maintenance"]],
 ];
 
 interface AdminSidebarContentProps {
@@ -142,6 +105,7 @@ export function AdminSidebarContent({
   onClose,
 }: AdminSidebarContentProps) {
   const { locale, t } = useLocale();
+  const location = useLocation();
   const ui = dashboard.ui_config;
   const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
@@ -151,21 +115,19 @@ export function AdminSidebarContent({
   let planRetention: RetentionNotice | undefined;
   for (const notice of dashboard.retention_notices ?? []) {
     if (notice.status !== "pending_deletion") continue;
-    if (notice.scope === "module") {
-      retentionByModule.set(notice.target_code, notice);
-    } else if (notice.scope === "plan") {
-      planRetention = notice;
-    }
+    if (notice.scope === "module") retentionByModule.set(notice.target_code, notice);
+    else if (notice.scope === "plan") planRetention = notice;
   }
 
-  const assignedIds = new Set(SIDEBAR_GROUPS.flatMap((g) => g.itemIds));
+  const assignedIds = new Set(SIDEBAR_GROUPS.flatMap(([, , ids]) => ids));
   const extraItems = sidebarItems.filter((item) => !assignedIds.has(item.id));
+  const borderStyle = { borderColor: "var(--mantine-color-default-border)" };
 
   return (
     <>
-      <div className="shrink-0 border-b border-stone-200 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+      <Box p="md" className="shrink-0 border-b" style={borderStyle}>
+        <Group justify="space-between" gap="xs" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
             {safeLogoUrl ? (
               <img
                 src={safeLogoUrl}
@@ -180,130 +142,154 @@ export function AdminSidebarContent({
                 style={{ backgroundColor: accent }}
               />
             )}
-            <span className="truncate text-sm font-bold text-stone-900">{displayBrandName}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+            <Text size="sm" fw={700} truncate>
+              {displayBrandName}
+            </Text>
+          </Group>
+          <Group gap={6} className="shrink-0">
             {!onClose && <LanguageSwitcher />}
             {onClose && (
-              <button
+              <ActionIcon
                 type="button"
+                variant="default"
+                size="md"
+                radius="md"
                 onClick={onClose}
                 aria-label={t.mobileCloseNav}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </ActionIcon>
             )}
-          </div>
-        </div>
-        <p className="mt-1 truncate font-mono text-[11px] text-stone-500">
+          </Group>
+        </Group>
+        <Text size="11px" c="dimmed" ff="monospace" truncate mt={6}>
           {dashboard.company.slug}.localhost · plan={dashboard.company.plan_code}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-700">
-            <Database className="h-3 w-3 shrink-0" /> {dashboard.company.schema_name}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded bg-teal-50 px-2 py-0.5 font-mono text-[10px] text-teal-800">
-            <Cloud className="h-3 w-3 shrink-0" /> {dashboard.cloud.provider}
-          </span>
-        </div>
-      </div>
+        </Text>
+        <Group gap={6} mt="xs" wrap="wrap">
+          <Badge
+            size="xs"
+            variant="light"
+            color="gray"
+            ff="monospace"
+            leftSection={<Database className="h-3 w-3" />}
+          >
+            {dashboard.company.schema_name}
+          </Badge>
+          <Badge
+            size="xs"
+            variant="light"
+            color="teal"
+            ff="monospace"
+            leftSection={<Cloud className="h-3 w-3" />}
+          >
+            {dashboard.cloud.provider}
+          </Badge>
+        </Group>
+      </Box>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3">
-        {SIDEBAR_GROUPS.map((group) => {
-          const groupItems = group.itemIds
-            .map((id) => itemsById.get(id))
-            .filter((item): item is AdminSidebarItem => Boolean(item));
-          if (group.key === "core" && extraItems.length > 0) {
-            groupItems.push(...extraItems);
-          }
-          if (groupItems.length === 0) return null;
+      <ScrollArea className="flex-1" p="xs">
+        <Stack component="nav" gap="md">
+          {SIDEBAR_GROUPS.map(([groupKey, labelKey, itemIds]) => {
+            const groupItems = itemIds
+              .map((id) => itemsById.get(id))
+              .filter((item): item is AdminSidebarItem => Boolean(item));
+            if (groupKey === "core" && extraItems.length > 0) groupItems.push(...extraItems);
+            if (groupItems.length === 0) return null;
 
-          return (
-            <div
-              key={group.key}
-              data-testid={`admin-sidebar-group-${group.key}`}
-              className="space-y-1"
-            >
-              <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                {t[group.labelKey]}
-              </p>
-              {groupItems.map((item) => {
-                const reqMod = SIDEBAR_MODULE_GATE[item.id];
-                const retentionNotice = reqMod
-                  ? retentionByModule.get(reqMod)
-                  : item.id === "billing"
-                    ? planRetention
-                    : undefined;
-                const locked = reqMod ? !enabledModules.has(reqMod) : false;
-                const labelKey = SIDEBAR_LABEL_KEY_BY_ID[item.id];
-                const localizedLabel = labelKey ? t[labelKey] : item.label;
+            return (
+              <Stack key={groupKey} gap={2} data-testid={`admin-sidebar-group-${groupKey}`}>
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed" px="sm" pb={2}>
+                  {t[labelKey]}
+                </Text>
+                {groupItems.map((item) => {
+                  const [IconComp, itemLabelKey, reqMod] = SIDEBAR_META[item.id] ?? [Layers];
+                  const retentionNotice = reqMod
+                    ? retentionByModule.get(reqMod)
+                    : item.id === "billing"
+                      ? planRetention
+                      : undefined;
+                  const locked = reqMod ? !enabledModules.has(reqMod) : false;
+                  const localizedLabel = itemLabelKey ? t[itemLabelKey] : item.label;
+                  const isActive =
+                    item.path === APP_ROUTES.ADMIN
+                      ? location.pathname === item.path
+                      : location.pathname === item.path ||
+                        location.pathname.startsWith(`${item.path}/`);
+                  const badge = retentionNotice ? (
+                    <Badge
+                      size="xs"
+                      color="red"
+                      variant="light"
+                      ff="monospace"
+                      data-testid={`sidebar-retention-badge-${item.id}`}
+                    >
+                      {retentionNotice.days_remaining}d
+                    </Badge>
+                  ) : locked ? (
+                    <Badge size="xs" color="yellow" variant="light" ff="monospace">
+                      {t.moduleLockedBadge}
+                    </Badge>
+                  ) : undefined;
 
-                return (
-                  <NavLink
-                    key={item.id}
-                    to={item.path}
-                    end={item.path === APP_ROUTES.ADMIN}
-                    onClick={onNavigate}
-                    className={({ isActive }) =>
-                      `flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                        isActive
-                          ? "bg-stone-900 text-white"
-                          : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
-                      }`
-                    }
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      {SIDEBAR_ICONS[item.id] || <Layers className="h-4 w-4 shrink-0" />}
-                      <span className="truncate">{localizedLabel}</span>
-                    </span>
-                    {retentionNotice ? (
-                      <span
-                        data-testid={`sidebar-retention-badge-${item.id}`}
-                        className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-red-800"
-                      >
-                        {retentionNotice.days_remaining}d
-                      </span>
-                    ) : locked ? (
-                      <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] uppercase text-amber-900">
-                        {t.moduleLockedBadge}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                );
-              })}
-            </div>
-          );
-        })}
-      </nav>
+                  return (
+                    <MantineNavLink
+                      key={item.id}
+                      component={Link}
+                      to={item.path}
+                      active={isActive}
+                      onClick={onNavigate}
+                      label={localizedLabel}
+                      leftSection={<IconComp className="h-4 w-4 shrink-0" />}
+                      rightSection={badge}
+                      variant="light"
+                      style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    />
+                  );
+                })}
+              </Stack>
+            );
+          })}
+        </Stack>
+      </ScrollArea>
 
-      <div className="shrink-0 space-y-2 border-t border-stone-200 p-4 text-xs">
-        <div className="rounded-lg bg-stone-50 p-2.5">
-          <p className="truncate font-semibold text-stone-900">{dashboard.actor.full_name}</p>
-          <p className="font-mono text-[11px] uppercase text-teal-800">
-            role: {dashboard.actor.role}
-          </p>
-          {scopedBranchName && (
-            <span className="mt-1.5 inline-flex items-center rounded bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
-              {t.branchScopeBadge}: {scopedBranchName}
-            </span>
-          )}
-        </div>
-        <Link
-          to={APP_ROUTES.HOME}
-          onClick={onNavigate}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-300 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
-        >
-          <Store className="h-3.5 w-3.5 shrink-0" /> {t.viewLivePortal}
-        </Link>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full rounded-lg border border-stone-200 py-1.5 text-center text-[11px] text-stone-600 hover:bg-stone-50"
-        >
-          {t.signOut}
-        </button>
-      </div>
+      <Box p="md" className="shrink-0 border-t" style={borderStyle}>
+        <Stack gap="xs">
+          <Paper withBorder radius="md" p="xs">
+            <Text size="xs" fw={600} truncate>
+              {dashboard.actor.full_name}
+            </Text>
+            <Text size="11px" c="teal" ff="monospace" tt="uppercase">
+              role: {dashboard.actor.role}
+            </Text>
+            {scopedBranchName && (
+              <Badge size="xs" color="yellow" variant="light" ff="monospace" mt={6}>
+                {t.branchScopeBadge}: {scopedBranchName}
+              </Badge>
+            )}
+          </Paper>
+          <Button
+            component={Link}
+            to={APP_ROUTES.HOME}
+            onClick={onNavigate}
+            variant="default"
+            size="xs"
+            fullWidth
+            leftSection={<Store className="h-3.5 w-3.5" />}
+          >
+            {t.viewLivePortal}
+          </Button>
+          <Button
+            type="button"
+            variant="subtle"
+            color="gray"
+            size="xs"
+            fullWidth
+            onClick={onLogout}
+          >
+            {t.signOut}
+          </Button>
+        </Stack>
+      </Box>
     </>
   );
 }

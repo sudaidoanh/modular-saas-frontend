@@ -1,3 +1,4 @@
+import { Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { Languages } from "lucide-react";
 import { useLocale } from "../i18n/LocaleContext";
 import type { TranslationsMap } from "../schemas";
@@ -19,55 +20,81 @@ export function TranslationsPreviewCard({ translations, fields }: TranslationsPr
   const safeMap = translations ?? {};
 
   return (
-    <section
+    <Paper
+      withBorder
+      radius="md"
+      p="md"
+      component="section"
       data-testid="translations-preview-card"
-      className="space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-4"
     >
-      <div className="flex items-center gap-2">
-        <Languages className="h-4 w-4 text-teal-700" aria-hidden="true" />
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-700">
-          {t.localizedFieldsTitle}
-        </h2>
-      </div>
+      <Stack gap="sm">
+        <Group gap="xs">
+          <Languages className="h-4 w-4 text-teal-600" aria-hidden="true" />
+          <Title order={2} size="xs" tt="uppercase" c="dimmed">
+            {t.localizedFieldsTitle}
+          </Title>
+        </Group>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {LOCALES.map((lang) => {
-          const bucket = safeMap[lang] ?? {};
-          const entries = fields
-            .map((f) => ({ label: f.label, value: bucket[f.key]?.trim() || "" }))
-            .filter((entry) => entry.value.length > 0);
-          return (
-            <div
-              key={lang}
-              data-testid={`translations-preview-${lang}`}
-              className="space-y-2 rounded-lg border border-stone-200 bg-white p-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold uppercase text-stone-700">
-                  {lang === "en" ? t.localizedTabEn : t.localizedTabVi}
-                </span>
-                {entries.length > 0 && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden="true" />
-                )}
-              </div>
-              {entries.length === 0 ? (
-                <p className="text-xs italic text-stone-400">—</p>
-              ) : (
-                <dl className="space-y-1.5 text-xs">
-                  {entries.map((entry) => (
-                    <div key={entry.label}>
-                      <dt className="text-[10px] font-medium uppercase tracking-wide text-stone-500">
-                        {entry.label}
-                      </dt>
-                      <dd className="mt-0.5 whitespace-pre-wrap text-stone-800">{entry.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          {LOCALES.map((lang) => {
+            const bucket = safeMap[lang] ?? {};
+            const entries = fields
+              .map((f) => ({ label: f.label, value: bucket[f.key]?.trim() || "" }))
+              .filter((entry) => entry.value.length > 0);
+
+            return (
+              <Paper
+                key={lang}
+                withBorder
+                radius="sm"
+                p="sm"
+                data-testid={`translations-preview-${lang}`}
+              >
+                <Stack gap="xs">
+                  <Group justify="space-between" align="center">
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color={entries.length > 0 ? "teal" : "gray"}
+                      ff="monospace"
+                    >
+                      {lang === "en" ? t.localizedTabEn : t.localizedTabVi}
+                    </Badge>
+                    {entries.length > 0 && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden="true" />
+                    )}
+                  </Group>
+
+                  {entries.length === 0 ? (
+                    <Text size="xs" fs="italic" c="dimmed">
+                      —
+                    </Text>
+                  ) : (
+                    <Stack gap={6} component="dl" m={0}>
+                      {entries.map((entry) => (
+                        <div key={entry.label}>
+                          <Text component="dt" size="10px" fw={600} tt="uppercase" c="dimmed">
+                            {entry.label}
+                          </Text>
+                          <Text
+                            component="dd"
+                            size="xs"
+                            m={0}
+                            mt={2}
+                            className="whitespace-pre-wrap"
+                          >
+                            {entry.value}
+                          </Text>
+                        </div>
+                      ))}
+                    </Stack>
+                  )}
+                </Stack>
+              </Paper>
+            );
+          })}
+        </SimpleGrid>
+      </Stack>
+    </Paper>
   );
 }

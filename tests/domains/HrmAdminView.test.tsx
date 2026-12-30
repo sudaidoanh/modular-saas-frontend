@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
 import { ApiError } from "~/core/api/httpClient";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";

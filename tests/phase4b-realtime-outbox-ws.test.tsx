@@ -1,5 +1,6 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "./testUtils";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
 import {

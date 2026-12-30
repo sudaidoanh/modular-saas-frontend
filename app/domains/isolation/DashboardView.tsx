@@ -1,4 +1,5 @@
 import { Link, useOutletContext } from "react-router";
+import { Badge, Button, Card, Code, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { Cloud, Receipt, ShieldCheck } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -21,28 +22,33 @@ export function DashboardView() {
   const enabledPanels = ui_config.dashboard_panels.filter((p) => p.enabled);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end" gap="md" wrap="wrap">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+          <Title order={1} size="h2">
             {ui_config.brand_name} — {t.dashboardTitle}
-          </h1>
-          <p className="text-xs text-stone-500">{t.dashboardSubtitle}</p>
+          </Title>
+          <Text size="xs" c="dimmed" mt={2}>
+            {t.dashboardSubtitle}
+          </Text>
         </div>
-        <Link
+        <Button
+          component={Link}
           to={APP_ROUTES.ADMIN_BILLING}
-          className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900 hover:bg-teal-100"
+          variant="light"
+          color="teal"
+          size="xs"
+          leftSection={<Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />}
         >
-          <Receipt className="h-4 w-4 shrink-0" />
           <span>
             {t.dashboardFeeLabel}:{" "}
             <strong>{formatMoney(billing_summary.estimated_1pct_fee_cents)}</strong> (
             {t.dashboardNextDueLabel}: {billing_summary.next_settlement_date})
           </span>
-        </Link>
-      </div>
+        </Button>
+      </Group>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
         {enabledPanels.map((panel) => {
           const titleKey = PANEL_TITLE_KEYS[panel.id];
           const panelTitle =
@@ -68,49 +74,55 @@ export function DashboardView() {
             sub = `${metrics.blog_posts || 0} ${t.dashboardSubPosts} · ${metrics.lookup_records || 0} ${t.dashboardSubLookups}`;
           }
           return (
-            <div
+            <Card
               key={panel.id}
+              withBorder
+              shadow="xs"
+              radius="md"
+              p="md"
               data-testid={`dashboard-panel-${panel.id}`}
-              className="rounded-xl border border-stone-200 bg-white p-4"
             >
-              <p className="text-xs font-medium text-stone-500">{panelTitle}</p>
-              <p className="mt-2 text-2xl font-bold tracking-tight text-stone-900">{value}</p>
-              <p className="mt-1 text-xs text-stone-500">{sub}</p>
-            </div>
+              <Text size="xs" fw={500} c="dimmed">
+                {panelTitle}
+              </Text>
+              <Text size="xl" fw={700} mt="xs">
+                {value}
+              </Text>
+              <Text size="xs" c="dimmed" mt={4}>
+                {sub}
+              </Text>
+            </Card>
           );
         })}
-      </div>
+      </SimpleGrid>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-teal-700" />
-            <h2 className="text-sm font-semibold text-stone-900">
+      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
+        <Card withBorder shadow="xs" radius="md" p="lg">
+          <Group gap="xs" mb="sm">
+            <ShieldCheck className="h-4 w-4 text-teal-600" aria-hidden="true" />
+            <Title order={2} size="h5">
               {t.rbacPermissionsTitle} ({actor.role})
-            </h2>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+            </Title>
+          </Group>
+          <Group gap={6} wrap="wrap">
             {actor.permissions.map((perm) => (
-              <span
-                key={perm}
-                className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-700"
-              >
+              <Badge key={perm} variant="light" color="gray" ff="monospace" size="sm" radius="sm">
                 {perm}
-              </span>
+              </Badge>
             ))}
-          </div>
-        </div>
+          </Group>
+        </Card>
 
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <div className="flex items-center gap-2">
-            <Cloud className="h-4 w-4 text-teal-700" />
-            <h2 className="text-sm font-semibold text-stone-900">{t.cloudMetadataTitle}</h2>
-          </div>
-          <pre className="mt-3 overflow-x-auto rounded-lg bg-stone-900 p-3 font-mono text-xs text-stone-200">
-            {JSON.stringify(cloud, null, 2)}
-          </pre>
-        </div>
-      </div>
-    </div>
+        <Card withBorder shadow="xs" radius="md" p="lg">
+          <Group gap="xs" mb="sm">
+            <Cloud className="h-4 w-4 text-teal-600" aria-hidden="true" />
+            <Title order={2} size="h5">
+              {t.cloudMetadataTitle}
+            </Title>
+          </Group>
+          <Code block>{JSON.stringify(cloud, null, 2)}</Code>
+        </Card>
+      </SimpleGrid>
+    </Stack>
   );
 }

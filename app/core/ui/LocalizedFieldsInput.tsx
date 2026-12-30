@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Group, Paper, Stack, Tabs, Text, TextInput, Textarea, ThemeIcon } from "@mantine/core";
 import { Languages } from "lucide-react";
 import { useLocale } from "../i18n/LocaleContext";
 import type { Locale } from "../i18n/types";
@@ -49,108 +50,101 @@ export function LocalizedFieldsInput({
   const activeValues = value[activeLocale] ?? {};
 
   return (
-    <section
-      data-testid="localized-fields-input"
-      className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
-    >
-      <div className="flex flex-col gap-3 border-b border-stone-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700">
+    <Paper withBorder radius="md" p="md" component="section" data-testid="localized-fields-input">
+      <Group justify="space-between" align="flex-start" gap="sm" mb="sm" wrap="wrap">
+        <Group gap="xs" align="flex-start" wrap="nowrap">
+          <ThemeIcon variant="light" color="teal" size="md" radius="md">
             <Languages className="h-4 w-4" aria-hidden="true" />
-          </span>
+          </ThemeIcon>
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">
+            <Text size="sm" fw={600}>
               {title || t.localizedFieldsTitle}
-            </h3>
-            <p className="text-xs text-stone-500">{t.localizedFieldsHint}</p>
+            </Text>
+            <Text size="xs" c="dimmed">
+              {t.localizedFieldsHint}
+            </Text>
           </div>
-        </div>
+        </Group>
+      </Group>
 
-        <div
-          role="tablist"
-          aria-label={title || t.localizedFieldsTitle}
-          className="inline-flex self-start rounded-lg border border-stone-200 bg-stone-100 p-0.5 sm:self-auto"
-        >
+      <Tabs
+        value={activeLocale}
+        onChange={(next) => {
+          if (next === "en" || next === "vi") {
+            setActiveLocale(next);
+          }
+        }}
+      >
+        <Tabs.List mb="md" aria-label={title || t.localizedFieldsTitle}>
           {SUPPORTED_LOCALES.map((lang) => {
-            const selected = activeLocale === lang;
             const populated = hasLocaleContent(lang);
             const tabLabel = lang === "en" ? t.localizedTabEn : t.localizedTabVi;
 
             return (
-              <button
+              <Tabs.Tab
                 key={lang}
-                type="button"
-                role="tab"
-                id={`${baseId}-tab-${lang}`}
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel`}
+                value={lang}
                 data-testid={`localized-tab-${lang}`}
-                onClick={() => setActiveLocale(lang)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition ${
-                  selected
-                    ? "bg-white text-stone-900 shadow-xs"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
+                rightSection={
+                  populated ? (
+                    <span
+                      data-testid={`localized-dot-${lang}`}
+                      title={t.localizedHasContent}
+                      className="h-1.5 w-1.5 rounded-full bg-teal-600"
+                    />
+                  ) : undefined
+                }
               >
-                <span>{tabLabel}</span>
-                {populated && (
-                  <span
-                    data-testid={`localized-dot-${lang}`}
-                    title={t.localizedHasContent}
-                    className="h-1.5 w-1.5 rounded-full bg-teal-600"
-                  />
-                )}
-              </button>
+                {tabLabel}
+              </Tabs.Tab>
             );
           })}
-        </div>
-      </div>
+        </Tabs.List>
 
-      <div
-        role="tabpanel"
-        id={`${baseId}-panel`}
-        aria-labelledby={`${baseId}-tab-${activeLocale}`}
-        className="mt-4 space-y-3"
-      >
-        {fields.map((field) => {
-          const inputId = `${baseId}-${activeLocale}-${field.key}`;
-          const fieldVal = activeValues[field.key] ?? "";
+        <Tabs.Panel value={activeLocale}>
+          <Stack gap="sm">
+            {fields.map((field) => {
+              const inputId = `${baseId}-${activeLocale}-${field.key}`;
+              const fieldVal = activeValues[field.key] ?? "";
+              const labelNode = (
+                <Group justify="space-between" gap="xs" w="100%">
+                  <span>{field.label}</span>
+                  <Text component="span" size="10px" ff="monospace" tt="uppercase" c="dimmed">
+                    {activeLocale}
+                  </Text>
+                </Group>
+              );
 
-          return (
-            <div key={field.key} className="space-y-1">
-              <label
-                htmlFor={inputId}
-                className="flex items-center justify-between text-xs font-medium text-stone-700"
-              >
-                <span>{field.label}</span>
-                <span className="font-mono text-[10px] uppercase text-stone-400">
-                  {activeLocale}
-                </span>
-              </label>
+              if (field.multiline) {
+                return (
+                  <Textarea
+                    key={field.key}
+                    id={inputId}
+                    rows={3}
+                    label={labelNode}
+                    labelProps={{ style: { width: "100%" } }}
+                    value={fieldVal}
+                    placeholder={field.placeholder}
+                    onChange={(event) => handleFieldChange(field.key, event.currentTarget.value)}
+                  />
+                );
+              }
 
-              {field.multiline ? (
-                <textarea
+              return (
+                <TextInput
+                  key={field.key}
                   id={inputId}
-                  rows={3}
+                  label={labelNode}
+                  labelProps={{ style: { width: "100%" } }}
                   value={fieldVal}
                   placeholder={field.placeholder}
-                  onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none"
+                  onChange={(event) => handleFieldChange(field.key, event.currentTarget.value)}
                 />
-              ) : (
-                <input
-                  id={inputId}
-                  type="text"
-                  value={fieldVal}
-                  placeholder={field.placeholder}
-                  onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:outline-none"
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+              );
+            })}
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
+    </Paper>
   );
 }

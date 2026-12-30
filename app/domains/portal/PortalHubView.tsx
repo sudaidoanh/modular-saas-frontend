@@ -1,5 +1,21 @@
 import { useState } from "react";
 import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
+import {
   ArrowUpRight,
   Building2,
   Cloud,
@@ -16,6 +32,7 @@ import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DirectoryResponse } from "~/core/schemas";
 import { companyPortalUrl, formatMoney, platformUrl } from "~/core/tenant/tenantHost";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 import { DemoRoleButtons } from "~/domains/identity/DemoRoleButtons";
 
 export function PortalHubView({
@@ -41,229 +58,280 @@ export function PortalHubView({
   }
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
-      <header className="max-w-full overflow-x-clip border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 font-mono text-sm font-semibold text-white">
-              MS
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold tracking-tight text-stone-900">
-                {t.appName}
-              </h1>
-              <p className="truncate text-xs text-stone-500">{t.appSubtitle}</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
-            <LanguageSwitcher />
-            {initialDirectory && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-stone-200 bg-stone-100 px-3 py-1 font-mono text-xs text-stone-700">
-                <Cloud className="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                cloud={initialDirectory.cloud_provider}
-              </span>
-            )}
-            {user ? (
-              <div className="flex items-center gap-2">
-                <span className="max-w-[140px] truncate rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
-                  {user.full_name}
-                </span>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="shrink-0 whitespace-nowrap rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
-                >
-                  {t.signOut}
-                </button>
+    <Box mih="100vh" className="max-w-full overflow-x-clip">
+      <Box
+        component="header"
+        style={{
+          backgroundColor: "var(--mantine-color-body)",
+          borderBottom: "1px solid var(--mantine-color-default-border)",
+        }}
+      >
+        <Container size="lg" py="sm">
+          <Group justify="space-between" gap="sm" wrap="wrap">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+              <ThemeIcon size="lg" radius="md" color="teal" ff="monospace">
+                <Text size="xs" fw={700} ff="monospace">
+                  MS
+                </Text>
+              </ThemeIcon>
+              <div style={{ minWidth: 0 }}>
+                <Title order={1} size="h5" className="truncate">
+                  {t.appName}
+                </Title>
+                <Text size="xs" c="dimmed" truncate>
+                  {t.appSubtitle}
+                </Text>
               </div>
-            ) : (
-              <span className="whitespace-nowrap text-xs text-stone-500">{t.notSignedIn}</span>
-            )}
-          </div>
-        </div>
-      </header>
+            </Group>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {error}
-          </div>
-        )}
-
-        <section className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-stone-100">
-              {t.hubBadge}
-            </span>
-            <h2 className="text-3xl font-bold tracking-tight text-stone-900">{t.hubTitle}</h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{t.hubDescription}</p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <a
-                href={platformUrl(APP_ROUTES.HOME, user?.is_platform_admin ? token : null)}
-                className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800"
-              >
-                <Building2 className="h-4 w-4" />
-                {t.platformConsole}
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-              <a
-                href={initialDirectory?.mailpit_ui_url || SEO_DEFAULTS.DEFAULT_MAILPIT_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-800 transition hover:bg-stone-50"
-              >
-                <Mail className="h-4 w-4 text-teal-700" />
-                {t.mailpitInbox}
-                <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
-              </a>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-5">
-            <h3 className="mb-2 text-sm font-semibold text-stone-900">{t.hubAuthTitle}</h3>
-            <p className="mb-4 text-xs text-stone-500">{t.hubAuthSubtitle}</p>
-            <DemoRoleButtons onSelect={quickLogin} hostMode={{ kind: "hub" }} />
-            {busyEmail && (
-              <p className="mt-2 text-xs text-teal-700">
-                {t.signingInPrefix} {busyEmail}...
-              </p>
-            )}
-          </div>
-        </section>
-
-        {(initialDirectory?.plans?.length || 0) > 0 && (
-          <section className="space-y-4">
-            <h3 className="text-lg font-semibold text-stone-900">{t.hubPlansTitle}</h3>
-            <div className="grid gap-4 md:grid-cols-3">
-              {initialDirectory!.plans.map((plan) => (
-                <div
-                  key={plan.code}
-                  className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+            <Group gap="xs" wrap="wrap">
+              <ThemeToggle />
+              <LanguageSwitcher />
+              {initialDirectory && (
+                <Badge
+                  variant="light"
+                  color="gray"
+                  size="md"
+                  ff="monospace"
+                  leftSection={<Cloud className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold uppercase text-teal-800">
-                      {plan.name}
-                    </span>
-                    <span className="text-lg font-bold text-stone-900">
-                      {formatMoney(plan.monthly_price_cents)}
-                      {t.perMonthSuffix}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-stone-600">{plan.description}</p>
-                  <p className="mt-2 font-mono text-[11px] text-stone-500">
-                    {t.maxBranchesLabel}: {plan.max_branches} · +{plan.commission_rate_bps / 100}%
-                    GMV
-                  </p>
-                  {plan.module_discount_pct > 0 && (
-                    <span className="mt-2 inline-block rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
-                      {plan.module_discount_pct}% {t.billingModuleDiscountBadge}
-                    </span>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {(plan.default_modules.length > 0
-                      ? plan.default_modules
-                      : plan.included_modules
-                    ).map((m) => (
-                      <span
-                        key={m}
-                        className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-700"
-                      >
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+                  cloud={initialDirectory.cloud_provider}
+                </Badge>
+              )}
+              {user ? (
+                <Group gap="xs" wrap="nowrap">
+                  <Badge variant="light" color="teal" size="md" maw={140}>
+                    {user.full_name}
+                  </Badge>
+                  <Button type="button" variant="default" size="xs" onClick={logout}>
+                    {t.signOut}
+                  </Button>
+                </Group>
+              ) : (
+                <Text size="xs" c="dimmed">
+                  {t.notSignedIn}
+                </Text>
+              )}
+            </Group>
+          </Group>
+        </Container>
+      </Box>
 
-        <section className="space-y-4">
-          <h3 className="text-lg font-semibold text-stone-900">{t.hubDirectoryTitle}</h3>
+      <Container size="lg" py="xl">
+        <Stack gap="xl">
+          {error && (
+            <Alert color="red" variant="light" radius="md">
+              {error}
+            </Alert>
+          )}
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(initialDirectory?.companies || []).map((company) => (
-              <div
-                key={company.id}
-                className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-xs transition hover:border-stone-300"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Stack gap="md" className="lg:col-span-7">
+              <Badge variant="filled" color="teal" size="sm" ff="monospace" w="fit-content">
+                {t.hubBadge}
+              </Badge>
+              <Title order={2} size="h1">
+                {t.hubTitle}
+              </Title>
+              <Text size="sm" c="dimmed" lh={1.6} maw={640}>
+                {t.hubDescription}
+              </Text>
+              <Group gap="sm" pt={4} wrap="wrap">
+                <Button
+                  component="a"
+                  href={platformUrl(APP_ROUTES.HOME, user?.is_platform_admin ? token : null)}
+                  leftSection={<Building2 className="h-4 w-4" aria-hidden="true" />}
+                  rightSection={<ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
+                >
+                  {t.platformConsole}
+                </Button>
+                <Button
+                  component="a"
+                  variant="default"
+                  href={initialDirectory?.mailpit_ui_url || SEO_DEFAULTS.DEFAULT_MAILPIT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  leftSection={<Mail className="h-4 w-4 text-teal-600" aria-hidden="true" />}
+                  rightSection={<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  {t.mailpitInbox}
+                </Button>
+              </Group>
+            </Stack>
+
+            <Paper withBorder shadow="xs" radius="md" p="lg" className="lg:col-span-5">
+              <Title order={3} size="h5" mb={4}>
+                {t.hubAuthTitle}
+              </Title>
+              <Text size="xs" c="dimmed" mb="md">
+                {t.hubAuthSubtitle}
+              </Text>
+              <DemoRoleButtons onSelect={quickLogin} hostMode={{ kind: "hub" }} />
+              {busyEmail && (
+                <Text size="xs" c="teal" mt="xs">
+                  {t.signingInPrefix} {busyEmail}...
+                </Text>
+              )}
+            </Paper>
+          </div>
+
+          {(initialDirectory?.plans?.length || 0) > 0 && (
+            <Stack gap="md">
+              <Title order={3} size="h4">
+                {t.hubPlansTitle}
+              </Title>
+              <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+                {initialDirectory!.plans.map((plan) => (
+                  <Card key={plan.code} withBorder shadow="xs" radius="md" p="lg">
+                    <Stack gap="xs">
+                      <Group justify="space-between" align="center">
+                        <Text size="xs" fw={700} tt="uppercase" ff="monospace" c="teal">
+                          {plan.name}
+                        </Text>
+                        <Text size="lg" fw={700}>
+                          {formatMoney(plan.monthly_price_cents)}
+                          {t.perMonthSuffix}
+                        </Text>
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        {plan.description}
+                      </Text>
+                      <Text size="11px" c="dimmed" ff="monospace">
+                        {t.maxBranchesLabel}: {plan.max_branches} · +
+                        {plan.commission_rate_bps / 100}% GMV
+                      </Text>
+                      {plan.module_discount_pct > 0 && (
+                        <Badge
+                          variant="light"
+                          color="teal"
+                          size="xs"
+                          ff="monospace"
+                          w="fit-content"
+                        >
+                          {plan.module_discount_pct}% {t.billingModuleDiscountBadge}
+                        </Badge>
+                      )}
+                      <Group gap={6} mt={4} wrap="wrap">
+                        {(plan.default_modules.length > 0
+                          ? plan.default_modules
+                          : plan.included_modules
+                        ).map((m) => (
+                          <Badge key={m} variant="light" color="gray" size="xs" ff="monospace">
+                            {m}
+                          </Badge>
+                        ))}
+                      </Group>
+                    </Stack>
+                  </Card>
+                ))}
+              </SimpleGrid>
+            </Stack>
+          )}
+
+          <Stack gap="md">
+            <Title order={3} size="h4">
+              {t.hubDirectoryTitle}
+            </Title>
+
+            <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="md">
+              {(initialDirectory?.companies || []).map((company) => {
+                const handoffToken =
+                  !user?.is_platform_admin && user?.memberships?.[company.slug] ? token : null;
+                return (
+                  <Card
+                    key={company.id}
+                    withBorder
+                    shadow="xs"
+                    radius="md"
+                    p="lg"
+                    className="flex flex-col justify-between"
+                  >
+                    <Stack gap="sm">
+                      <Group justify="space-between" align="flex-start" wrap="nowrap">
+                        <div>
+                          <Group gap={6} mb={6} wrap="wrap">
+                            <Badge variant="light" color="gray" size="xs" ff="monospace">
+                              {company.industry}
+                            </Badge>
+                            <Badge variant="light" color="teal" size="xs" ff="monospace">
+                              {company.plan_code}
+                            </Badge>
+                          </Group>
+                          <Title order={4} size="h5">
+                            {company.name}
+                          </Title>
+                        </div>
+                        <PackageCheck
+                          className="h-5 w-5 shrink-0 text-teal-600"
+                          aria-hidden="true"
+                        />
+                      </Group>
+
+                      <Stack gap={4}>
+                        <Group gap={6} wrap="nowrap">
+                          <Layers
+                            className="h-3.5 w-3.5 shrink-0 text-teal-600"
+                            aria-hidden="true"
+                          />
+                          <Text size="xs" c="dimmed" ff="monospace" truncate>
+                            {company.slug}
+                            {SUBDOMAINS.LOCALHOST_SUFFIX}
+                            {SUBDOMAINS.DEFAULT_PORT}
+                          </Text>
+                        </Group>
+                        <Group gap={6} wrap="nowrap">
+                          <Database
+                            className="h-3.5 w-3.5 shrink-0 opacity-60"
+                            aria-hidden="true"
+                          />
+                          <Text size="xs" c="dimmed" ff="monospace" truncate>
+                            schema: {company.schema_name}
+                          </Text>
+                        </Group>
+                        <Group gap={6} wrap="nowrap">
+                          <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                          <Text size="xs" c="dimmed" ff="monospace">
+                            FORCE RLS · {t.maxBranchesLabel}: {company.max_branches}
+                          </Text>
+                        </Group>
+                      </Stack>
+
+                      <Group gap={4} wrap="wrap">
+                        {company.enabled_modules.map((m) => (
+                          <Badge key={m} variant="outline" color="gray" size="xs" ff="monospace">
+                            {m}
+                          </Badge>
+                        ))}
+                      </Group>
+                    </Stack>
+
                     <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-block rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] uppercase text-stone-600">
-                          {company.industry}
-                        </span>
-                        <span className="inline-block rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] uppercase text-teal-800">
-                          {company.plan_code}
-                        </span>
-                      </div>
-                      <h4 className="mt-2 text-base font-semibold text-stone-900">
-                        {company.name}
-                      </h4>
+                      <Divider my="md" />
+                      <Group gap="xs" grow>
+                        <Button
+                          component="a"
+                          size="xs"
+                          href={companyPortalUrl(company.slug, APP_ROUTES.HOME, handoffToken)}
+                        >
+                          {t.visitPortal}
+                        </Button>
+                        <Button
+                          component="a"
+                          variant="default"
+                          size="xs"
+                          href={companyPortalUrl(company.slug, APP_ROUTES.ADMIN, handoffToken)}
+                        >
+                          {t.adminPanel}
+                        </Button>
+                      </Group>
                     </div>
-                    <PackageCheck className="h-5 w-5 text-stone-400" />
-                  </div>
-                  <div className="mt-3 space-y-1.5 font-mono text-xs text-stone-600">
-                    <div className="flex items-center gap-1.5">
-                      <Layers className="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                      <span className="truncate">
-                        {company.slug}
-                        {SUBDOMAINS.LOCALHOST_SUFFIX}
-                        {SUBDOMAINS.DEFAULT_PORT}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Database className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                      <span className="truncate">schema: {company.schema_name}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Lock className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                      <span>
-                        FORCE RLS · {t.maxBranchesLabel}: {company.max_branches}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    {company.enabled_modules.map((m) => (
-                      <span
-                        key={m}
-                        className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-700"
-                      >
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center gap-2 border-t border-stone-100 pt-4">
-                  <a
-                    href={companyPortalUrl(
-                      company.slug,
-                      APP_ROUTES.HOME,
-                      !user?.is_platform_admin && user?.memberships?.[company.slug] ? token : null
-                    )}
-                    className="flex-1 rounded-lg bg-stone-900 px-3 py-2 text-center text-xs font-medium text-white hover:bg-stone-800"
-                  >
-                    {t.visitPortal}
-                  </a>
-                  <a
-                    href={companyPortalUrl(
-                      company.slug,
-                      APP_ROUTES.ADMIN,
-                      !user?.is_platform_admin && user?.memberships?.[company.slug] ? token : null
-                    )}
-                    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-center text-xs font-medium text-stone-800 hover:bg-stone-50"
-                  >
-                    {t.adminPanel}
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
-    </div>
+                  </Card>
+                );
+              })}
+            </SimpleGrid>
+          </Stack>
+        </Stack>
+      </Container>
+    </Box>
   );
 }

@@ -713,4 +713,6 @@ export const en: TranslationDictionary = {
   platformChatTitle: "Platform Operations Team Chat",
   platformChatSubtitle:
     "Private coordination channel between Platform administrators and Ops engineers.",
+  themeSwitchToDark: "Switch to dark mode",
+  themeSwitchToLight: "Switch to light mode",
 };

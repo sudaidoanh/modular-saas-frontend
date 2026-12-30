@@ -1,3 +1,4 @@
+import { Button, Group, Paper, Stack, Text, TextInput } from "@mantine/core";
 import { useLocale } from "../i18n/LocaleContext";
 import { resolveAssetUrl } from "../tenant/tenantHost";
 
@@ -39,71 +40,76 @@ export function ImageUrlField({
   const previewSrc = resolveAssetUrl(value) ?? fallbackUrl;
 
   const inputAndPresets = (
-    <div className="min-w-0 flex-1 space-y-2">
-      <input
+    <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+      <TextInput
         id={inputId}
-        type="text"
+        label={label}
         value={value}
         aria-invalid={Boolean(error)}
-        onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+        error={
+          error ? (
+            <span role="alert" data-testid={errorTestId}>
+              {error}
+            </span>
+          ) : undefined
+        }
+        styles={{
+          input: {
+            fontFamily: "var(--mantine-font-family-monospace)",
+            fontSize: "var(--mantine-font-size-xs)",
+          },
+        }}
+        onChange={(event) => onChange(event.currentTarget.value)}
       />
-      {error && (
-        <p role="alert" data-testid={errorTestId} className="text-xs font-medium text-red-600">
-          {error}
-        </p>
-      )}
-      <div className="space-y-1">
-        <p className="text-[11px] font-medium text-stone-500">{t.imagePresetLabel}</p>
-        <div className="flex flex-wrap gap-1.5">
+      <Stack gap={4}>
+        <Text size="11px" fw={500} c="dimmed">
+          {t.imagePresetLabel}
+        </Text>
+        <Group gap={6} wrap="wrap">
           {presets.map((preset) => (
-            <button
+            <Button
               key={preset.url}
               type="button"
+              size="compact-xs"
+              variant={value === preset.url ? "light" : "default"}
               onClick={() => onChange(preset.url)}
-              className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                value === preset.url
-                  ? "border-teal-600 bg-teal-50 text-teal-800"
-                  : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
-              }`}
             >
               {preset.label}
-            </button>
+            </Button>
           ))}
-        </div>
-      </div>
-    </div>
+        </Group>
+      </Stack>
+    </Stack>
   );
 
   return (
-    <div className="space-y-2 sm:col-span-2">
-      <label htmlFor={inputId} className="block text-xs font-medium text-stone-700">
-        {label}
-      </label>
+    <Stack gap="xs" className="sm:col-span-2">
       {variant === "video" ? (
         <>
-          <div className="aspect-video max-w-md overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+          <Paper withBorder radius="md" className="aspect-video max-w-md overflow-hidden">
             <img
               src={previewSrc}
               alt={alt}
               data-testid={previewTestId}
               className="h-full w-full object-cover"
             />
-          </div>
+          </Paper>
           {inputAndPresets}
         </>
       ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <img
-            src={previewSrc}
-            alt={alt}
-            data-testid={previewTestId}
-            className="h-20 w-20 shrink-0 rounded-lg border border-stone-200 bg-stone-50 object-cover"
-          />
+        <Group align="flex-start" gap="sm" wrap="wrap">
+          <Paper withBorder radius="md" className="h-20 w-20 shrink-0 overflow-hidden">
+            <img
+              src={previewSrc}
+              alt={alt}
+              data-testid={previewTestId}
+              className="h-full w-full object-cover"
+            />
+          </Paper>
           {inputAndPresets}
-        </div>
+        </Group>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,3 +1,4 @@
+@layer theme, base, mantine, components, utilities;
 @import "tailwindcss";
 
 @layer base {
@@ -8,6 +9,8 @@
       BlinkMacSystemFont,
       "Segoe UI",
       sans-serif;
+    background-color: var(--mantine-color-body);
+    color: var(--mantine-color-text);
   }
   code,
   pre,

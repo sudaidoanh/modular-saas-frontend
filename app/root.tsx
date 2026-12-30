@@ -9,13 +9,27 @@ import {
   useRouteLoaderData,
   type LoaderFunctionArgs,
 } from "react-router";
-import { AuthProvider } from "~/core/auth/AuthContext";
-import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import { readLocaleFromRequest } from "~/core/tenant/tenantHost";
+import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/core";
+import { DatesProvider } from "@mantine/dates";
+import { Notifications } from "@mantine/notifications";
+import "@mantine/core/styles.layer.css";
+import "@mantine/dates/styles.layer.css";
+import "@mantine/notifications/styles.layer.css";
 import "./app.css";
+import "dayjs/locale/en";
+import "dayjs/locale/vi";
+import { AuthProvider } from "~/core/auth/AuthContext";
+import { LocaleProvider, useLocale } from "~/core/i18n/LocaleContext";
+import { readLocaleFromRequest } from "~/core/tenant/tenantHost";
+import { mantineTheme } from "~/core/theme/mantineTheme";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   return { locale: readLocaleFromRequest(request) };
+}
+
+function LocaleDatesBridge({ children }: { children: React.ReactNode }) {
+  const { locale } = useLocale();
+  return <DatesProvider settings={{ locale, firstDayOfWeek: 1 }}>{children}</DatesProvider>;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -23,10 +37,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const locale = rootData?.locale ?? "en";
 
   return (
-    <html lang={locale}>
+    <html lang={locale} {...mantineHtmlProps}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ColorSchemeScript defaultColorScheme="light" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -36,8 +51,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body className="bg-stone-50 text-stone-900 antialiased">
-        {children}
+      <body className="antialiased">
+        <MantineProvider theme={mantineTheme} defaultColorScheme="light">
+          <Notifications position="bottom-right" />
+          {children}
+        </MantineProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -50,9 +68,11 @@ export default function AppRoot() {
 
   return (
     <LocaleProvider initialLocale={loaderData?.locale}>
-      <AuthProvider>
-        <Outlet />
-      </AuthProvider>
+      <LocaleDatesBridge>
+        <AuthProvider>
+          <Outlet />
+        </AuthProvider>
+      </LocaleDatesBridge>
     </LocaleProvider>
   );
 }

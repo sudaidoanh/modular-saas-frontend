@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { SandboxCheckoutView } from "~/domains/payments/SandboxCheckoutView";
 import { meta as checkoutMeta } from "~/routes/checkout";
