@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { PlatformOverview } from "~/core/schemas";
+import type { DirectoryCompany, PlatformOverview } from "~/core/schemas";
 import { companyPortalUrl, formatMoney } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 
 interface PlatformCompaniesPanelProps {
   overview: PlatformOverview;
@@ -19,7 +20,7 @@ interface PlatformCompaniesPanelProps {
   onOwnerEmailChange: (value: string) => void;
   onIndustryChange: (value: string) => void;
   onPlanCodeChange: (value: string) => void;
-  onToggleCompanyStatus: (companyId: string, companyName: string, currentStatus: string) => void;
+  onToggleCompanyStatus: (company: DirectoryCompany) => Promise<void>;
   onOnboardCompany: (e: React.FormEvent) => void;
 }
 
@@ -41,6 +42,14 @@ export function PlatformCompaniesPanel({
   onOnboardCompany,
 }: PlatformCompaniesPanelProps) {
   const { t } = useLocale();
+  const [suspendTarget, setSuspendTarget] = useState<DirectoryCompany | null>(null);
+
+  async function confirmSuspend() {
+    if (!suspendTarget) return;
+    const target = suspendTarget;
+    await onToggleCompanyStatus(target);
+    setSuspendTarget(null);
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -50,6 +59,7 @@ export function PlatformCompaniesPanel({
           {overview.companies.map((c) => (
             <div
               key={c.id}
+              data-testid={`platform-company-row-${c.id}`}
               className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
             >
               <div>
@@ -67,6 +77,12 @@ export function PlatformCompaniesPanel({
                   >
                     {c.status === "active" ? t.statusActive : t.statusSuspended}
                   </span>
+                  <span
+                    data-testid={`company-version-${c.id}`}
+                    className="ml-1 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600"
+                  >
+                    v{c.version_lock}
+                  </span>
                 </p>
                 <p className="font-mono text-[11px] text-stone-500">
                   {c.slug}
@@ -77,8 +93,15 @@ export function PlatformCompaniesPanel({
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
+                  data-testid={`toggle-company-status-${c.id}`}
                   disabled={busy}
-                  onClick={() => onToggleCompanyStatus(c.id, c.name, c.status)}
+                  onClick={() => {
+                    if (c.status === "active") {
+                      setSuspendTarget(c);
+                    } else {
+                      void onToggleCompanyStatus(c);
+                    }
+                  }}
                   className={`whitespace-nowrap rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${
                     c.status === "active"
                       ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
@@ -181,6 +204,21 @@ export function PlatformCompaniesPanel({
           </button>
         </form>
       </section>
+
+      <ConfirmDangerModal
+        open={suspendTarget !== null}
+        variant="danger"
+        title={t.dangerSuspendTitle}
+        description={
+          suspendTarget
+            ? `${suspendTarget.name} (${suspendTarget.slug}) — ${t.dangerSuspendDesc}`
+            : ""
+        }
+        confirmLabel={t.companySuspendBtn}
+        loading={busy}
+        onConfirm={confirmSuspend}
+        onCancel={() => setSuspendTarget(null)}
+      />
     </div>
   );
 }

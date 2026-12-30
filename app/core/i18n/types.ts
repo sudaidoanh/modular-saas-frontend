@@ -369,4 +369,22 @@ export interface TranslationDictionary {
   imagePresetLabel: string;
   loadingRecord: string;
   recordNotFound: string;
+  editTeamMemberTitle: string;
+  inviteTeamMemberTitle: string;
+  newEmployeeBtn: string;
+  createEmployeeTitle: string;
+  editEmployeeTitle: string;
+  employeeDetailTitle: string;
+  newPostBtn: string;
+  createPostTitle: string;
+  editPostTitle: string;
+  postDetailTitle: string;
+  newLookupRecordBtn: string;
+  createLookupRecordTitle: string;
+  editLookupRecordTitle: string;
+  lookupRecordDetailTitle: string;
+  dangerUnlockPeriodTitle: string;
+  dangerUnlockPeriodDesc: string;
+  dangerCloseMonthTitle: string;
+  dangerCloseMonthDesc: string;
 }

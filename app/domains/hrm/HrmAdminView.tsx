@@ -1,14 +1,15 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import { Lock, ShieldAlert } from "lucide-react";
-import { hrmApi } from "~/core/api/domainApis";
+import { Lock, Plus, ShieldAlert } from "lucide-react";
+import { generateIdempotencyKey, hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
+import { APP_ROUTES, CRUD_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Employee, PayrollRun } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
-import { HrmEmployeesPanel, type EmployeeDraft } from "./HrmEmployeesPanel";
+import { HrmEmployeesPanel } from "./HrmEmployeesPanel";
 import { HrmPayrollPanel } from "./HrmPayrollPanel";
 
 export function HrmAdminView() {
@@ -22,26 +23,15 @@ export function HrmAdminView() {
   const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
-  const [branchId, setBranchId] = useState(defaultBranchId);
   const [payMonth, setPayMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [payrollBranchId, setPayrollBranchId] = useState(defaultBranchId);
   const [payrollBusy, setPayrollBusy] = useState(false);
   const [payrollNotice, setPayrollNotice] = useState("");
-  const [employeeCode, setEmployeeCode] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [department, setDepartment] = useState("Operations");
-  const [jobTitle, setJobTitle] = useState("Specialist");
-  const [salaryDollars, setSalaryDollars] = useState("2200");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<EmployeeDraft>({
-    department: "",
-    job_title: "",
-    monthly_salary_cents: "0",
-    branch_id: "",
-  });
+  const [payrollConfirmOpen, setPayrollConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const pendingPayrollKeysRef = useRef<Map<string, string>>(new Map());
 
   const load = useCallback(async () => {
     if (!token || !isUnlocked || !canRead) return;
@@ -96,98 +86,74 @@ export function HrmAdminView() {
     );
   }
 
-  async function onCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
+  const effectivePayrollBranchId = payrollBranchId || defaultBranchId || "";
+  const payrollBranchName =
+    dashboard.branches.find((b) => b.id === effectivePayrollBranchId)?.name || t.allBranches;
+
+  async function confirmDeleteEmployee() {
+    if (!token || !deleteTarget) return;
+    setBusyId(deleteTarget.id);
     setError("");
     try {
-      await hrmApi.createEmployee(token, {
-        branch_id: branchId || dashboard.branches[0]?.id,
-        employee_code: employeeCode.toUpperCase(),
-        full_name: fullName,
-        email,
-        department,
-        job_title: jobTitle,
-        monthly_salary_cents: Math.round(Number(salaryDollars) * 100),
-      });
-      setEmployeeCode("");
-      setFullName("");
-      setEmail("");
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Create employee failed");
-    }
-  }
-
-  function startEdit(emp: Employee) {
-    setError("");
-    setEditingId(emp.id);
-    setEditDraft({
-      department: emp.department,
-      job_title: emp.job_title,
-      monthly_salary_cents: String(emp.monthly_salary_cents),
-      branch_id: emp.branch_id,
-    });
-  }
-
-  async function onSaveEdit(e: React.FormEvent, empId: string) {
-    e.preventDefault();
-    if (!token) return;
-    setBusyId(empId);
-    setError("");
-    try {
-      await hrmApi.updateEmployee(token, empId, {
-        department: editDraft.department,
-        job_title: editDraft.job_title,
-        monthly_salary_cents: Math.round(Number(editDraft.monthly_salary_cents)),
-        branch_id: editDraft.branch_id,
-      });
-      setEditingId(null);
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update employee");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function onDelete(empId: string) {
-    if (!token) return;
-    setBusyId(empId);
-    setError("");
-    try {
-      await hrmApi.deleteEmployee(token, empId);
-      if (editingId === empId) setEditingId(null);
+      await hrmApi.deleteEmployee(token, deleteTarget.id);
+      setDeleteTarget(null);
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to delete employee");
+      setDeleteTarget(null);
     } finally {
       setBusyId(null);
     }
   }
 
-  async function onRunPayroll(e: React.FormEvent) {
+  function requestRunPayroll(e: React.FormEvent) {
     e.preventDefault();
+    if (!payMonth) return;
+    setError("");
+    setPayrollNotice("");
+    const scopeKey = `${payMonth}:${effectivePayrollBranchId || "all"}`;
+    if (!pendingPayrollKeysRef.current.has(scopeKey)) {
+      pendingPayrollKeysRef.current.set(
+        scopeKey,
+        generateIdempotencyKey(`payroll-run-${payMonth}`)
+      );
+    }
+    setPayrollConfirmOpen(true);
+  }
+
+  async function confirmRunPayroll() {
     if (!token) return;
+    const scopeKey = `${payMonth}:${effectivePayrollBranchId || "all"}`;
+    let idempotencyKey = pendingPayrollKeysRef.current.get(scopeKey);
+    if (!idempotencyKey) {
+      idempotencyKey = generateIdempotencyKey(`payroll-run-${payMonth}`);
+      pendingPayrollKeysRef.current.set(scopeKey, idempotencyKey);
+    }
+
     setPayrollBusy(true);
     setError("");
     setPayrollNotice("");
     try {
-      const run = await hrmApi.runPayroll(token, {
-        pay_month: payMonth,
-        branch_id: payrollBranchId || defaultBranchId || null,
-      });
+      const run = await hrmApi.runPayroll(
+        token,
+        {
+          pay_month: payMonth,
+          branch_id: effectivePayrollBranchId || null,
+        },
+        idempotencyKey
+      );
+      pendingPayrollKeysRef.current.delete(scopeKey);
       const entrySuffix = run.entry_number ? ` · ${run.entry_number}` : "";
       setPayrollNotice(
         `${t.payrollTitle}: ${run.pay_month} (${run.branch_name}) — ${formatMoney(run.total_salary_cents)}${entrySuffix}`
       );
+      setPayrollConfirmOpen(false);
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to run payroll");
+      setPayrollConfirmOpen(false);
     } finally {
       setPayrollBusy(false);
     }
@@ -195,9 +161,20 @@ export function HrmAdminView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-stone-900">{t.hrmTitle}</h1>
-        <p className="text-xs text-stone-500">{t.hrmSubtitle}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{t.hrmTitle}</h1>
+          <p className="text-xs text-stone-500">{t.hrmSubtitle}</p>
+        </div>
+        {canWrite && (
+          <Link
+            to={CRUD_ROUTES.ADMIN_HRM_NEW}
+            data-testid="new-employee-link"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+          >
+            <Plus className="h-3.5 w-3.5" /> {t.newEmployeeBtn}
+          </Link>
+        )}
       </div>
 
       {error && (
@@ -208,31 +185,9 @@ export function HrmAdminView() {
 
       <HrmEmployeesPanel
         employees={employees}
-        branches={dashboard.branches}
         canWrite={canWrite}
-        branchId={branchId}
-        employeeCode={employeeCode}
-        fullName={fullName}
-        email={email}
-        department={department}
-        jobTitle={jobTitle}
-        salaryDollars={salaryDollars}
-        editingId={editingId}
-        editDraft={editDraft}
         busyId={busyId}
-        onBranchIdChange={setBranchId}
-        onEmployeeCodeChange={setEmployeeCode}
-        onFullNameChange={setFullName}
-        onEmailChange={setEmail}
-        onDepartmentChange={setDepartment}
-        onJobTitleChange={setJobTitle}
-        onSalaryDollarsChange={setSalaryDollars}
-        onEditDraftChange={setEditDraft}
-        onCreate={onCreate}
-        onStartEdit={startEdit}
-        onSaveEdit={onSaveEdit}
-        onCancelEdit={() => setEditingId(null)}
-        onDelete={onDelete}
+        onRequestDelete={(emp) => setDeleteTarget(emp)}
       />
 
       <HrmPayrollPanel
@@ -245,7 +200,33 @@ export function HrmAdminView() {
         payrollNotice={payrollNotice}
         onPayMonthChange={setPayMonth}
         onPayrollBranchIdChange={setPayrollBranchId}
-        onRunPayroll={onRunPayroll}
+        onRunPayroll={requestRunPayroll}
+      />
+
+      <ConfirmDangerModal
+        open={deleteTarget !== null}
+        variant="danger"
+        title={t.dangerDeleteTitle}
+        description={
+          deleteTarget
+            ? `${deleteTarget.full_name} (${deleteTarget.employee_code}) — ${t.dangerDeleteDesc}`
+            : ""
+        }
+        confirmLabel={t.actionDelete}
+        loading={busyId !== null}
+        onConfirm={confirmDeleteEmployee}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDangerModal
+        open={payrollConfirmOpen}
+        variant="warning"
+        title={t.dangerPayrollTitle}
+        description={`${payMonth} · ${payrollBranchName} — ${t.dangerPayrollDesc}`}
+        confirmLabel={t.payrollRunBtn}
+        loading={payrollBusy}
+        onConfirm={confirmRunPayroll}
+        onCancel={() => setPayrollConfirmOpen(false)}
       />
     </div>
   );

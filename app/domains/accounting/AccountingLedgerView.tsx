@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
-import { accountingApi } from "~/core/api/domainApis";
+import { accountingApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -35,8 +35,16 @@ export function AccountingLedgerView() {
   const [debitAccount, setDebitAccount] = useState("5200");
   const [creditAccount, setCreditAccount] = useState("1120");
   const [amountDollars, setAmountDollars] = useState("150");
+  const [journalIdempotencyKey, setJournalIdempotencyKey] = useState(() =>
+    generateIdempotencyKey("journal-post")
+  );
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const pendingLockKeysRef = useRef<Map<string, string>>(new Map());
+
+  const resetJournalKey = () => {
+    setJournalIdempotencyKey(generateIdempotencyKey("journal-post"));
+  };
 
   const loadReports = useCallback(async () => {
     if (!token || !canRead) return;
@@ -100,15 +108,20 @@ export function AccountingLedgerView() {
     setMsg("");
     const cents = Math.round(Number(amountDollars) * 100);
     try {
-      await accountingApi.postManualJournal(token, {
-        description,
-        branch_id:
-          filterBranchId || dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || null,
-        lines: [
-          { account_code: debitAccount, debit_cents: cents, credit_cents: 0, memo: description },
-          { account_code: creditAccount, debit_cents: 0, credit_cents: cents, memo: description },
-        ],
-      });
+      await accountingApi.postManualJournal(
+        token,
+        {
+          description,
+          branch_id:
+            filterBranchId || dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || null,
+          lines: [
+            { account_code: debitAccount, debit_cents: cents, credit_cents: 0, memo: description },
+            { account_code: creditAccount, debit_cents: 0, credit_cents: cents, memo: description },
+          ],
+        },
+        journalIdempotencyKey
+      );
+      setJournalIdempotencyKey(generateIdempotencyKey("journal-post"));
       setMsg("Balanced Double-Entry journal posted!");
       await loadReports();
     } catch (err: unknown) {
@@ -116,14 +129,20 @@ export function AccountingLedgerView() {
     }
   }
 
-  async function onLockPeriod(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token || !lockMonth) return;
+  async function onLockPeriod(periodMonth: string) {
+    if (!token || !periodMonth) return;
+    let idempotencyKey = pendingLockKeysRef.current.get(periodMonth);
+    if (!idempotencyKey) {
+      idempotencyKey = generateIdempotencyKey(`period-lock-${periodMonth}`);
+      pendingLockKeysRef.current.set(periodMonth, idempotencyKey);
+    }
+
     setLockBusy(true);
     setError("");
     setMsg("");
     try {
-      const locked = await accountingApi.lockPeriod(token, lockMonth);
+      const locked = await accountingApi.lockPeriod(token, periodMonth, idempotencyKey);
+      pendingLockKeysRef.current.delete(periodMonth);
       setMsg(`Locked accounting period ${locked.period_month}.`);
       await loadPeriodLocks();
     } catch (err: unknown) {
@@ -191,7 +210,10 @@ export function AccountingLedgerView() {
             id="accounting-filter-branch"
             data-testid="accounting-filter-branch"
             value={filterBranchId}
-            onChange={(e) => setFilterBranchId(e.target.value)}
+            onChange={(e) => {
+              setFilterBranchId(e.target.value);
+              resetJournalKey();
+            }}
             className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
           >
             <option value="">{t.allBranches}</option>
@@ -290,10 +312,22 @@ export function AccountingLedgerView() {
           debitAccount={debitAccount}
           creditAccount={creditAccount}
           amountDollars={amountDollars}
-          onDescriptionChange={setDescription}
-          onDebitAccountChange={setDebitAccount}
-          onCreditAccountChange={setCreditAccount}
-          onAmountDollarsChange={setAmountDollars}
+          onDescriptionChange={(v) => {
+            setDescription(v);
+            resetJournalKey();
+          }}
+          onDebitAccountChange={(v) => {
+            setDebitAccount(v);
+            resetJournalKey();
+          }}
+          onCreditAccountChange={(v) => {
+            setCreditAccount(v);
+            resetJournalKey();
+          }}
+          onAmountDollarsChange={(v) => {
+            setAmountDollars(v);
+            resetJournalKey();
+          }}
           onPostManual={postManual}
         />
       )}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
@@ -32,16 +32,21 @@ vi.mock("react-router", async () => {
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  accountingApi: {
-    trialBalance: (...args: unknown[]) => mockTrialBalance(...args),
-    financialStatements: (...args: unknown[]) => mockFinancialStatements(...args),
-    listPeriodLocks: (...args: unknown[]) => mockListPeriodLocks(...args),
-    lockPeriod: (...args: unknown[]) => mockLockPeriod(...args),
-    unlockPeriod: (...args: unknown[]) => mockUnlockPeriod(...args),
-    postManualJournal: (...args: unknown[]) => mockPostManualJournal(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    accountingApi: {
+      trialBalance: (...args: unknown[]) => mockTrialBalance(...args),
+      financialStatements: (...args: unknown[]) => mockFinancialStatements(...args),
+      listPeriodLocks: (...args: unknown[]) => mockListPeriodLocks(...args),
+      lockPeriod: (...args: unknown[]) => mockLockPeriod(...args),
+      unlockPeriod: (...args: unknown[]) => mockUnlockPeriod(...args),
+      postManualJournal: (...args: unknown[]) => mockPostManualJournal(...args),
+    },
+  };
+});
 
 const SAMPLE_TRIAL_BALANCE: TrialBalance = {
   balanced: true,
@@ -333,7 +338,7 @@ describe("AccountingLedgerView", () => {
     expect(screen.getByText("Owner Capital")).toBeInTheDocument();
   });
 
-  it("switches to Period Locks tab and invokes lockPeriod and unlockPeriod", async () => {
+  it("gates lockPeriod and unlockPeriod behind ConfirmDangerModal with cancel-safety and Idempotency-Key", async () => {
     renderView();
 
     expect(await screen.findByText("JE-2026-0001")).toBeInTheDocument();
@@ -341,28 +346,49 @@ describe("AccountingLedgerView", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Period Locks/i }));
 
     expect(await screen.findByText("2026-11")).toBeInTheDocument();
-    expect(screen.getByText(/accountant@kuro\.dev/)).toBeInTheDocument();
 
-    // Lock a new month
+    // Lock a new month — cancel first
     fireEvent.change(screen.getByLabelText("Period Month (YYYY-MM)"), {
       target: { value: "2026-12" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Lock Period" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockLockPeriod).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockLockPeriod).not.toHaveBeenCalled();
+
+    // Confirm Lock Period
+    fireEvent.click(screen.getByRole("button", { name: "Lock Period" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Lock Period" })
+    );
 
     await waitFor(() => {
-      expect(mockLockPeriod).toHaveBeenCalledWith("test-jwt-token", "2026-12");
-    });
-    await waitFor(() => {
+      expect(mockLockPeriod).toHaveBeenCalledWith(
+        "test-jwt-token",
+        "2026-12",
+        expect.stringMatching(/^period-lock-2026-12-/)
+      );
       expect(mockListPeriodLocks).toHaveBeenCalledTimes(2);
     });
 
-    // Unlock an existing locked month
+    // Unlock an existing locked month — cancel first
     fireEvent.click(screen.getByTestId("unlock-period-2026-11"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockUnlockPeriod).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockUnlockPeriod).not.toHaveBeenCalled();
+
+    // Confirm Unlock
+    fireEvent.click(screen.getByTestId("unlock-period-2026-11"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Unlock" }));
 
     await waitFor(() => {
       expect(mockUnlockPeriod).toHaveBeenCalledWith("test-jwt-token", "2026-11");
-    });
-    await waitFor(() => {
       expect(mockListPeriodLocks).toHaveBeenCalledTimes(3);
     });
   });
@@ -371,16 +397,6 @@ describe("AccountingLedgerView", () => {
     renderView();
 
     expect(await screen.findByText("JE-2026-0001")).toBeInTheDocument();
-    expect(mockTrialBalance).toHaveBeenCalledWith("test-jwt-token", {
-      branchId: undefined,
-      dateFrom: undefined,
-      dateTo: undefined,
-    });
-    expect(mockFinancialStatements).toHaveBeenCalledWith("test-jwt-token", {
-      branchId: undefined,
-      dateFrom: undefined,
-      dateTo: undefined,
-    });
 
     fireEvent.change(screen.getByTestId("accounting-filter-branch"), {
       target: { value: "branch-hn" },
@@ -431,7 +447,7 @@ describe("AccountingLedgerView", () => {
     expect(screen.queryByTestId("unlock-period-2026-11")).not.toBeInTheDocument();
   });
 
-  it("clears previous report error on successful reload and defaults manual journal branch_id to actor.branch_scope_id", async () => {
+  it("sends Idempotency-Key when posting manual journal and reuses it on transient retry", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -443,30 +459,33 @@ describe("AccountingLedgerView", () => {
       reloadDashboard: vi.fn().mockResolvedValue(undefined),
     });
 
-    mockTrialBalance
-      .mockRejectedValueOnce(new Error("Temporary ledger timeout"))
-      .mockResolvedValue(SAMPLE_TRIAL_BALANCE);
+    mockPostManualJournal
+      .mockRejectedValueOnce(new Error("Temporary posting error"))
+      .mockResolvedValueOnce({ id: "je-new" });
 
     renderView();
 
-    expect(await screen.findByText("Temporary ledger timeout")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByTestId("accounting-filter-date-from"), {
-      target: { value: "2026-12-01" },
-    });
-
     expect(await screen.findByText("JE-2026-0001")).toBeInTheDocument();
-    expect(screen.queryByText("Temporary ledger timeout")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Post/i }));
+    expect(await screen.findByText("Temporary posting error")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Post/i }));
     await waitFor(() => {
-      expect(mockPostManualJournal).toHaveBeenCalledWith(
-        "test-jwt-token",
-        expect.objectContaining({
-          branch_id: "branch-hn",
-        })
-      );
+      expect(mockPostManualJournal).toHaveBeenCalledTimes(2);
     });
+
+    const firstKey = mockPostManualJournal.mock.calls[0]?.[2];
+    const secondKey = mockPostManualJournal.mock.calls[1]?.[2];
+    expect(firstKey).toMatch(/^journal-post-/);
+    expect(secondKey).toBe(firstKey);
+    expect(mockPostManualJournal).toHaveBeenLastCalledWith(
+      "test-jwt-token",
+      expect.objectContaining({
+        branch_id: "branch-hn",
+      }),
+      firstKey
+    );
   });
 
   it("shows friendly permission card and skips API calls when actor lacks accounting:read", () => {

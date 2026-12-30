@@ -1,13 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PERMISSIONS } from "~/core/constants";
+import { ApiError } from "~/core/api/httpClient";
+import { CURATED_IMAGES, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { BlogPost, DashboardResponse } from "~/core/schemas";
 import { BlogAdminView } from "~/domains/blog/BlogAdminView";
+import { BlogPostDetailView } from "~/domains/blog/BlogPostDetailView";
+import { BlogPostFormView } from "~/domains/blog/BlogPostFormView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockListAdmin = vi.fn();
+const mockGetPostById = vi.fn();
 const mockCreatePost = vi.fn();
 const mockUpdatePost = vi.fn();
 const mockDeletePost = vi.fn();
@@ -21,17 +27,24 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  blogApi: {
-    listAdmin: (...args: unknown[]) => mockListAdmin(...args),
-    createPost: (...args: unknown[]) => mockCreatePost(...args),
-    updatePost: (...args: unknown[]) => mockUpdatePost(...args),
-    deletePost: (...args: unknown[]) => mockDeletePost(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    blogApi: {
+      listAdmin: (...args: unknown[]) => mockListAdmin(...args),
+      getPostById: (...args: unknown[]) => mockGetPostById(...args),
+      createPost: (...args: unknown[]) => mockCreatePost(...args),
+      updatePost: (...args: unknown[]) => mockUpdatePost(...args),
+      deletePost: (...args: unknown[]) => mockDeletePost(...args),
+    },
+  };
+});
 
 const SAMPLE_POSTS: BlogPost[] = [
   {
@@ -42,9 +55,10 @@ const SAMPLE_POSTS: BlogPost[] = [
     content_md: "# Arabica\nFresh lot arrived.",
     seo_title: "Arabica Harvest 2026",
     seo_description: "Highland roast notes",
+    cover_image_url: CURATED_IMAGES.BLOG_RETAIL,
     author_name: "Kuro Editorial",
     is_published: true,
-    version_lock: 1,
+    version_lock: 2,
     published_at: "2026-05-01T00:00:00Z",
   },
   {
@@ -55,6 +69,7 @@ const SAMPLE_POSTS: BlogPost[] = [
     content_md: "## Draft\nWIP notes.",
     seo_title: "Upcoming Tasting Menu",
     seo_description: "Draft tasting flight",
+    cover_image_url: null,
     author_name: "Kuro Editorial",
     is_published: false,
     version_lock: 1,
@@ -113,7 +128,7 @@ const BASE_DASHBOARD: DashboardResponse = {
   },
 };
 
-describe("BlogAdminView", () => {
+describe("BlogAdminView & Dedicated Detail/Form Views", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -136,94 +151,68 @@ describe("BlogAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListAdmin.mockResolvedValue(SAMPLE_POSTS);
+    mockGetPostById.mockResolvedValue(SAMPLE_POSTS[0]);
     mockCreatePost.mockResolvedValue({ id: "post-new" });
     mockUpdatePost.mockResolvedValue({ status: "updated" });
     mockDeletePost.mockResolvedValue({ status: "deleted" });
   });
 
-  it("renders Published and Draft status badges for each article", async () => {
-    render(
-      <LocaleProvider>
-        <BlogAdminView />
-      </LocaleProvider>
+  it("renders a read-only blog posts table with thumbnails, badges, version, and dedicated links", async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <BlogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Arabica Harvest 2026")).toBeInTheDocument();
+    expect(container.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+
+    const thumb = screen.getByAltText("Arabica Harvest 2026");
+    expect(thumb).toHaveAttribute("src", CURATED_IMAGES.BLOG_RETAIL);
     expect(screen.getByTestId("blog-status-post-1")).toHaveTextContent("Published");
     expect(screen.getByTestId("blog-status-post-2")).toHaveTextContent("Draft");
+    expect(screen.getByTestId("blog-version-post-1")).toHaveTextContent("v2");
+
+    expect(screen.getByTestId("new-post-link")).toHaveAttribute("href", "/admin/blog/new");
+    expect(screen.getByTestId("view-post-post-1")).toHaveAttribute("href", "/admin/blog/post-1");
+    expect(screen.getByTestId("edit-post-post-1")).toHaveAttribute(
+      "href",
+      "/admin/blog/post-1/edit"
+    );
   });
 
-  it("supports inline edit and save for a post card, and cancel without calling update", async () => {
+  it("gates post deletion behind ConfirmDangerModal", async () => {
     render(
-      <LocaleProvider>
-        <BlogAdminView />
-      </LocaleProvider>
-    );
-
-    expect(await screen.findByText("Arabica Harvest 2026")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("edit-post-post-1"));
-    expect(screen.getByLabelText("Edit title for arabica-harvest-2026")).toHaveValue(
-      "Arabica Harvest 2026"
-    );
-    expect(screen.getByLabelText("Edit excerpt for arabica-harvest-2026")).toHaveValue(
-      "Highland roast notes"
-    );
-    expect(screen.getByLabelText("Edit content_md for arabica-harvest-2026")).toHaveValue(
-      "# Arabica\nFresh lot arrived."
-    );
-    expect(screen.getByLabelText("Published status for arabica-harvest-2026")).toBeChecked();
-
-    fireEvent.click(screen.getByTestId("cancel-post-post-1"));
-    expect(mockUpdatePost).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("edit-post-post-1"));
-    fireEvent.change(screen.getByLabelText("Edit title for arabica-harvest-2026"), {
-      target: { value: "Arabica Harvest 2026 (Updated)" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit excerpt for arabica-harvest-2026"), {
-      target: { value: "Updated highland notes" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit content_md for arabica-harvest-2026"), {
-      target: { value: "# Updated\nNew tasting profile." },
-    });
-    fireEvent.click(screen.getByLabelText("Published status for arabica-harvest-2026"));
-    fireEvent.click(screen.getByTestId("save-post-post-1"));
-
-    await waitFor(() => {
-      expect(mockUpdatePost).toHaveBeenCalledWith("test-jwt-token", "post-1", {
-        title: "Arabica Harvest 2026 (Updated)",
-        excerpt: "Updated highland notes",
-        content_md: "# Updated\nNew tasting profile.",
-        is_published: false,
-      });
-    });
-    await waitFor(() => {
-      expect(mockListAdmin).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it("deletes an article and reloads list and dashboard", async () => {
-    render(
-      <LocaleProvider>
-        <BlogAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <BlogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Arabica Harvest 2026")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("delete-post-post-1"));
 
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockDeletePost).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockDeletePost).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("delete-post-post-1"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
     await waitFor(() => {
       expect(mockDeletePost).toHaveBeenCalledWith("test-jwt-token", "post-1");
-    });
-    await waitFor(() => {
       expect(mockListAdmin).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
 
-  it("hides Create, Edit, and Delete controls when user lacks blog:write", async () => {
+  it("hides Create, Edit, and Delete controls without blog:write while keeping Detail link", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -239,14 +228,130 @@ describe("BlogAdminView", () => {
     });
 
     render(
-      <LocaleProvider>
-        <BlogAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <BlogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Arabica Harvest 2026")).toBeInTheDocument();
+    expect(screen.getByTestId("view-post-post-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("new-post-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-post-post-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-post-post-1")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Article Title")).not.toBeInTheDocument();
+  });
+
+  it("creates a blog post with cover image preset preview and Idempotency-Key", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/blog/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/blog/new" element={<BlogPostFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Hardware Roaster Notes" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Hardware Craft" }));
+    expect(screen.getByTestId("blog-cover-preview")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.BLOG_HARDWARE
+    );
+
+    fireEvent.change(screen.getByLabelText("Excerpt"), {
+      target: { value: "Precision drum roasting" },
+    });
+    fireEvent.change(screen.getByLabelText("Content (Markdown)"), {
+      target: { value: "# Roasting\nDetails here." },
+    });
+    fireEvent.click(screen.getByTestId("submit-blog-form"));
+
+    await waitFor(() => {
+      expect(mockCreatePost).toHaveBeenCalledWith(
+        "test-jwt-token",
+        expect.objectContaining({
+          slug: "hardware-roaster-notes",
+          title: "Hardware Roaster Notes",
+          cover_image_url: CURATED_IMAGES.BLOG_HARDWARE,
+          excerpt: "Precision drum roasting",
+          content_md: "# Roasting\nDetails here.",
+          is_published: true,
+        }),
+        expect.stringMatching(/^blog-create-/)
+      );
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/blog");
+    });
+  });
+
+  it("edits a blog post with version_lock and shows StaleVersionBanner on 409 Conflict", async () => {
+    mockUpdatePost.mockRejectedValueOnce(new ApiError("Version conflict", 409));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/blog/post-1/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/blog/:id/edit" element={<BlogPostFormView mode="edit" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByLabelText("Title")).toHaveValue("Arabica Harvest 2026");
+    expect(screen.getByTestId("blog-form-version")).toHaveTextContent("v2");
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Arabica Harvest 2026 (Updated)" },
+    });
+    fireEvent.click(screen.getByTestId("submit-blog-form"));
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdatePost).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "post-1",
+      expect.objectContaining({ title: "Arabica Harvest 2026 (Updated)", version_lock: 2 })
+    );
+
+    mockGetPostById.mockResolvedValueOnce({ ...SAMPLE_POSTS[0], version_lock: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("blog-form-version")).toHaveTextContent("v3");
+    });
+  });
+
+  it("renders BlogPostDetailView with cover banner and deletes via ConfirmDangerModal", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/blog/post-1"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/blog/:id" element={<BlogPostDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Arabica Harvest 2026" })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("blog-detail-cover")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.BLOG_RETAIL
+    );
+    expect(screen.getByTestId("blog-detail-version")).toHaveTextContent("v2");
+    expect(screen.getByTestId("detail-edit-post")).toHaveAttribute(
+      "href",
+      "/admin/blog/post-1/edit"
+    );
+
+    fireEvent.click(screen.getByTestId("detail-delete-post"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(mockDeletePost).toHaveBeenCalledWith("test-jwt-token", "post-1");
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/blog");
+    });
   });
 });

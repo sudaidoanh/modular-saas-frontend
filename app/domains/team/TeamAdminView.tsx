@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router";
-import { ShieldAlert } from "lucide-react";
+import { Link, useOutletContext } from "react-router";
+import { ShieldAlert, UserPlus } from "lucide-react";
 import { authApi, teamApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { ASSIGNABLE_ROLES, PERMISSIONS } from "~/core/constants";
+import { CRUD_ROUTES, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TeamMember } from "~/core/schemas";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
-import { TeamInvitePanel } from "./TeamInvitePanel";
-import { TeamMembersTable, type MemberDraft } from "./TeamMembersTable";
+import { TeamMembersTable } from "./TeamMembersTable";
 import { TeamPasswordCard } from "./TeamPasswordCard";
 
 export function TeamAdminView() {
@@ -18,17 +18,10 @@ export function TeamAdminView() {
   const canManageTeam = dashboard.actor.permissions.includes(PERMISSIONS.TEAM_MANAGE);
 
   const [members, setMembers] = useState<TeamMember[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, MemberDraft>>({});
-  const [teamBusy, setTeamBusy] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<TeamMember | null>(null);
   const [teamError, setTeamError] = useState("");
   const [teamMsg, setTeamMsg] = useState("");
-
-  const [inviteFullName, setInviteFullName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [invitePassword, setInvitePassword] = useState("");
-  const [inviteRole, setInviteRole] = useState<string>(ASSIGNABLE_ROLES[1]);
-  const [inviteBranchId, setInviteBranchId] = useState("");
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -45,21 +38,11 @@ export function TeamAdminView() {
     if (!token || !canManageTeam) return;
     setTeamError("");
     const list = await teamApi.list(token);
-    const normalized: TeamMember[] = list.map((m) => ({
-      ...m,
-      is_active: m.is_active ?? true,
-    }));
-    setMembers(normalized);
-    setDrafts(
-      Object.fromEntries(
-        normalized.map((m) => [
-          m.user_id,
-          {
-            role: m.role,
-            branch_id: m.branch_id ?? "",
-          },
-        ])
-      )
+    setMembers(
+      list.map((m) => ({
+        ...m,
+        is_active: m.is_active ?? true,
+      }))
     );
   }, [token, canManageTeam]);
 
@@ -70,69 +53,20 @@ export function TeamAdminView() {
     );
   }, [canManageTeam, loadMembers]);
 
-  async function onInvite(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    setTeamBusy(true);
+  async function confirmRevokeMember() {
+    if (!token || !revokeTarget || revokeTarget.user_id === user?.id) return;
+    setBusyUserId(revokeTarget.user_id);
     setTeamError("");
     setTeamMsg("");
     try {
-      await teamApi.invite(token, {
-        full_name: inviteFullName,
-        email: inviteEmail,
-        password: invitePassword,
-        role: inviteRole,
-        branch_id: inviteBranchId || null,
-      });
-      setInviteFullName("");
-      setInviteEmail("");
-      setInvitePassword("");
-      setInviteRole(ASSIGNABLE_ROLES[1]);
-      setInviteBranchId("");
-      setTeamMsg(`${t.teamInviteMember}: ${inviteEmail}`);
-      await loadMembers();
-    } catch (err: unknown) {
-      setTeamError(err instanceof Error ? err.message : "Failed to invite team member");
-    } finally {
-      setTeamBusy(false);
-    }
-  }
-
-  async function onSaveMember(member: TeamMember) {
-    if (!token) return;
-    const draft = drafts[member.user_id];
-    if (!draft) return;
-    setBusyUserId(member.user_id);
-    setTeamError("");
-    setTeamMsg("");
-    try {
-      await teamApi.update(token, member.user_id, {
-        role: draft.role,
-        branch_id: draft.branch_id || null,
-        clear_branch_scope: !draft.branch_id,
-      });
-      setTeamMsg(`${t.actionSave}: ${member.email}`);
-      await loadMembers();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setTeamError(err instanceof Error ? err.message : "Failed to update member");
-    } finally {
-      setBusyUserId(null);
-    }
-  }
-
-  async function onRevokeMember(member: TeamMember) {
-    if (!token || member.user_id === user?.id) return;
-    setBusyUserId(member.user_id);
-    setTeamError("");
-    setTeamMsg("");
-    try {
-      await teamApi.remove(token, member.user_id);
-      setTeamMsg(`${t.teamRevoke}: ${member.email}`);
+      await teamApi.remove(token, revokeTarget.user_id);
+      setTeamMsg(`${t.teamRevoke}: ${revokeTarget.email}`);
+      setRevokeTarget(null);
       await loadMembers();
       await reloadDashboard();
     } catch (err: unknown) {
       setTeamError(err instanceof Error ? err.message : "Failed to revoke member");
+      setRevokeTarget(null);
     } finally {
       setBusyUserId(null);
     }
@@ -165,9 +99,20 @@ export function TeamAdminView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-stone-900">{t.teamTitle}</h1>
-        <p className="text-xs text-stone-500">{t.teamSubtitle}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{t.teamTitle}</h1>
+          <p className="text-xs text-stone-500">{t.teamSubtitle}</p>
+        </div>
+        {canManageTeam && (
+          <Link
+            to={CRUD_ROUTES.ADMIN_TEAM_INVITE}
+            data-testid="invite-member-link"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+          >
+            <UserPlus className="h-3.5 w-3.5" /> {t.teamInviteMember}
+          </Link>
+        )}
       </div>
 
       {canManageTeam ? (
@@ -183,37 +128,13 @@ export function TeamAdminView() {
             </div>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-12">
-            <TeamMembersTable
-              members={members}
-              branches={dashboard.branches}
-              branchNameById={branchNameById}
-              currentUserId={user?.id}
-              drafts={drafts}
-              busyUserId={busyUserId}
-              onDraftChange={(userId, nextDraft) =>
-                setDrafts((prev) => ({ ...prev, [userId]: nextDraft }))
-              }
-              onSaveMember={onSaveMember}
-              onRevokeMember={onRevokeMember}
-            />
-
-            <TeamInvitePanel
-              branches={dashboard.branches}
-              inviteFullName={inviteFullName}
-              inviteEmail={inviteEmail}
-              invitePassword={invitePassword}
-              inviteRole={inviteRole}
-              inviteBranchId={inviteBranchId}
-              teamBusy={teamBusy}
-              onInviteFullNameChange={setInviteFullName}
-              onInviteEmailChange={setInviteEmail}
-              onInvitePasswordChange={setInvitePassword}
-              onInviteRoleChange={setInviteRole}
-              onInviteBranchIdChange={setInviteBranchId}
-              onInvite={onInvite}
-            />
-          </div>
+          <TeamMembersTable
+            members={members}
+            branchNameById={branchNameById}
+            currentUserId={user?.id}
+            busyUserId={busyUserId}
+            onRequestRevoke={(member) => setRevokeTarget(member)}
+          />
         </div>
       ) : (
         <section className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950">
@@ -239,6 +160,21 @@ export function TeamAdminView() {
         onCurrentPasswordChange={setCurrentPassword}
         onNewPasswordChange={setNewPassword}
         onChangePassword={onChangePassword}
+      />
+
+      <ConfirmDangerModal
+        open={revokeTarget !== null}
+        variant="danger"
+        title={t.dangerRevokeTitle}
+        description={
+          revokeTarget
+            ? `${revokeTarget.full_name} (${revokeTarget.email}) — ${t.dangerRevokeDesc}`
+            : ""
+        }
+        confirmLabel={t.teamRevoke}
+        loading={busyUserId !== null}
+        onConfirm={confirmRevokeMember}
+        onCancel={() => setRevokeTarget(null)}
       />
     </div>
   );

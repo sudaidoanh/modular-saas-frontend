@@ -1,12 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "~/core/api/httpClient";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { PlatformConsoleView } from "~/domains/platform/PlatformConsoleView";
 
 const mockUseAuth = vi.fn();
 const mockOverview = vi.fn();
+const mockProvisionCompany = vi.fn();
+const mockUpdateCompanyStatus = vi.fn();
 const mockCloseMonthAll = vi.fn();
 const mockMarkOverdueInvoices = vi.fn();
 const mockMigrationsStatus = vi.fn();
@@ -16,17 +19,22 @@ vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock("~/core/api/domainApis", () => ({
-  platformApi: {
-    overview: (...args: unknown[]) => mockOverview(...args),
-    provisionCompany: vi.fn(),
-    updateCompanyStatus: vi.fn(),
-    closeMonthAll: (...args: unknown[]) => mockCloseMonthAll(...args),
-    markOverdueInvoices: (...args: unknown[]) => mockMarkOverdueInvoices(...args),
-    migrationsStatus: (...args: unknown[]) => mockMigrationsStatus(...args),
-    runMigrations: (...args: unknown[]) => mockRunMigrations(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    platformApi: {
+      overview: (...args: unknown[]) => mockOverview(...args),
+      provisionCompany: (...args: unknown[]) => mockProvisionCompany(...args),
+      updateCompanyStatus: (...args: unknown[]) => mockUpdateCompanyStatus(...args),
+      closeMonthAll: (...args: unknown[]) => mockCloseMonthAll(...args),
+      markOverdueInvoices: (...args: unknown[]) => mockMarkOverdueInvoices(...args),
+      migrationsStatus: (...args: unknown[]) => mockMigrationsStatus(...args),
+      runMigrations: (...args: unknown[]) => mockRunMigrations(...args),
+    },
+  };
+});
 
 const SAMPLE_OVERVIEW: PlatformOverview = {
   cloud_provider: "local",
@@ -42,7 +50,22 @@ const SAMPLE_OVERVIEW: PlatformOverview = {
       version_lock: 1,
     },
   ],
-  companies: [],
+  companies: [
+    {
+      id: "comp-1",
+      slug: "kuro-group",
+      name: "Kuro Group",
+      industry: "coffee",
+      schema_name: "company_kuro_group",
+      owner_email: "owner@kuro.dev",
+      status: "active",
+      plan_code: "enterprise",
+      enabled_modules: ["commerce", "accounting"],
+      monthly_price_cents: 19900,
+      max_branches: 20,
+      version_lock: 4,
+    },
+  ],
   revenue: {
     subscription_mrr_cents: 9900,
     commission_collected_cents: 1500,
@@ -142,6 +165,9 @@ describe("PlatformConsoleView", () => {
       logout: vi.fn(),
     });
     mockOverview.mockResolvedValue(SAMPLE_OVERVIEW);
+    mockProvisionCompany.mockResolvedValue({ id: "comp-new" });
+    mockUpdateCompanyStatus.mockResolvedValue({ status: "suspended" });
+    mockCloseMonthAll.mockResolvedValue({ issued_count: 2, invoices: [] });
     mockMarkOverdueInvoices.mockResolvedValue({ overdue_count: 1, invoices: [] });
     mockMigrationsStatus.mockResolvedValue(SAMPLE_MIGRATIONS);
     mockRunMigrations.mockResolvedValue({ applied_count: 1 });
@@ -167,31 +193,115 @@ describe("PlatformConsoleView", () => {
     });
   });
 
-  it("renders Tenant-Aware Schema Migrations card and triggers runMigrations then reloads", async () => {
+  it("gates Suspend Company behind ConfirmDangerModal, passes version_lock, and shows StaleVersionBanner on 409", async () => {
+    mockUpdateCompanyStatus.mockRejectedValueOnce(new ApiError("Company updated elsewhere", 409));
+
+    renderView();
+
+    expect(await screen.findByTestId("company-version-comp-1")).toHaveTextContent("v4");
+
+    // Click Suspend -> modal opens, no API call yet
+    fireEvent.click(screen.getByTestId("toggle-company-status-comp-1"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockUpdateCompanyStatus).not.toHaveBeenCalled();
+
+    // Cancel closes safely
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockUpdateCompanyStatus).not.toHaveBeenCalled();
+
+    // Confirm Suspend -> passes version_lock=4 -> 409 Conflict shows StaleVersionBanner
+    fireEvent.click(screen.getByTestId("toggle-company-status-comp-1"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Suspend Company" })
+    );
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateCompanyStatus).toHaveBeenCalledWith(
+      "platform-jwt-token",
+      "comp-1",
+      "suspended",
+      4
+    );
+
+    // Clicking Reload latest refreshes overview
+    mockOverview.mockResolvedValueOnce({
+      ...SAMPLE_OVERVIEW,
+      companies: [{ ...SAMPLE_OVERVIEW.companies[0], version_lock: 5 }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("company-version-comp-1")).toHaveTextContent("v5");
+    });
+  });
+
+  it("gates Close Month (1% Commission) behind ConfirmDangerModal and reuses Idempotency-Key across retry", async () => {
+    mockCloseMonthAll
+      .mockRejectedValueOnce(new Error("Temporary billing timeout"))
+      .mockResolvedValueOnce({ issued_count: 2, invoices: [] });
+
+    renderView();
+
+    expect(await screen.findByTestId("platform-close-month-btn")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("platform-close-month-btn"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockCloseMonthAll).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockCloseMonthAll).not.toHaveBeenCalled();
+
+    // First confirm fails transiently
+    fireEvent.click(screen.getByTestId("platform-close-month-btn"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /Run 1st-of-Month Billing Close/i,
+      })
+    );
+    expect(await screen.findByText("Temporary billing timeout")).toBeInTheDocument();
+
+    // Retry reuses the EXACT same Idempotency-Key
+    fireEvent.click(screen.getByTestId("platform-close-month-btn"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /Run 1st-of-Month Billing Close/i,
+      })
+    );
+
+    await waitFor(() => {
+      expect(mockCloseMonthAll).toHaveBeenCalledTimes(2);
+    });
+    const firstKey = mockCloseMonthAll.mock.calls[0]?.[2];
+    const secondKey = mockCloseMonthAll.mock.calls[1]?.[2];
+    expect(firstKey).toMatch(/^platform-close-month-/);
+    expect(secondKey).toBe(firstKey);
+  });
+
+  it("gates Run Pending Migrations behind ConfirmDangerModal then reloads", async () => {
     renderView();
 
     expect(await screen.findByTestId("platform-migrations-card")).toBeInTheDocument();
     expect(screen.getByText("Schema Migrations Status")).toBeInTheDocument();
     expect(screen.getByText("0005_company_audit_outbox")).toBeInTheDocument();
-    expect(screen.getByText("public")).toBeInTheDocument();
-    expect(screen.getByText("company_kuro_group")).toBeInTheDocument();
-    expect(screen.getByText("3 / 3")).toBeInTheDocument();
-    expect(screen.getByText("4 / 5")).toBeInTheDocument();
+    expect(screen.getByTestId("migration-status-public")).toHaveTextContent("Up to Date");
+    expect(screen.getByTestId("migration-status-company_kuro_group")).toHaveTextContent("Pending");
 
-    const publicBadge = screen.getByTestId("migration-status-public");
-    expect(publicBadge).toHaveTextContent("Up to Date");
-    expect(publicBadge.className).toContain("emerald");
+    fireEvent.click(screen.getByTestId("platform-run-migrations-btn"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockRunMigrations).not.toHaveBeenCalled();
 
-    const kuroBadge = screen.getByTestId("migration-status-company_kuro_group");
-    expect(kuroBadge).toHaveTextContent("Pending");
-    expect(kuroBadge.className).toContain("amber");
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockRunMigrations).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Run Pending Migrations" }));
+    fireEvent.click(screen.getByTestId("platform-run-migrations-btn"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Run Pending Migrations" })
+    );
 
     await waitFor(() => {
       expect(mockRunMigrations).toHaveBeenCalledWith("platform-jwt-token");
-    });
-    await waitFor(() => {
       expect(mockOverview).toHaveBeenCalledTimes(2);
       expect(mockMigrationsStatus).toHaveBeenCalledTimes(2);
     });

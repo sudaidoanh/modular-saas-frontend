@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Lock, Unlock } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { AccountingPeriodLock } from "~/core/schemas";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 
 interface AccountingPeriodsPanelProps {
   canWrite: boolean;
@@ -9,8 +10,8 @@ interface AccountingPeriodsPanelProps {
   lockMonth: string;
   lockBusy: boolean;
   onLockMonthChange: (value: string) => void;
-  onLockPeriod: (e: React.FormEvent) => void;
-  onUnlockPeriod: (periodMonth: string) => void;
+  onLockPeriod: (periodMonth: string) => Promise<void>;
+  onUnlockPeriod: (periodMonth: string) => Promise<void>;
 }
 
 export function AccountingPeriodsPanel({
@@ -23,12 +24,34 @@ export function AccountingPeriodsPanel({
   onUnlockPeriod,
 }: AccountingPeriodsPanelProps) {
   const { t } = useLocale();
+  const [pendingLockMonth, setPendingLockMonth] = useState<string | null>(null);
+  const [pendingUnlockMonth, setPendingUnlockMonth] = useState<string | null>(null);
+
+  function handleLockSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!lockMonth) return;
+    setPendingLockMonth(lockMonth);
+  }
+
+  async function confirmLock() {
+    if (!pendingLockMonth) return;
+    const target = pendingLockMonth;
+    await onLockPeriod(target);
+    setPendingLockMonth(null);
+  }
+
+  async function confirmUnlock() {
+    if (!pendingUnlockMonth) return;
+    const target = pendingUnlockMonth;
+    await onUnlockPeriod(target);
+    setPendingUnlockMonth(null);
+  }
 
   return (
     <div className="space-y-6">
       {canWrite && (
         <form
-          onSubmit={onLockPeriod}
+          onSubmit={handleLockSubmit}
           className="flex flex-wrap items-end gap-3 rounded-xl border border-stone-200 bg-white p-5"
         >
           <div>
@@ -83,7 +106,7 @@ export function AccountingPeriodsPanel({
                     type="button"
                     data-testid={`unlock-period-${lock.period_month}`}
                     disabled={lockBusy}
-                    onClick={() => onUnlockPeriod(lock.period_month)}
+                    onClick={() => setPendingUnlockMonth(lock.period_month)}
                     className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
                   >
                     <Unlock className="h-3.5 w-3.5" />
@@ -95,6 +118,30 @@ export function AccountingPeriodsPanel({
           </div>
         )}
       </section>
+
+      <ConfirmDangerModal
+        open={pendingLockMonth !== null}
+        variant="warning"
+        title={t.dangerLockPeriodTitle}
+        description={pendingLockMonth ? `${pendingLockMonth} — ${t.dangerLockPeriodDesc}` : ""}
+        confirmLabel={t.accountingLockPeriodBtn}
+        loading={lockBusy}
+        onConfirm={confirmLock}
+        onCancel={() => setPendingLockMonth(null)}
+      />
+
+      <ConfirmDangerModal
+        open={pendingUnlockMonth !== null}
+        variant="danger"
+        title={t.dangerUnlockPeriodTitle}
+        description={
+          pendingUnlockMonth ? `${pendingUnlockMonth} — ${t.dangerUnlockPeriodDesc}` : ""
+        }
+        confirmLabel={t.accountingUnlockBtn}
+        loading={lockBusy}
+        onConfirm={confirmUnlock}
+        onCancel={() => setPendingUnlockMonth(null)}
+      />
     </div>
   );
 }
