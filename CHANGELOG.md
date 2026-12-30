@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.5.0...modular-saas-frontend-v0.6.0) (2026-12-30)
+
+
+### Features
+
+* audit & outbox console, platform migrations UI, Kubernetes SSR manifests & Playwright E2E ([#9](https://github.com/sudaidoanh/modular-saas-frontend/issues/9)) ([dd43885](https://github.com/sudaidoanh/modular-saas-frontend/commit/dd43885df59155dac24611c589be0b544a9f088d))
+
 ## [0.5.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.4.0...modular-saas-frontend-v0.5.0) (2026-12-30)
 
 
