@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: msb-web
+  namespace: modular-saas
   labels:
     app: msb-web
     app.kubernetes.io/name: msb-web
@@ -23,6 +24,8 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
           image: ghcr.io/sudaidoanh/modular-saas-frontend:latest
@@ -38,8 +41,9 @@ spec:
               value: "3000"
             - name: INTERNAL_API_BASE
               value: "http://msb-api:8000"
+            # Browser bundles read VITE_API_BASE at build time; SSR uses INTERNAL_API_BASE at runtime.
             - name: VITE_API_BASE
-              value: "https://api.example.com"
+              value: "https://api.saas.example.com"
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
@@ -74,6 +78,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: msb-web
+  namespace: modular-saas
   labels:
     app: msb-web
     app.kubernetes.io/name: msb-web
@@ -92,6 +97,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: msb-web
+  namespace: modular-saas
   labels:
     app: msb-web
     app.kubernetes.io/name: msb-web

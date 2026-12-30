@@ -26,10 +26,12 @@ export function AuditOutboxView() {
   const { t } = useLocale();
   const { dashboard } = useOutletContext<AdminOutletContext>();
   const canInspect = dashboard.actor.permissions.includes(PERMISSIONS.ISOLATION_INSPECT);
+  const isCompanyWide = dashboard.actor.branch_scope_id === null;
 
   const [activeTab, setActiveTab] = useState<AuditTab>("logs");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const effectiveTab: AuditTab = isCompanyWide ? activeTab : "logs";
 
   // Audit Logs state
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -45,65 +47,119 @@ export function AuditOutboxView() {
   const [outboxPage, setOutboxPage] = useState(1);
   const [relayBusy, setRelayBusy] = useState(false);
 
-  const loadLogs = useCallback(async () => {
-    if (!token || !canInspect) return;
-    setError("");
-    const result = await auditApi.listLogsPaged(token, {
+  const fetchLogs = useCallback(async () => {
+    if (!token || !canInspect) return null;
+    return auditApi.listLogsPaged(token, {
       q: searchQuery.trim() || undefined,
       action: actionFilter || undefined,
       page: logsPage,
       pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
     });
-    setLogs(result.items);
-    setLogsTotal(result.total);
   }, [token, canInspect, searchQuery, actionFilter, logsPage]);
 
-  const loadOutbox = useCallback(async () => {
-    if (!token || !canInspect) return;
-    setError("");
-    const result = await auditApi.listOutbox(token, {
+  const fetchOutbox = useCallback(async () => {
+    if (!token || !canInspect || !isCompanyWide) return null;
+    return auditApi.listOutbox(token, {
       status: outboxStatusFilter || undefined,
       page: outboxPage,
       pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
     });
-    setOutboxEvents(result.items);
-    setOutboxTotal(result.total);
-  }, [token, canInspect, outboxStatusFilter, outboxPage]);
+  }, [token, canInspect, isCompanyWide, outboxStatusFilter, outboxPage]);
 
   useEffect(() => {
-    if (!canInspect || activeTab !== "logs") return;
-    loadLogs().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [canInspect, activeTab, loadLogs]);
+    if (!isCompanyWide && activeTab === "outbox") {
+      setActiveTab("logs");
+      setNotice("");
+    }
+  }, [isCompanyWide, activeTab]);
 
   useEffect(() => {
-    if (!canInspect || activeTab !== "outbox") return;
-    loadOutbox().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [canInspect, activeTab, loadOutbox]);
+    if (!canInspect || effectiveTab !== "logs") return;
+    let cancelled = false;
+    setError("");
+    fetchLogs()
+      .then((result) => {
+        if (cancelled || !result) return;
+        setLogs(result.items);
+        setLogsTotal(result.total);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : t.auditLoadFailed);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canInspect, effectiveTab, fetchLogs, t.auditLoadFailed]);
+
+  useEffect(() => {
+    if (!canInspect || !isCompanyWide || effectiveTab !== "outbox") return;
+    let cancelled = false;
+    setError("");
+    fetchOutbox()
+      .then((result) => {
+        if (cancelled || !result) return;
+        setOutboxEvents(result.items);
+        setOutboxTotal(result.total);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : t.auditLoadFailed);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canInspect, isCompanyWide, effectiveTab, fetchOutbox, t.auditLoadFailed]);
+
+  function handleTabChange(nextTab: AuditTab) {
+    if (nextTab === "outbox" && !isCompanyWide) return;
+    setActiveTab(nextTab);
+    setNotice("");
+    setError("");
+  }
 
   async function handleRelayOutbox() {
-    if (!token || !canInspect) return;
+    if (!token || !canInspect || !isCompanyWide) return;
     setRelayBusy(true);
     setError("");
     setNotice("");
     try {
       const res = await auditApi.relayOutbox(token);
       setNotice(
-        `Relayed: ${res.relayed_count} / Failed: ${res.failed_count} / Dead-lettered: ${res.dead_lettered_count}`
+        `${t.auditRelaySummaryRelayed}: ${res.relayed_count} / ${t.auditRelaySummaryFailed}: ${res.failed_count} / ${t.auditRelaySummaryDeadLettered}: ${res.dead_lettered_count}`
       );
-      await loadOutbox();
+      const result = await fetchOutbox();
+      if (result) {
+        setOutboxEvents(result.items);
+        setOutboxTotal(result.total);
+      }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Outbox relay failed");
+      setError(e instanceof Error ? e.message : t.auditRelayFailed);
     } finally {
       setRelayBusy(false);
     }
   }
 
-  function handleRefresh() {
+  async function handleRefresh() {
     setError("");
-    if (activeTab === "logs") {
-      loadLogs().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-    } else {
-      loadOutbox().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+    try {
+      if (effectiveTab === "logs") {
+        const result = await fetchLogs();
+        if (result) {
+          setLogs(result.items);
+          setLogsTotal(result.total);
+        }
+      } else if (isCompanyWide) {
+        const result = await fetchOutbox();
+        if (result) {
+          setOutboxEvents(result.items);
+          setOutboxTotal(result.total);
+        }
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : t.auditLoadFailed);
     }
   }
 
@@ -120,9 +176,9 @@ export function AuditOutboxView() {
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <p>
-            Permission{" "}
-            <span className="font-mono font-semibold">{PERMISSIONS.ISOLATION_INSPECT}</span> is
-            required to inspect company audit logs and transactional outbox events.
+            {t.auditPermissionRequiredPrefix}{" "}
+            <span className="font-mono font-semibold">{PERMISSIONS.ISOLATION_INSPECT}</span>{" "}
+            {t.auditPermissionRequiredSuffix}
           </p>
         </div>
       </div>
@@ -160,30 +216,32 @@ export function AuditOutboxView() {
           type="button"
           role="tab"
           data-testid="audit-tab-logs"
-          aria-selected={activeTab === "logs"}
-          onClick={() => setActiveTab("logs")}
+          aria-selected={effectiveTab === "logs"}
+          onClick={() => handleTabChange("logs")}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "logs"
+            effectiveTab === "logs"
               ? "bg-stone-900 text-white"
               : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
           }`}
         >
           {t.auditTabLogs}
         </button>
-        <button
-          type="button"
-          role="tab"
-          data-testid="audit-tab-outbox"
-          aria-selected={activeTab === "outbox"}
-          onClick={() => setActiveTab("outbox")}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "outbox"
-              ? "bg-stone-900 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
-        >
-          {t.auditTabOutbox}
-        </button>
+        {isCompanyWide && (
+          <button
+            type="button"
+            role="tab"
+            data-testid="audit-tab-outbox"
+            aria-selected={effectiveTab === "outbox"}
+            onClick={() => handleTabChange("outbox")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              effectiveTab === "outbox"
+                ? "bg-stone-900 text-white"
+                : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+            }`}
+          >
+            {t.auditTabOutbox}
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -200,7 +258,7 @@ export function AuditOutboxView() {
         </div>
       )}
 
-      {activeTab === "logs" && (
+      {effectiveTab === "logs" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
@@ -241,12 +299,12 @@ export function AuditOutboxView() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Timestamp</th>
-                  <th className="px-4 py-3 font-medium">Action</th>
-                  <th className="px-4 py-3 font-medium">Actor</th>
-                  <th className="px-4 py-3 font-medium">Branch</th>
-                  <th className="px-4 py-3 font-medium">Resource</th>
-                  <th className="px-4 py-3 font-medium">Metadata</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColTimestamp}</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColAction}</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColActor}</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColBranch}</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColResource}</th>
+                  <th className="px-4 py-3 font-medium">{t.auditColMetadata}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -323,7 +381,7 @@ export function AuditOutboxView() {
         </div>
       )}
 
-      {activeTab === "outbox" && (
+      {isCompanyWide && effectiveTab === "outbox" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <select
@@ -359,12 +417,12 @@ export function AuditOutboxView() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Created</th>
-                  <th className="px-4 py-3 font-medium">Event Type</th>
-                  <th className="px-4 py-3 font-medium">Aggregate</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Attempts</th>
-                  <th className="px-4 py-3 font-medium">Last Error</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColCreated}</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColEventType}</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColAggregate}</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColStatus}</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColAttempts}</th>
+                  <th className="px-4 py-3 font-medium">{t.outboxColLastError}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">

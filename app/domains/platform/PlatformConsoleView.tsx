@@ -146,7 +146,9 @@ export function PlatformConsoleView() {
     try {
       const res = await platformApi.runMigrations(token);
       const appliedCount =
-        typeof res?.applied_count === "number" ? ` (${res.applied_count} applied)` : "";
+        typeof res?.applied_count === "number"
+          ? ` (${res.applied_count} ${t.migrationsAppliedLabel})`
+          : "";
       setMsg(`${t.platformMigrationsTitle} — ${t.migrationsUpToDate}${appliedCount}`);
       await load();
     } catch (err: unknown) {
@@ -478,14 +480,15 @@ export function PlatformConsoleView() {
                     </h2>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-600">
                       <span className="rounded bg-stone-100 px-2 py-0.5">
-                        control (public):{" "}
+                        {t.migrationsControlLabel}:{" "}
                         <strong className="text-stone-900">
                           {migrations.latest_control_version}
                         </strong>{" "}
                         ({migrations.total_control_migrations})
                       </span>
                       <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-900">
-                        company schemas: <strong>{migrations.latest_company_version}</strong> (
+                        {t.migrationsCompanySchemasLabel}:{" "}
+                        <strong>{migrations.latest_company_version}</strong> (
                         {migrations.total_company_migrations})
                       </span>
                     </div>
@@ -506,11 +509,11 @@ export function PlatformConsoleView() {
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-stone-200 text-stone-500">
                       <tr>
-                        <th className="py-2 pr-4">Schema</th>
-                        <th className="py-2 pr-4">Applied</th>
-                        <th className="py-2 pr-4">Latest Version</th>
-                        <th className="py-2 pr-4">Status</th>
-                        <th className="py-2">Last Applied</th>
+                        <th className="py-2 pr-4">{t.migrationsColSchema}</th>
+                        <th className="py-2 pr-4">{t.migrationsColApplied}</th>
+                        <th className="py-2 pr-4">{t.migrationsColLatestVersion}</th>
+                        <th className="py-2 pr-4">{t.migrationsColStatus}</th>
+                        <th className="py-2">{t.migrationsColLastApplied}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">

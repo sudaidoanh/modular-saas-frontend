@@ -303,6 +303,30 @@ describe("AuditOutboxView", () => {
     expect(notice).toHaveTextContent("3");
     expect(notice).toHaveTextContent("1");
     expect(notice).toHaveTextContent("0");
+
+    // Switching tabs clears the relay notice
+    fireEvent.click(screen.getByTestId("audit-tab-logs"));
+    expect(screen.queryByTestId("audit-notice")).not.toBeInTheDocument();
+  });
+
+  it("hides Outbox tab when actor is branch-scoped (branch_scope_id !== null)", async () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          ...BASE_DASHBOARD.actor,
+          branch_scope_id: "branch-hq",
+        },
+      },
+      reloadDashboard: vi.fn().mockResolvedValue(undefined),
+    });
+
+    renderView();
+
+    expect(await screen.findByText("owner@kuro.dev")).toBeInTheDocument();
+    expect(screen.getByTestId("audit-tab-logs")).toBeInTheDocument();
+    expect(screen.queryByTestId("audit-tab-outbox")).not.toBeInTheDocument();
+    expect(mockListOutbox).not.toHaveBeenCalled();
   });
 
   it("blocks access and skips API calls when actor lacks isolation:inspect permission", () => {

@@ -15,6 +15,7 @@ describe("Kubernetes frontend manifests (deploy/k8s)", () => {
     expect(content).toMatch(/apiVersion:\s*apps\/v1/);
     expect(content).toMatch(/kind:\s*Deployment/);
     expect(content).toMatch(/name:\s*msb-web/);
+    expect((content.match(/namespace:\s*modular-saas/g) ?? []).length).toBe(3);
     expect(content).toMatch(/replicas:\s*2/);
     expect(content).toContain("ghcr.io/sudaidoanh/modular-saas-frontend:latest");
     expect(content).toMatch(/containerPort:\s*3000/);
@@ -22,9 +23,12 @@ describe("Kubernetes frontend manifests (deploy/k8s)", () => {
     // Required SSR + client API environment variables
     expect(content).toContain("INTERNAL_API_BASE");
     expect(content).toContain("VITE_API_BASE");
+    expect(content).toContain("https://api.saas.example.com");
+    expect(content).not.toContain("https://api.example.com");
 
-    // Non-root hardened container security context
+    // Non-root hardened pod + container security context with seccompProfile
     expect(content).toMatch(/runAsNonRoot:\s*true/);
+    expect(content).toMatch(/seccompProfile:\s*\r?\n\s*type:\s*RuntimeDefault/);
     expect(content).toMatch(/allowPrivilegeEscalation:\s*false/);
     expect(content).toMatch(/drop:\s*(?:\r?\n\s*-\s*["']?ALL["']?|\[\s*["']?ALL["']?\s*\])/);
 
@@ -57,6 +61,7 @@ describe("Kubernetes frontend manifests (deploy/k8s)", () => {
 
     expect(content).toMatch(/apiVersion:\s*kustomize\.config\.k8s\.io\/v1beta1/);
     expect(content).toMatch(/kind:\s*Kustomization/);
+    expect(content).toMatch(/namespace:\s*modular-saas/);
     expect(content).toMatch(/resources:/);
     expect(content).toContain("web-deployment.yaml");
   });
