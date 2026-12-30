@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("login", "routes/login.tsx"),
   route("checkout", "routes/checkout.tsx"),
+  route("my-portal", "routes/my-portal.tsx"),
   route("products/:sku", "routes/products.$sku.tsx"),
   route("blog/:slug", "routes/blog.$slug.tsx"),
   route("sitemap.xml", "routes/sitemap[.]xml.tsx"),
