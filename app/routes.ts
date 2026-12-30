@@ -50,5 +50,7 @@ export default [
     route("jobs", "routes/admin.jobs.tsx"),
     route("isolation", "routes/admin.isolation.tsx"),
     route("audit", "routes/admin.audit.tsx"),
+    route("maintenance", "routes/admin.maintenance.tsx"),
+    route("messages", "routes/admin.messages.tsx"),
   ]),
 ] satisfies RouteConfig;

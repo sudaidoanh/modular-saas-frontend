@@ -1,6 +1,7 @@
 import { REALTIME_API_ENDPOINTS } from "./realtime.constants";
 
 export * from "./crudRoutes.constants";
+export * from "./phase4c.constants";
 export * from "./realtime.constants";
 
 export const APP_ROUTES = {

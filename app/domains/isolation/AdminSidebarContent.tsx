@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Layers,
+  MessageSquare,
   Package,
   Palette,
   Receipt,
@@ -20,6 +21,7 @@ import {
   UserCog,
   Users,
   Warehouse,
+  Wrench,
   X,
 } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
@@ -52,6 +54,8 @@ const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
   jobs: <FileSpreadsheet className="h-4 w-4 shrink-0" />,
   isolation: <ShieldCheck className="h-4 w-4 shrink-0" />,
   audit: <ScrollText className="h-4 w-4 shrink-0" />,
+  messages: <MessageSquare className="h-4 w-4 shrink-0" />,
+  maintenance: <Wrench className="h-4 w-4 shrink-0" />,
 };
 
 const SIDEBAR_MODULE_GATE: Record<string, string> = {
@@ -81,6 +85,8 @@ const SIDEBAR_LABEL_KEY_BY_ID: Record<string, keyof TranslationDictionary> = {
   jobs: "sidebarJobs",
   isolation: "sidebarIsolation",
   audit: "sidebarAudit",
+  messages: "sidebarMessages",
+  maintenance: "sidebarMaintenance",
 };
 
 const SIDEBAR_GROUPS: readonly {
@@ -93,6 +99,11 @@ const SIDEBAR_GROUPS: readonly {
     labelKey: "sidebarGroupCore",
     itemIds: ["dashboard", "branches", "team", "builder"],
   },
+  {
+    key: "collaboration",
+    labelKey: "sidebarGroupCollaboration",
+    itemIds: ["messages"],
+  },
   { key: "billing", labelKey: "sidebarGroupBilling", itemIds: ["billing"] },
   {
     key: "commerce",
@@ -102,7 +113,11 @@ const SIDEBAR_GROUPS: readonly {
   { key: "accounting", labelKey: "sidebarGroupAccounting", itemIds: ["accounting"] },
   { key: "hrm", labelKey: "sidebarGroupHrm", itemIds: ["hrm"] },
   { key: "content", labelKey: "sidebarGroupContent", itemIds: ["blog", "lookup"] },
-  { key: "ops", labelKey: "sidebarGroupOps", itemIds: ["jobs", "audit", "isolation"] },
+  {
+    key: "ops",
+    labelKey: "sidebarGroupOps",
+    itemIds: ["jobs", "audit", "isolation", "maintenance"],
+  },
 ];
 
 interface AdminSidebarContentProps {
