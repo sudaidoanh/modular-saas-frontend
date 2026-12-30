@@ -68,6 +68,7 @@ export function AdminShellView() {
   const { locale, t } = useLocale();
   const location = useLocation();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [dashboardToken, setDashboardToken] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -75,7 +76,9 @@ export function AdminShellView() {
     if (!token) return;
     setError("");
     try {
-      setDashboard(await isolationApi.dashboard(token));
+      const data = await isolationApi.dashboard(token);
+      setDashboard(data);
+      setDashboardToken(token);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Access denied");
     }
@@ -91,9 +94,15 @@ export function AdminShellView() {
   });
 
   useEffect(() => {
-    if (token && user && !isPlatformUser) {
-      reloadDashboard();
+    if (!token || !user || isPlatformUser) {
+      setDashboard(null);
+      setDashboardToken(null);
+      setError("");
+      return;
     }
+    setDashboard(null);
+    setDashboardToken(null);
+    reloadDashboard();
   }, [token, user, isPlatformUser, reloadDashboard]);
 
   useEffect(() => {
@@ -162,7 +171,9 @@ export function AdminShellView() {
       </div>
     );
   }
-  if (!dashboard) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  if (!dashboard || dashboardToken !== token) {
+    return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  }
 
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
