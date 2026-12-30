@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountingApi, billingApi, commerceApi, hrmApi, platformApi } from "~/core/api/domainApis";
+import {
+  accountingApi,
+  billingApi,
+  commerceApi,
+  customerPortalApi,
+  hrmApi,
+  inventoryApi,
+  platformApi,
+  publicSeoApi,
+} from "~/core/api/domainApis";
 import { API_ENDPOINTS } from "~/core/constants";
 
-function mockJsonResponse(data: unknown, status = 200) {
+function mockJsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...extraHeaders },
   });
 }
 
@@ -188,5 +197,308 @@ describe("domainApis PR #2 endpoints", () => {
     await expect(
       billingApi.fetchPrintableInvoiceHtml("tok-1", "kuro-group", "inv-err")
     ).rejects.toThrow("HTTP 502");
+  });
+});
+
+describe("domainApis PR #3 endpoints", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("calls inventoryApi.list, upsertStock, listTransfers, and transfer", async () => {
+    const sampleInv = {
+      id: "inv-1",
+      branch_id: "b-1",
+      branch_name: "HQ",
+      branch_code: "HQ",
+      product_id: "p-1",
+      sku: "KURO-01",
+      product_name: "Kuro Tee",
+      stock_qty: 30,
+      updated_at: "2026-12-30T00:00:00Z",
+    };
+    const sampleTransfer = {
+      id: "tr-1",
+      product_id: "p-1",
+      sku: "KURO-01",
+      product_name: "Kuro Tee",
+      from_branch_id: "b-1",
+      from_branch_name: "HQ",
+      to_branch_id: "b-2",
+      to_branch_name: "D3",
+      quantity: 5,
+      notes: "Rebalance",
+      transferred_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T01:00:00Z",
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse([sampleInv]))
+      .mockResolvedValueOnce(mockJsonResponse(sampleInv))
+      .mockResolvedValueOnce(mockJsonResponse([sampleTransfer]))
+      .mockResolvedValueOnce(mockJsonResponse(sampleTransfer));
+
+    const list = await inventoryApi.list("tok-1", { branchId: "b-1", q: "KURO" });
+    expect(list).toHaveLength(1);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_INVENTORY}?branch_id=b-1&q=KURO`
+    );
+
+    const updated = await inventoryApi.upsertStock("tok-1", {
+      branch_id: "b-1",
+      product_id: "p-1",
+      stock_qty: 30,
+    });
+    expect(updated.stock_qty).toBe(30);
+    expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("PUT");
+
+    const transfers = await inventoryApi.listTransfers("tok-1", "b-1");
+    expect(transfers).toHaveLength(1);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS}?branch_id=b-1`
+    );
+
+    const createdTransfer = await inventoryApi.transfer("tok-1", {
+      product_id: "p-1",
+      from_branch_id: "b-1",
+      to_branch_id: "b-2",
+      quantity: 5,
+      notes: "Rebalance",
+    });
+    expect(createdTransfer.quantity).toBe(5);
+    expect(fetchSpy.mock.calls[3]?.[1]?.method).toBe("POST");
+  });
+
+  it("calls publicSeoApi.getProduct, getBlogPost, and getSitemapData with company slug", async () => {
+    const company = {
+      id: "c-1",
+      slug: "kuro-group",
+      name: "Kuro Group",
+      industry: "fashion",
+      schema_name: "company_kuro_group",
+      plan_code: "enterprise",
+      enabled_modules: ["commerce", "blog"],
+    };
+    const uiConfig = {
+      company_id: "c-1",
+      slug: "kuro-group",
+      industry: "fashion",
+      schema_name: "company_kuro_group",
+      brand_name: "Kuro Group",
+      tagline: "Tagline",
+      accent_color: "#C2410C",
+      surface_theme: "warm",
+      seo_title: "Kuro",
+      seo_description: "Desc",
+      seo_keywords: "kuro",
+      header_menu: [],
+      homepage_blocks: [],
+      sidebar_items: [],
+      dashboard_panels: [],
+      updated_at: "2026-12-30T00:00:00Z",
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          company,
+          ui_config: uiConfig,
+          product: {
+            id: "p-1",
+            branch_id: null,
+            category_id: null,
+            category_name: null,
+            category_slug: null,
+            sku: "SKU-1",
+            name: "Item",
+            description: "Desc",
+            price_cents: 1000,
+            currency: "USD",
+            stock_qty: 5,
+            image_url: "",
+            is_active: true,
+          },
+          branch_stock: [],
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          company,
+          ui_config: uiConfig,
+          post: {
+            id: "post-1",
+            slug: "hello-world",
+            title: "Hello",
+            excerpt: "Excerpt",
+            content_md: "# Hi",
+            seo_title: "Hello",
+            seo_description: "Excerpt",
+            author_name: "Admin",
+            is_published: true,
+            published_at: "2026-12-30T00:00:00Z",
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          company_slug: "kuro-group",
+          brand_name: "Kuro Group",
+          updated_at: "2026-12-30T00:00:00Z",
+          product_skus: [{ sku: "SKU-1", updated_at: "2026-12-30T00:00:00Z" }],
+          blog_slugs: [{ slug: "hello-world", published_at: "2026-12-30T00:00:00Z" }],
+        })
+      );
+
+    const product = await publicSeoApi.getProduct("SKU-1", "kuro-group");
+    expect(product.product.sku).toBe("SKU-1");
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(`${API_ENDPOINTS.PUBLIC_PRODUCTS}/SKU-1`);
+    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("X-Company-Slug")).toBe(
+      "kuro-group"
+    );
+
+    const post = await publicSeoApi.getBlogPost("hello-world", "kuro-group");
+    expect(post.post.slug).toBe("hello-world");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(`${API_ENDPOINTS.PUBLIC_BLOG}/hello-world`);
+
+    const sitemap = await publicSeoApi.getSitemapData("kuro-group");
+    expect(sitemap.product_skus).toHaveLength(1);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(API_ENDPOINTS.PUBLIC_SITEMAP_DATA);
+  });
+
+  it("calls customerPortalApi OTP & authenticated endpoints with Bearer token + X-Company-Slug", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ sent: true }))
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          access_token: "cust-tok-123",
+          token_type: "bearer",
+          customer_email: "buyer@example.com",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse([
+          {
+            id: "ord-1",
+            order_number: "ORD-1",
+            branch_name: "HQ",
+            status: "paid",
+            payment_status: "succeeded",
+            total_cents: 5000,
+            refunded_cents: 0,
+            currency: "USD",
+            created_at: "2026-12-30T00:00:00Z",
+            items: [],
+            refunds: [],
+          },
+        ])
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse([
+          {
+            id: "lu-1",
+            record_code: "CERT-1",
+            category: "warranty",
+            subject_name: "Machine",
+            status_badge: "verified",
+            summary: "Valid",
+            details: {},
+            fee_cents: 500,
+            unlocked_at: "2026-12-30T00:00:00Z",
+            created_at: "2026-12-30T00:00:00Z",
+          },
+        ])
+      );
+
+    await customerPortalApi.requestCode("buyer@example.com", "kuro-group");
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(API_ENDPOINTS.CUSTOMER_REQUEST_CODE);
+    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("X-Company-Slug")).toBe(
+      "kuro-group"
+    );
+
+    const verified = await customerPortalApi.verifyCode(
+      "buyer@example.com",
+      "123456",
+      "kuro-group"
+    );
+    expect(verified.access_token).toBe("cust-tok-123");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.CUSTOMER_VERIFY);
+
+    const orders = await customerPortalApi.listOrders("cust-tok-123", "kuro-group");
+    expect(orders).toHaveLength(1);
+    const ordersHeaders = new Headers(fetchSpy.mock.calls[2]?.[1]?.headers);
+    expect(ordersHeaders.get("Authorization")).toBe("Bearer cust-tok-123");
+    expect(ordersHeaders.get("X-Company-Slug")).toBe("kuro-group");
+
+    const lookups = await customerPortalApi.listLookups("cust-tok-123", "kuro-group");
+    expect(lookups).toHaveLength(1);
+    const lookupsHeaders = new Headers(fetchSpy.mock.calls[3]?.[1]?.headers);
+    expect(lookupsHeaders.get("Authorization")).toBe("Bearer cust-tok-123");
+    expect(lookupsHeaders.get("X-Company-Slug")).toBe("kuro-group");
+  });
+
+  it("reads X-Total-Count and falls back to items.length on commerceApi paged endpoints", async () => {
+    const sampleOrder = {
+      id: "ord-1",
+      branch_id: "b-1",
+      branch_name: "HQ",
+      order_number: "ORD-1001",
+      customer_email: "buyer@kuro.dev",
+      customer_name: "Buyer",
+      status: "paid",
+      payment_status: "succeeded",
+      total_cents: 10000,
+      refunded_cents: 0,
+      commission_cents: 100,
+      currency: "USD",
+      notes: "",
+      created_at: "2026-12-30T00:00:00Z",
+    };
+    const sampleProduct = {
+      id: "p-1",
+      branch_id: "b-1",
+      category_id: "cat-1",
+      category_name: "Coffee",
+      category_slug: "coffee",
+      sku: "COF-1",
+      name: "Espresso",
+      description: "Rich roast",
+      price_cents: 2500,
+      currency: "USD",
+      stock_qty: 10,
+      image_url: "",
+      is_active: true,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse([sampleOrder], 200, { "X-Total-Count": "42" }))
+      .mockResolvedValueOnce(mockJsonResponse([sampleProduct]));
+
+    const ordersPaged = await commerceApi.listOrdersPaged("tok-1", {
+      q: "ORD-1001",
+      status: "paid",
+      branchId: "b-1",
+      page: 2,
+      pageSize: 10,
+    });
+    expect(ordersPaged.total).toBe(42);
+    expect(ordersPaged.items).toHaveLength(1);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_ORDERS}?q=ORD-1001&status=paid&branch_id=b-1&page=2&page_size=10`
+    );
+
+    const productsPaged = await commerceApi.listProductsPaged("tok-1", {
+      q: "Espresso",
+      page: 1,
+      pageSize: 20,
+    });
+    expect(productsPaged.total).toBe(1);
+    expect(productsPaged.items).toHaveLength(1);
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_PRODUCTS}?q=Espresso&page=1&page_size=20`
+    );
   });
 });

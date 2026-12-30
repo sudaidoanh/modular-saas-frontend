@@ -235,16 +235,19 @@ export const LookupPreviewSchema = z.object({
 });
 export type LookupPreview = z.infer<typeof LookupPreviewSchema>;
 
+export const PublicCompanySummarySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  industry: z.string(),
+  schema_name: z.string(),
+  plan_code: z.string(),
+  enabled_modules: z.array(z.string()),
+});
+export type PublicCompanySummary = z.infer<typeof PublicCompanySummarySchema>;
+
 export const PortalBundleSchema = z.object({
-  company: z.object({
-    id: z.string(),
-    slug: z.string(),
-    name: z.string(),
-    industry: z.string(),
-    schema_name: z.string(),
-    plan_code: z.string(),
-    enabled_modules: z.array(z.string()),
-  }),
+  company: PublicCompanySummarySchema,
   cloud_provider: z.string(),
   ui_config: WorkspaceUiConfigSchema,
   branches: z.array(BranchSchema),
@@ -500,3 +503,115 @@ export const LookupAdminRecordSchema = z.object({
   created_at: z.string(),
 });
 export type LookupAdminRecord = z.infer<typeof LookupAdminRecordSchema>;
+
+export const BranchInventorySchema = z.object({
+  id: z.string(),
+  branch_id: z.string(),
+  branch_name: z.string(),
+  branch_code: z.string(),
+  product_id: z.string(),
+  sku: z.string(),
+  product_name: z.string(),
+  stock_qty: z.number(),
+  updated_at: z.string(),
+});
+export type BranchInventory = z.infer<typeof BranchInventorySchema>;
+
+export const StockTransferSchema = z.object({
+  id: z.string(),
+  product_id: z.string(),
+  sku: z.string(),
+  product_name: z.string(),
+  from_branch_id: z.string(),
+  from_branch_name: z.string(),
+  to_branch_id: z.string(),
+  to_branch_name: z.string(),
+  quantity: z.number(),
+  notes: z.string(),
+  transferred_by_email: z.string(),
+  created_at: z.string(),
+});
+export type StockTransfer = z.infer<typeof StockTransferSchema>;
+
+export const PublicProductDetailSchema = z.object({
+  company: PublicCompanySummarySchema,
+  ui_config: WorkspaceUiConfigSchema,
+  product: ProductSchema,
+  branch_stock: z.array(
+    z.object({
+      branch_id: z.string(),
+      branch_name: z.string(),
+      city: z.string(),
+      stock_qty: z.number(),
+    })
+  ),
+});
+export type PublicProductDetail = z.infer<typeof PublicProductDetailSchema>;
+
+export const PublicBlogDetailSchema = z.object({
+  company: PublicCompanySummarySchema,
+  ui_config: WorkspaceUiConfigSchema,
+  post: BlogPostSchema,
+});
+export type PublicBlogDetail = z.infer<typeof PublicBlogDetailSchema>;
+
+export const SitemapDataSchema = z.object({
+  company_slug: z.string(),
+  brand_name: z.string(),
+  updated_at: z.string(),
+  product_skus: z.array(
+    z.object({
+      sku: z.string(),
+      updated_at: z.string(),
+    })
+  ),
+  blog_slugs: z.array(
+    z.object({
+      slug: z.string(),
+      published_at: z.string(),
+    })
+  ),
+});
+export type SitemapData = z.infer<typeof SitemapDataSchema>;
+
+export const CustomerOrderSchema = z.object({
+  id: z.string(),
+  order_number: z.string(),
+  branch_name: z.string(),
+  status: z.string(),
+  payment_status: z.string(),
+  total_cents: z.number(),
+  refunded_cents: z.number(),
+  currency: z.string(),
+  created_at: z.string(),
+  items: z.array(
+    z.object({
+      sku: z.string(),
+      product_name: z.string(),
+      quantity: z.number(),
+      unit_price_cents: z.number(),
+    })
+  ),
+  refunds: z.array(
+    z.object({
+      amount_cents: z.number(),
+      reason: z.string(),
+      created_at: z.string(),
+    })
+  ),
+});
+export type CustomerOrder = z.infer<typeof CustomerOrderSchema>;
+
+export const CustomerUnlockedLookupSchema = z.object({
+  id: z.string(),
+  record_code: z.string(),
+  category: z.string(),
+  subject_name: z.string(),
+  status_badge: z.string(),
+  summary: z.string(),
+  details: z.record(z.unknown()),
+  fee_cents: z.number(),
+  unlocked_at: z.string().nullable(),
+  created_at: z.string(),
+});
+export type CustomerUnlockedLookup = z.infer<typeof CustomerUnlockedLookupSchema>;

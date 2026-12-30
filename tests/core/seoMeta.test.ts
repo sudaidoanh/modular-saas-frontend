@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildAdminSeoMeta, buildHomeSeoMeta } from "~/core/seo/buildMeta";
-import type { PortalBundle } from "~/core/schemas";
+import {
+  buildAdminSeoMeta,
+  buildBlogSeoMeta,
+  buildHomeSeoMeta,
+  buildProductSeoMeta,
+  serializeJsonLd,
+} from "~/core/seo/buildMeta";
+import type { PortalBundle, PublicBlogDetail, PublicProductDetail } from "~/core/schemas";
 
 const MOCK_BUNDLE: PortalBundle = {
   company: {
@@ -61,5 +67,122 @@ describe("Dynamic per-company SEO meta builder", () => {
       name: "robots",
       content: "noindex, nofollow",
     });
+  });
+
+  it("emits product SSR SEO meta tags with og:type=product and handles null fallback", () => {
+    const productDetail: PublicProductDetail = {
+      company: MOCK_BUNDLE.company,
+      ui_config: MOCK_BUNDLE.ui_config,
+      product: {
+        id: "prod-1",
+        branch_id: "b-1",
+        category_id: "cat-1",
+        category_name: "Apparel",
+        category_slug: "apparel",
+        sku: "KURO-TEE-01",
+        name: "Kuro Heavyweight Tee",
+        description: "Organic heavyweight cotton tee built for daily wear.",
+        price_cents: 4900,
+        currency: "USD",
+        stock_qty: 12,
+        image_url: "https://example.com/tee.jpg",
+        is_active: true,
+      },
+      branch_stock: [
+        { branch_id: "b-1", branch_name: "HQ Flagship", city: "Ho Chi Minh City", stock_qty: 12 },
+      ],
+    };
+
+    const tags = buildProductSeoMeta(productDetail);
+    expect(tags).toContainEqual({ title: "Kuro Heavyweight Tee — Kuro Commerce Group" });
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "Organic heavyweight cotton tee built for daily wear.",
+    });
+    expect(tags).toContainEqual({ property: "og:type", content: "product" });
+    expect(tags).toContainEqual({
+      property: "og:title",
+      content: "Kuro Heavyweight Tee — Kuro Commerce Group",
+    });
+    expect(tags).toContainEqual({
+      property: "og:description",
+      content: "Organic heavyweight cotton tee built for daily wear.",
+    });
+    expect(tags).toContainEqual({ name: "theme-color", content: "#C2410C" });
+    expect(tags).toContainEqual({ name: "robots", content: "index, follow" });
+
+    expect(buildProductSeoMeta(null)).toContainEqual({
+      name: "robots",
+      content: "noindex, nofollow",
+    });
+  });
+
+  it("emits blog SSR SEO meta tags with og:type=article and handles null fallback", () => {
+    const blogDetail: PublicBlogDetail = {
+      company: MOCK_BUNDLE.company,
+      ui_config: MOCK_BUNDLE.ui_config,
+      post: {
+        id: "post-1",
+        slug: "autumn-launch",
+        title: "Autumn Collection Launch",
+        excerpt: "Summary of the autumn release.",
+        content_md: "# Autumn",
+        seo_title: "Autumn Collection Launch — Official Editorial",
+        seo_description: "Explore our new multi-branch autumn collection.",
+        author_name: "Kuro Editorial",
+        is_published: true,
+        published_at: "2026-12-30T00:00:00Z",
+      },
+    };
+
+    const tags = buildBlogSeoMeta(blogDetail);
+    expect(tags).toContainEqual({ title: "Autumn Collection Launch — Official Editorial" });
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "Explore our new multi-branch autumn collection.",
+    });
+    expect(tags).toContainEqual({ property: "og:type", content: "article" });
+    expect(tags).toContainEqual({
+      property: "og:title",
+      content: "Autumn Collection Launch — Official Editorial",
+    });
+    expect(tags).toContainEqual({
+      property: "og:description",
+      content: "Explore our new multi-branch autumn collection.",
+    });
+    expect(tags).toContainEqual({ name: "theme-color", content: "#C2410C" });
+    expect(tags).toContainEqual({ name: "robots", content: "index, follow" });
+
+    const fallbackTitleTags = buildBlogSeoMeta({
+      ...blogDetail,
+      post: { ...blogDetail.post, seo_title: "", seo_description: "" },
+    });
+    expect(fallbackTitleTags).toContainEqual({
+      title: "Autumn Collection Launch — Kuro Commerce Group",
+    });
+    expect(fallbackTitleTags).toContainEqual({
+      name: "description",
+      content: "Summary of the autumn release.",
+    });
+
+    expect(buildBlogSeoMeta(null)).toContainEqual({
+      name: "robots",
+      content: "noindex, nofollow",
+    });
+  });
+
+  it("serializes JSON-LD and escapes '<' to \\u003c to prevent </script> XSS injection", () => {
+    const payload = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Malicious </script><script>alert(1)</script> Tee",
+      description: "Contains <!-- comment --> and <img src=x>",
+    };
+    const serialized = serializeJsonLd(payload);
+    expect(serialized).not.toContain("<");
+    expect(serialized).not.toContain("</script>");
+    expect(serialized).toContain("\\u003c/script>");
+    expect(serialized).toContain("\\u003cscript>");
+    expect(JSON.parse(serialized)).toEqual(payload);
   });
 });

@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   AccountingPeriodLockSchema,
+  BranchInventorySchema,
   CommissionInvoiceSchema,
+  CustomerOrderSchema,
+  CustomerUnlockedLookupSchema,
   FinancialStatementsSchema,
   IsolationProofSchema,
   LookupAdminRecordSchema,
   OrderRefundSchema,
   OrderSchema,
   PayrollRunSchema,
+  PublicBlogDetailSchema,
+  PublicProductDetailSchema,
+  SitemapDataSchema,
+  StockTransferSchema,
   TeamMemberSchema,
   UserInfoSchema,
 } from "~/core/schemas";
@@ -290,5 +297,180 @@ describe("Zod core contract schemas", () => {
     expect(lock.locked_by_email).toBe("accountant@kuro.dev");
 
     expect(() => AccountingPeriodLockSchema.parse({ period_month: 202612 })).toThrow();
+  });
+
+  it("validates BranchInventorySchema and StockTransferSchema", () => {
+    const inv = BranchInventorySchema.parse({
+      id: "inv-1",
+      branch_id: "b-1",
+      branch_name: "HQ Flagship",
+      branch_code: "HQ",
+      product_id: "p-1",
+      sku: "KURO-ESP-01",
+      product_name: "Kuro Espresso Roast",
+      stock_qty: 42,
+      updated_at: "2026-12-30T00:00:00Z",
+    });
+    expect(inv.stock_qty).toBe(42);
+    expect(inv.branch_code).toBe("HQ");
+    expect(() => BranchInventorySchema.parse({ id: "inv-bad", stock_qty: "42" })).toThrow();
+
+    const transfer = StockTransferSchema.parse({
+      id: "tr-1",
+      product_id: "p-1",
+      sku: "KURO-ESP-01",
+      product_name: "Kuro Espresso Roast",
+      from_branch_id: "b-1",
+      from_branch_name: "HQ Flagship",
+      to_branch_id: "b-2",
+      to_branch_name: "District 3 Store",
+      quantity: 10,
+      notes: "Restock weekend",
+      transferred_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T01:00:00Z",
+    });
+    expect(transfer.quantity).toBe(10);
+    expect(transfer.to_branch_name).toBe("District 3 Store");
+    expect(() => StockTransferSchema.parse({ id: "tr-bad", quantity: "ten" })).toThrow();
+  });
+
+  it("validates PublicProductDetailSchema, PublicBlogDetailSchema, and SitemapDataSchema", () => {
+    const company = {
+      id: "c-1",
+      slug: "kuro-group",
+      name: "Kuro Commerce Group",
+      industry: "fashion",
+      schema_name: "company_kuro_group",
+      plan_code: "enterprise",
+      enabled_modules: ["commerce", "blog"],
+    };
+    const uiConfig = {
+      company_id: "c-1",
+      slug: "kuro-group",
+      industry: "fashion",
+      schema_name: "company_kuro_group",
+      brand_name: "Kuro Commerce Group",
+      tagline: "Flagship enterprise storefront",
+      accent_color: "#C2410C",
+      surface_theme: "warm",
+      seo_title: "Kuro SEO Title",
+      seo_description: "Kuro SEO Desc",
+      seo_keywords: "kuro, fashion",
+      header_menu: [],
+      homepage_blocks: [],
+      sidebar_items: [],
+      dashboard_panels: [],
+      updated_at: "2026-12-30T00:00:00Z",
+    };
+
+    const prodDetail = PublicProductDetailSchema.parse({
+      company,
+      ui_config: uiConfig,
+      product: {
+        id: "p-1",
+        branch_id: "b-1",
+        category_id: "cat-1",
+        category_name: "Apparel",
+        category_slug: "apparel",
+        sku: "KURO-TEE-01",
+        name: "Kuro Heavyweight Tee",
+        description: "100% organic cotton",
+        price_cents: 4900,
+        currency: "USD",
+        stock_qty: 25,
+        image_url: "https://example.com/tee.jpg",
+        is_active: true,
+      },
+      branch_stock: [
+        { branch_id: "b-1", branch_name: "HQ", city: "Ho Chi Minh City", stock_qty: 25 },
+      ],
+    });
+    expect(prodDetail.product.sku).toBe("KURO-TEE-01");
+    expect(prodDetail.branch_stock[0]?.stock_qty).toBe(25);
+    expect(() => PublicProductDetailSchema.parse({ company, branch_stock: [] })).toThrow();
+
+    const blogDetail = PublicBlogDetailSchema.parse({
+      company,
+      ui_config: uiConfig,
+      post: {
+        id: "post-1",
+        slug: "autumn-collection",
+        title: "Autumn Collection Launch",
+        excerpt: "Introducing our new seasonal line.",
+        content_md: "# Autumn Collection",
+        seo_title: "Autumn Collection — Kuro",
+        seo_description: "Read about the Autumn Collection.",
+        author_name: "Kuro Editorial",
+        is_published: true,
+        published_at: "2026-12-30T00:00:00Z",
+      },
+    });
+    expect(blogDetail.post.slug).toBe("autumn-collection");
+    expect(() => PublicBlogDetailSchema.parse({ company, ui_config: uiConfig })).toThrow();
+
+    const sitemap = SitemapDataSchema.parse({
+      company_slug: "kuro-group",
+      brand_name: "Kuro Commerce Group",
+      updated_at: "2026-12-30T00:00:00Z",
+      product_skus: [{ sku: "KURO-TEE-01", updated_at: "2026-12-30T00:00:00Z" }],
+      blog_slugs: [{ slug: "autumn-collection", published_at: "2026-12-30T00:00:00Z" }],
+    });
+    expect(sitemap.product_skus).toHaveLength(1);
+    expect(sitemap.blog_slugs).toHaveLength(1);
+    expect(() => SitemapDataSchema.parse({ company_slug: "kuro-group" })).toThrow();
+  });
+
+  it("validates CustomerOrderSchema and CustomerUnlockedLookupSchema", () => {
+    const order = CustomerOrderSchema.parse({
+      id: "ord-1",
+      order_number: "ORD-2026-001",
+      branch_name: "HQ Flagship",
+      status: "paid",
+      payment_status: "succeeded",
+      total_cents: 12000,
+      refunded_cents: 2000,
+      currency: "USD",
+      created_at: "2026-12-30T00:00:00Z",
+      items: [
+        {
+          sku: "KURO-TEE-01",
+          product_name: "Kuro Heavyweight Tee",
+          quantity: 2,
+          unit_price_cents: 6000,
+        },
+      ],
+      refunds: [
+        {
+          amount_cents: 2000,
+          reason: "Partial goodwill credit",
+          created_at: "2026-12-30T02:00:00Z",
+        },
+      ],
+    });
+    expect(order.items[0]?.sku).toBe("KURO-TEE-01");
+    expect(order.refunds[0]?.amount_cents).toBe(2000);
+    expect(() => CustomerOrderSchema.parse({ id: "ord-bad", items: "none" })).toThrow();
+
+    const lookup = CustomerUnlockedLookupSchema.parse({
+      id: "lu-1",
+      record_code: "CERT-2026-001",
+      category: "warranty",
+      subject_name: "Kuro Espresso Machine",
+      status_badge: "verified",
+      summary: "Active 24-month warranty",
+      details: { serial: "SN-1001" },
+      fee_cents: 500,
+      unlocked_at: "2026-12-30T03:00:00Z",
+      created_at: "2026-12-29T00:00:00Z",
+    });
+    expect(lookup.fee_cents).toBe(500);
+    expect(lookup.unlocked_at).toBe("2026-12-30T03:00:00Z");
+
+    const pendingLookup = CustomerUnlockedLookupSchema.parse({
+      ...lookup,
+      unlocked_at: null,
+    });
+    expect(pendingLookup.unlocked_at).toBeNull();
+    expect(() => CustomerUnlockedLookupSchema.parse({ id: "lu-bad", fee_cents: "500" })).toThrow();
   });
 });

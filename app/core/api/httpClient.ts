@@ -14,7 +14,11 @@ export interface ApiRequestOptions<T> extends RequestInit {
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
 }
 
-export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
+/** Execute an HTTP request and return both parsed data and response headers. */
+export async function httpRequestWithResponse<T>(
+  path: string,
+  options: ApiRequestOptions<T> = {}
+): Promise<{ data: T; headers: Headers }> {
   const { token, companySlug, schema, headers: rawHeaders, ...rest } = options;
   const headers = new Headers(rawHeaders || {});
 
@@ -37,7 +41,7 @@ export async function httpRequest<T>(path: string, options: ApiRequestOptions<T>
   });
 
   if (res.status === 204) {
-    return undefined as T;
+    return { data: undefined as T, headers: res.headers };
   }
 
   const contentType = res.headers.get("content-type") || "";
@@ -50,5 +54,11 @@ export async function httpRequest<T>(path: string, options: ApiRequestOptions<T>
     throw new Error(msg);
   }
 
-  return schema ? schema.parse(raw) : (raw as T);
+  const data = schema ? schema.parse(raw) : (raw as T);
+  return { data, headers: res.headers };
+}
+
+export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
+  const { data } = await httpRequestWithResponse(path, options);
+  return data;
 }
