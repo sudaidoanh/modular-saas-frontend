@@ -18,11 +18,8 @@ function selectAccountsForHost(hostMode?: HostMode | null) {
     const tenantOnly = DEMO_ACCOUNTS.filter((acc) => acc.email !== PLATFORM_EMAIL);
     const slugHint = hostMode.slug.split("-")[0]?.toLowerCase() ?? "";
     if (!slugHint) return tenantOnly;
-    return [...tenantOnly].sort((a, b) => {
-      const aMatches = a.email.toLowerCase().includes(slugHint) ? 0 : 1;
-      const bMatches = b.email.toLowerCase().includes(slugHint) ? 0 : 1;
-      return aMatches - bMatches;
-    });
+    const matched = tenantOnly.filter((a) => a.email.toLowerCase().includes(slugHint));
+    return matched.length > 0 ? matched : tenantOnly;
   }
   return [...platformAccounts, ...DEMO_ACCOUNTS.filter((acc) => acc.email !== PLATFORM_EMAIL)];
 }

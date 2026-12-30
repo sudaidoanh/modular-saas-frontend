@@ -13,6 +13,7 @@ import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import { NotificationBell } from "~/core/ui/NotificationBell";
 import { PaginationBar } from "~/core/ui/PaginationBar";
 import { ThemeToggle } from "~/core/ui/ThemeToggle";
+import { DemoRoleButtons } from "~/domains/identity/DemoRoleButtons";
 import { LoginView } from "~/domains/identity/LoginView";
 import { MantineTestWrapper, renderWithMantine } from "./testUtils";
 
@@ -199,7 +200,9 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
 
     expect(screen.getByTestId("notification-unread-badge")).toHaveTextContent("1");
     fireEvent.click(screen.getByTestId("notification-bell-btn"));
-    expect(screen.getByTestId("notification-popover")).toHaveTextContent("Order Paid");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAccessibleName("Notifications");
+    expect(dialog).toHaveTextContent("Order Paid");
 
     fireEvent.click(screen.getByTestId("notification-mark-read-btn"));
     await waitFor(() => {
@@ -218,6 +221,12 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
       </LocaleProvider>
     );
     expect(screen.queryByTestId("notification-mark-read-btn")).not.toBeInTheDocument();
+
+    // Pressing Escape closes the popover cleanly
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("notification-popover")).not.toBeInTheDocument();
+    });
   });
 
   it("validates invalid/empty email with @mantine/form and submits valid credentials in LoginView", async () => {
@@ -240,8 +249,10 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
     expect(await screen.findByText("Invalid email address")).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
 
-    // Switching to Vietnamese updates validation feedback via i18n
+    // Switching to Vietnamese updates labels & validation feedback via i18n
     fireEvent.click(screen.getByRole("button", { name: /switch language/i }));
+    expect(screen.getByLabelText(/Mật khẩu/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chuyển ngôn ngữ/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Đăng nhập/i }));
     expect(await screen.findByText("Địa chỉ email không hợp lệ")).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
@@ -252,6 +263,20 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith("owner@kuro.dev", expect.any(String));
     });
+  });
+
+  it("shows only matching company demo accounts on company host (kuro-group excludes volt.dev)", () => {
+    const onSelect = vi.fn();
+    renderWithMantine(
+      <LocaleProvider>
+        <DemoRoleButtons onSelect={onSelect} hostMode={{ kind: "company", slug: "kuro-group" }} />
+      </LocaleProvider>
+    );
+
+    expect(screen.getByText("owner@kuro.dev")).toBeInTheDocument();
+    expect(screen.getByText("seller@kuro.dev")).toBeInTheDocument();
+    expect(screen.queryByText("owner@volt.dev")).not.toBeInTheDocument();
+    expect(screen.queryByText("platform@nexus.dev")).not.toBeInTheDocument();
   });
 
   it("supports DatesProvider with dayjs en and vi locales cleanly", () => {

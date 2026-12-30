@@ -661,4 +661,7 @@ export interface TranslationDictionary {
   themeSwitchToLight: string;
   validationInvalidEmail: string;
   validationPasswordRequired: string;
+  emailLabel: string;
+  passwordLabel: string;
+  switchLanguageLabel: string;
 }

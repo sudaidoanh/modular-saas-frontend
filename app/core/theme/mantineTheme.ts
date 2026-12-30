@@ -26,7 +26,7 @@ const enterpriseTeal: MantineColorsTuple = [
 
 export const mantineTheme = createTheme({
   primaryColor: "teal",
-  primaryShade: { light: 6, dark: 5 },
+  primaryShade: { light: 6, dark: 6 },
   colors: {
     teal: enterpriseTeal,
   },

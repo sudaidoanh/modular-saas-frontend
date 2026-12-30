@@ -715,4 +715,7 @@ export const vi: TranslationDictionary = {
   themeSwitchToLight: "Chuyển sang giao diện sáng",
   validationInvalidEmail: "Địa chỉ email không hợp lệ",
   validationPasswordRequired: "Vui lòng nhập mật khẩu",
+  emailLabel: "Email",
+  passwordLabel: "Mật khẩu",
+  switchLanguageLabel: "Chuyển ngôn ngữ",
 };

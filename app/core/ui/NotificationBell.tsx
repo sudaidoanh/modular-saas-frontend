@@ -1,15 +1,5 @@
-import { useState } from "react";
-import {
-  ActionIcon,
-  Badge,
-  Box,
-  Button,
-  Group,
-  Popover,
-  ScrollArea,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { useEffect, useId, useState } from "react";
+import { ActionIcon, Badge, Button, Group, Popover, ScrollArea, Stack, Text } from "@mantine/core";
 import { Bell, CheckCheck } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { NotificationEvent, NotificationSeverity } from "~/core/schemas";
@@ -28,8 +18,15 @@ const SEVERITY_BAR: Record<NotificationSeverity, string> = {
   error: "bg-red-500",
   info: "bg-sky-500",
 };
-
 const BORDER_BOTTOM = { borderBottom: "1px solid var(--mantine-color-default-border)" };
+const POPOVER_PROPS = {
+  position: "bottom-end" as const,
+  withArrow: true,
+  shadow: "md",
+  width: 360,
+  middlewares: { flip: true, shift: { padding: 8 } },
+  styles: { dropdown: { maxWidth: "calc(100vw - 2rem)" } },
+};
 
 export function NotificationBell({
   connected,
@@ -41,6 +38,16 @@ export function NotificationBell({
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [marking, setMarking] = useState(false);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.isComposing) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   async function handleMarkAllRead() {
     setMarking(true);
@@ -53,18 +60,10 @@ export function NotificationBell({
 
   const statusText = connected ? t.notificationsLive : t.notificationsOffline;
   const bellLabel = `${t.notificationsTitle} (${statusText}${unreadCount > 0 ? `, ${unreadCount}` : ""})`;
+  const dotCls = connected ? "bg-emerald-500" : "bg-amber-400";
 
   return (
-    <Popover
-      opened={open}
-      onChange={setOpen}
-      position="bottom-end"
-      withArrow
-      shadow="md"
-      width={360}
-      middlewares={{ flip: true, shift: { padding: 8 } }}
-      styles={{ dropdown: { maxWidth: "calc(100vw - 2rem)" } }}
-    >
+    <Popover opened={open} onChange={setOpen} {...POPOVER_PROPS}>
       <Popover.Target>
         <ActionIcon
           type="button"
@@ -82,9 +81,7 @@ export function NotificationBell({
           <span
             data-testid="ws-status-dot"
             title={statusText}
-            className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ring-[var(--mantine-color-body)] ${
-              connected ? "bg-emerald-500" : "bg-amber-400"
-            }`}
+            className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ring-[var(--mantine-color-body)] ${dotCls}`}
           />
           {unreadCount > 0 && (
             <span
@@ -101,12 +98,12 @@ export function NotificationBell({
         p={0}
         data-testid="notification-popover"
         role="dialog"
-        aria-label={t.notificationsTitle}
+        aria-labelledby={titleId}
         className="overflow-hidden"
       >
         <Group justify="space-between" gap="xs" px="sm" py="xs" style={BORDER_BOTTOM}>
           <Group gap="xs">
-            <Text size="xs" fw={600}>
+            <Text id={titleId} size="xs" fw={600}>
               {t.notificationsTitle}
             </Text>
             <Badge size="xs" variant="light" color={connected ? "teal" : "yellow"} ff="monospace">
@@ -137,39 +134,36 @@ export function NotificationBell({
           ) : (
             <Stack gap={0}>
               {notifications.map((item) => (
-                <Box
+                <div
                   key={item.id}
                   data-testid={`notification-item-${item.id}`}
-                  px="sm"
-                  py="xs"
+                  className="flex items-stretch gap-2.5 px-3 py-2.5"
                   style={{
                     ...BORDER_BOTTOM,
                     backgroundColor: item.read ? undefined : "var(--mantine-color-teal-light)",
                   }}
                 >
-                  <Group align="stretch" gap="xs" wrap="nowrap">
-                    <span
-                      aria-hidden="true"
-                      className={`mt-0.5 w-1 shrink-0 rounded-full ${SEVERITY_BAR[item.severity]}`}
-                    />
-                    <Stack gap={3} style={{ flex: 1, minWidth: 0 }}>
-                      <Group justify="space-between" gap="xs" wrap="nowrap" align="flex-start">
-                        <Text size="xs" fw={600}>
-                          {item.title}
-                        </Text>
-                        <Text size="10px" c="dimmed" ff="monospace" className="shrink-0">
-                          {item.created_at.replace("T", " ").slice(0, 19)}
-                        </Text>
-                      </Group>
-                      <Text size="xs" c="dimmed" lh={1.45}>
-                        {item.message}
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 w-1 shrink-0 rounded-full ${SEVERITY_BAR[item.severity]}`}
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Text size="xs" fw={600}>
+                        {item.title}
                       </Text>
-                      <Badge size="xs" variant="light" color="gray" ff="monospace" w="fit-content">
-                        {item.event_type}
-                      </Badge>
-                    </Stack>
-                  </Group>
-                </Box>
+                      <Text size="10px" c="dimmed" ff="monospace" className="shrink-0">
+                        {item.created_at.replace("T", " ").slice(0, 19)}
+                      </Text>
+                    </div>
+                    <Text size="xs" c="dimmed" lh={1.45}>
+                      {item.message}
+                    </Text>
+                    <Badge size="xs" variant="light" color="gray" ff="monospace" w="fit-content">
+                      {item.event_type}
+                    </Badge>
+                  </div>
+                </div>
               ))}
             </Stack>
           )}

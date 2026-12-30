@@ -359,7 +359,8 @@ export function AdminShellView() {
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
           <Group justify="flex-end" gap="xs" mb="sm">
-            <div className="hidden lg:inline-flex">
+            <div className="hidden items-center gap-2 lg:inline-flex">
+              <LanguageSwitcher />
               <ThemeToggle />
             </div>
             <NotificationBell

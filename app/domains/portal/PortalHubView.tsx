@@ -100,7 +100,7 @@ export function PortalHubView({
               )}
               {user ? (
                 <Group gap="xs" wrap="nowrap">
-                  <Badge variant="light" color="teal" size="md" maw={140}>
+                  <Badge variant="light" color="teal" size="md" maw={{ base: 160, sm: 240 }}>
                     {user.full_name}
                   </Badge>
                   <Button type="button" variant="default" size="xs" onClick={logout}>
@@ -126,8 +126,18 @@ export function PortalHubView({
           )}
 
           <div className="grid gap-6 lg:grid-cols-12">
-            <Stack gap="md" className="lg:col-span-7">
-              <Badge variant="filled" color="teal" size="sm" ff="monospace" w="fit-content">
+            <Stack gap="md" className="min-w-0 lg:col-span-7">
+              <Badge
+                variant="filled"
+                color="teal"
+                size="sm"
+                ff="monospace"
+                w="fit-content"
+                maw="100%"
+                h="auto"
+                py={4}
+                styles={{ label: { whiteSpace: "normal" } }}
+              >
                 {t.hubBadge}
               </Badge>
               <Title order={2} size="h1">
@@ -139,9 +149,12 @@ export function PortalHubView({
               <Group gap="sm" pt={4} wrap="wrap">
                 <Button
                   component="a"
+                  h="auto"
+                  py={8}
+                  styles={{ label: { whiteSpace: "normal", textAlign: "left" } }}
                   href={platformUrl(APP_ROUTES.HOME, user?.is_platform_admin ? token : null)}
-                  leftSection={<Building2 className="h-4 w-4" aria-hidden="true" />}
-                  rightSection={<ArrowUpRight className="h-4 w-4" aria-hidden="true" />}
+                  leftSection={<Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  rightSection={<ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
                 >
                   {t.platformConsole}
                 </Button>
@@ -159,7 +172,7 @@ export function PortalHubView({
               </Group>
             </Stack>
 
-            <Paper withBorder shadow="xs" radius="md" p="lg" className="lg:col-span-5">
+            <Paper withBorder shadow="xs" radius="md" p="lg" className="min-w-0 lg:col-span-5">
               <Title order={3} size="h5" mb={4}>
                 {t.hubAuthTitle}
               </Title>

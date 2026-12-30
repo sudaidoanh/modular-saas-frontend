@@ -3,7 +3,7 @@ import { Globe } from "lucide-react";
 import { useLocale } from "./LocaleContext";
 
 export function LanguageSwitcher() {
-  const { locale, toggleLocale } = useLocale();
+  const { locale, toggleLocale, t } = useLocale();
   return (
     <Button
       type="button"
@@ -18,7 +18,7 @@ export function LanguageSwitcher() {
         />
       }
       onClick={toggleLocale}
-      aria-label="Switch language"
+      aria-label={t.switchLanguageLabel}
       className="shrink-0 font-mono"
     >
       <span>{locale === "en" ? "EN / VI" : "VI / EN"}</span>

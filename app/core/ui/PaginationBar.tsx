@@ -61,12 +61,24 @@ export function PaginationBar({
                 data={resolvedOptions.map((size) => String(size))}
                 onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
                 w={72}
+                rightSectionWidth={24}
+                styles={{
+                  wrapper: { position: "relative" },
+                  input: { paddingRight: 26, appearance: "none" },
+                  section: {
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    pointerEvents: "none",
+                  },
+                }}
               />
             </Group>
           )}
         </Group>
 
-        <Group gap="xs" wrap="nowrap">
+        <Group gap={6} wrap="wrap" justify="center">
           <Button
             type="button"
             variant="default"
@@ -83,7 +95,7 @@ export function PaginationBar({
             fw={600}
             ff="monospace"
             ta="center"
-            miw={84}
+            miw={68}
             data-testid="pagination-page-indicator"
           >
             {t.paginationPage} {currentPage} / {totalPages}

@@ -37,7 +37,6 @@ import {
   X,
 } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
-import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TranslationDictionary } from "~/core/i18n/types";
 import type { DashboardResponse, RetentionNotice } from "~/core/schemas";
@@ -146,21 +145,19 @@ export function AdminSidebarContent({
               {displayBrandName}
             </Text>
           </Group>
-          <Group gap={6} className="shrink-0">
-            {!onClose && <LanguageSwitcher />}
-            {onClose && (
-              <ActionIcon
-                type="button"
-                variant="default"
-                size="md"
-                radius="md"
-                onClick={onClose}
-                aria-label={t.mobileCloseNav}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </ActionIcon>
-            )}
-          </Group>
+          {onClose && (
+            <ActionIcon
+              type="button"
+              variant="default"
+              size="md"
+              radius="md"
+              className="shrink-0"
+              onClick={onClose}
+              aria-label={t.mobileCloseNav}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </ActionIcon>
+          )}
         </Group>
         <Text size="11px" c="dimmed" ff="monospace" truncate mt={6}>
           {dashboard.company.slug}.localhost · plan={dashboard.company.plan_code}

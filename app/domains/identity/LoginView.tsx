@@ -29,20 +29,16 @@ import { DemoRoleButtons } from "./DemoRoleButtons";
 function formatHostLabel(mode: HostMode | null): string {
   if (!mode) return "";
   if (mode.kind === "company") return `${mode.slug}.localhost`;
-  if (mode.kind === "platform") return "platform.localhost";
-  return "localhost";
+  return mode.kind === "platform" ? "platform.localhost" : "localhost";
 }
 
 function defaultEmailForHost(mode: HostMode): string {
-  if (mode.kind === "platform") return DEMO_ACCOUNTS[0].email;
-  if (mode.kind === "company") {
-    const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
-    const matched = DEMO_ACCOUNTS.find(
-      (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
-    );
-    return matched ? matched.email : DEMO_ACCOUNTS[1].email;
-  }
-  return DEMO_ACCOUNTS[0].email;
+  if (mode.kind !== "company") return DEMO_ACCOUNTS[0].email;
+  const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
+  const matched = DEMO_ACCOUNTS.find(
+    (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
+  );
+  return matched ? matched.email : DEMO_ACCOUNTS[1].email;
 }
 
 export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: string }) {
@@ -53,7 +49,6 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
   const [backHref, setBackHref] = useState<string>(APP_ROUTES.HOME);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -61,9 +56,8 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
     mode: "controlled",
     initialValues: { email: "", password: DEMO_PASSWORD },
     validate: {
-      email: (val) =>
-        /^\S+@\S+\.\S+$/.test(val.trim()) ? null : tRef.current.validationInvalidEmail,
-      password: (val) => (val.trim().length > 0 ? null : tRef.current.validationPasswordRequired),
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : tRef.current.validationInvalidEmail),
+      password: (v) => (v.trim().length > 0 ? null : tRef.current.validationPasswordRequired),
     },
   });
 
@@ -90,8 +84,6 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
     }
   }
 
-  const hostLabel = formatHostLabel(hostMode);
-
   return (
     <Center mih="100vh" px="md" py="xl">
       <Container size="xs" w="100%" p={0}>
@@ -102,11 +94,11 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
                 <Lock className="h-5 w-5" aria-hidden="true" />
               </ThemeIcon>
               <div style={{ minWidth: 0 }}>
-                <Title order={1} size="h4">
+                <Title order={1} size="h4" style={{ whiteSpace: "nowrap" }}>
                   {t.signIn}
                 </Title>
                 <Text size="xs" c="dimmed" ff="monospace" truncate mih={16}>
-                  {hostLabel}
+                  {formatHostLabel(hostMode)}
                 </Text>
               </div>
             </Group>
@@ -122,13 +114,15 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
             </Alert>
           )}
 
-          <form
-            onSubmit={form.onSubmit((values) => submit(values.email, values.password))}
-            noValidate
-          >
+          <form onSubmit={form.onSubmit((v) => submit(v.email, v.password))} noValidate>
             <Stack gap="sm" mt="lg">
-              <TextInput label="Email" type="email" required {...form.getInputProps("email")} />
-              <PasswordInput label="Password" required {...form.getInputProps("password")} />
+              <TextInput
+                label={t.emailLabel}
+                type="email"
+                required
+                {...form.getInputProps("email")}
+              />
+              <PasswordInput label={t.passwordLabel} required {...form.getInputProps("password")} />
               <Button type="submit" fullWidth loading={submitting} mt="xs">
                 {t.signIn}
               </Button>

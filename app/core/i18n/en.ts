@@ -717,4 +717,7 @@ export const en: TranslationDictionary = {
   themeSwitchToLight: "Switch to light mode",
   validationInvalidEmail: "Invalid email address",
   validationPasswordRequired: "Password is required",
+  emailLabel: "Email",
+  passwordLabel: "Password",
+  switchLanguageLabel: "Switch language",
 };

@@ -108,8 +108,15 @@ export function LocalizedFieldsInput({
               const fieldVal = activeValues[field.key] ?? "";
               const labelNode = (
                 <Group component="span" justify="space-between" gap="xs" w="100%">
-                  <span>{field.label}</span>
-                  <Text component="span" size="10px" ff="monospace" tt="uppercase" c="dimmed">
+                  <span>{field.label}</span>{" "}
+                  <Text
+                    component="span"
+                    aria-hidden="true"
+                    size="10px"
+                    ff="monospace"
+                    tt="uppercase"
+                    c="dimmed"
+                  >
                     {activeLocale}
                   </Text>
                 </Group>
