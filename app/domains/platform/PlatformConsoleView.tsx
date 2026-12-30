@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Building2, CalendarCheck2, Plus, RefreshCw } from "lucide-react";
+import { AlertTriangle, Building2, CalendarCheck2, Plus, RefreshCw } from "lucide-react";
 import { platformApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, INDUSTRY_OPTIONS } from "~/core/constants";
@@ -108,6 +108,22 @@ export function PlatformConsoleView() {
     }
   }
 
+  async function runMarkOverdueInvoices() {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    setMsg("");
+    try {
+      const res = await platformApi.markOverdueInvoices(token);
+      setMsg(`Overdue check complete: marked ${res.overdue_count} invoice(s) overdue.`);
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Overdue invoice check failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function toggleCompanyStatus(
     companyId: string,
     companyName: string,
@@ -169,14 +185,25 @@ export function PlatformConsoleView() {
       <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="max-w-2xl text-xs text-stone-600">{t.platformSubtitle}</p>
-          <button
-            disabled={busy}
-            onClick={runMonthlyCloseAll}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-          >
-            <CalendarCheck2 className="h-4 w-4" />
-            {t.platformCloseAllBtn}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={runMarkOverdueInvoices}
+              className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+            >
+              <AlertTriangle className="h-4 w-4" />
+              {t.platformMarkOverdueBtn}
+            </button>
+            <button
+              disabled={busy}
+              onClick={runMonthlyCloseAll}
+              className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              {t.platformCloseAllBtn}
+            </button>
+          </div>
         </div>
 
         {msg && (
@@ -391,7 +418,9 @@ export function PlatformConsoleView() {
                             className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
                               inv.status === "paid"
                                 ? "bg-emerald-50 text-emerald-800"
-                                : "bg-amber-50 text-amber-800"
+                                : inv.status === "overdue"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-800"
                             }`}
                           >
                             {inv.status}

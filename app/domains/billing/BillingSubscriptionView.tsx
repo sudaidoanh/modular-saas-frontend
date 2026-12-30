@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
-import { CalendarCheck2, CheckCircle2, CreditCard, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarCheck2,
+  CheckCircle2,
+  CreditCard,
+  Printer,
+  Sparkles,
+} from "lucide-react";
 import { billingApi, paymentsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -11,7 +18,7 @@ import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 export function BillingSubscriptionView() {
   const { token } = useAuth();
   const { t } = useLocale();
-  const { reloadDashboard } = useOutletContext<AdminOutletContext>();
+  const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const [billing, setBilling] = useState<CompanyBilling | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -82,6 +89,27 @@ export function BillingSubscriptionView() {
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Payment failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function printInvoice(invoiceId: string) {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const html = await billingApi.fetchPrintableInvoiceHtml(
+        token,
+        dashboard.company.slug,
+        invoiceId
+      );
+      const blob = new Blob([html], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load printable invoice");
     } finally {
       setBusy(false);
     }
@@ -205,7 +233,11 @@ export function BillingSubscriptionView() {
                 billing.invoices.map((inv) => (
                   <div
                     key={inv.id}
-                    className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs"
+                    className={`rounded-xl border p-4 text-xs ${
+                      inv.status === "overdue"
+                        ? "border-red-300 bg-red-50/40"
+                        : "border-stone-200 bg-stone-50"
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
@@ -218,23 +250,44 @@ export function BillingSubscriptionView() {
                           {formatMoney(inv.refunds_cents)} = Net {formatMoney(inv.net_sales_cents)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <span className="text-base font-bold text-teal-800">
                           {formatMoney(inv.commission_due_cents)}
                         </span>
+                        <button
+                          type="button"
+                          data-testid={`print-invoice-${inv.id}`}
+                          disabled={busy}
+                          onClick={() => printInvoice(inv.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          {t.billingPrintInvoiceBtn}
+                        </button>
                         {inv.status === "paid" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-900">
                             <CheckCircle2 className="h-3.5 w-3.5" /> PAID
                           </span>
                         ) : (
-                          <button
-                            disabled={busy}
-                            onClick={() => payInvoice(inv.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" />
-                            {t.billingPayInvoiceBtn}
-                          </button>
+                          <>
+                            {inv.status === "overdue" && (
+                              <span
+                                data-testid={`overdue-badge-${inv.id}`}
+                                className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-red-800"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                {t.billingOverdueBadge}
+                              </span>
+                            )}
+                            <button
+                              disabled={busy}
+                              onClick={() => payInvoice(inv.id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                            >
+                              <CreditCard className="h-3.5 w-3.5" />
+                              {t.billingPayInvoiceBtn}
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
