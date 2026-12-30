@@ -102,7 +102,7 @@ export function AuditOutboxView() {
           setOutboxEvents(result.items);
           setOutboxTotal(result.total);
         }
-        setOutboxQueueMetrics(queueMetrics);
+        if (queueMetrics) setOutboxQueueMetrics(queueMetrics);
       })
       .catch((e: unknown) => {
         if (!cancelled) {
@@ -136,7 +136,7 @@ export function AuditOutboxView() {
         setOutboxEvents(result.items);
         setOutboxTotal(result.total);
       }
-      setOutboxQueueMetrics(queueMetrics);
+      if (queueMetrics) setOutboxQueueMetrics(queueMetrics);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t.auditRelayFailed);
     } finally {

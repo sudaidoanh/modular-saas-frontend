@@ -4,6 +4,7 @@ import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
 import {
   NotificationEventSchema,
+  NotificationMarkReadResponseSchema,
   OutboxDispatchResponseSchema,
   OutboxQueueMetricsSchema,
   type NotificationEvent,
@@ -133,9 +134,9 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
     MockWebSocket.instances = [];
     globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
     mockListPlatformNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
-    mockMarkPlatformNotificationsRead.mockResolvedValue({ unread_count: 0, marked_count: 1 });
+    mockMarkPlatformNotificationsRead.mockResolvedValue({ marked_read: 1 });
     mockListTenantNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
-    mockMarkTenantNotificationsRead.mockResolvedValue({ unread_count: 0, marked_count: 1 });
+    mockMarkTenantNotificationsRead.mockResolvedValue({ marked_read: 1 });
   });
 
   afterEach(() => {
@@ -263,12 +264,15 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
       </LocaleProvider>
     );
 
+    const bellBtn = screen.getByTestId("notification-bell-btn");
+    expect(bellBtn).toHaveAttribute("aria-label", "Notifications (Live, 2)");
     expect(screen.getByTestId("ws-status-dot").className).toContain("bg-emerald-500");
     expect(screen.getByTestId("notification-unread-badge")).toHaveTextContent("2");
 
-    fireEvent.click(screen.getByTestId("notification-bell-btn"));
+    fireEvent.click(bellBtn);
     const popover = screen.getByTestId("notification-popover");
     expect(popover).toBeInTheDocument();
+    expect(popover.className).toContain("fixed inset-x-4");
     expect(popover).toHaveTextContent("Live");
     expect(popover).toHaveTextContent("Company Provisioned");
     expect(popover).toHaveTextContent("company.provisioned");
@@ -387,6 +391,9 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
     expect(parsedNotif.read).toBe(false);
     expect(parsedNotif.metadata).toEqual({});
 
+    const parsedMarkRead = NotificationMarkReadResponseSchema.parse({ marked_read: 3 });
+    expect(parsedMarkRead.marked_read).toBe(3);
+
     const parsedMetrics = OutboxQueueMetricsSchema.parse(SAMPLE_QUEUE_METRICS);
     expect(parsedMetrics.active_queues).toBe(2);
 
@@ -395,5 +402,60 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
       queue_metrics: SAMPLE_QUEUE_METRICS,
     });
     expect(parsedDispatch.dispatched_count).toBe(4);
+  });
+
+  it("clears stale notifications on token/slug change, ignores invalid WS frames, and prevents stale REST from overwriting WS snapshot", async () => {
+    let resolveRest!: (val: { unread_count: number; notifications: NotificationEvent[] }) => void;
+    mockListTenantNotifications.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRest = resolve;
+        })
+    );
+
+    const { result, rerender, unmount } = renderHook(
+      ({ slug, token, enabled }: { slug: string; token: string | null; enabled: boolean }) =>
+        useNotificationSocket({ realm: "tenant", companySlug: slug, token, enabled }),
+      { initialProps: { slug: "kuro-group", token: "tok-1", enabled: true } }
+    );
+
+    const ws1 = MockWebSocket.instances[0];
+    act(() => {
+      // Malformed / invalid frames must be ignored safely
+      ws1.emitMessage(null);
+      ws1.emitMessage({ type: "notification", notification: { title: "missing id" } });
+      // Valid WS snapshot arrives before initial REST resolves
+      ws1.emitMessage({
+        type: "connected",
+        unread_count: 1,
+        notifications: [SAMPLE_NOTIF_2],
+      });
+    });
+
+    expect(result.current.notifications.map((n) => n.id)).toEqual(["notif-2"]);
+    expect(result.current.unreadCount).toBe(1);
+
+    // Late REST response must NOT overwrite the newer WS snapshot
+    await act(async () => {
+      resolveRest({ unread_count: 0, notifications: [] });
+      await Promise.resolve();
+    });
+    expect(result.current.notifications.map((n) => n.id)).toEqual(["notif-2"]);
+    expect(result.current.unreadCount).toBe(1);
+
+    // Switching tenant slug or disabling immediately clears stale state
+    rerender({ slug: "volt-labs", token: "tok-2", enabled: false });
+    expect(result.current.notifications).toEqual([]);
+    expect(result.current.unreadCount).toBe(0);
+    expect(result.current.toasts).toEqual([]);
+    expect(result.current.connected).toBe(false);
+
+    // markAllRead is a no-op while disabled
+    await act(async () => {
+      await result.current.markAllRead();
+    });
+    expect(mockMarkTenantNotificationsRead).not.toHaveBeenCalled();
+
+    unmount();
   });
 });

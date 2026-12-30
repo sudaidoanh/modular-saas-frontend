@@ -39,10 +39,14 @@ export function PlatformConsoleView() {
   const [closeMonthConfirmOpen, setCloseMonthConfirmOpen] = useState(false);
   const pendingCloseMonthKeyRef = useRef<string | null>(null);
 
+  const isPlatformOperator = Boolean(
+    user?.is_platform_admin && (!user.realm || user.realm === "platform")
+  );
+
   const notifSocket = useNotificationSocket({
     realm: "platform",
     token,
-    enabled: Boolean(token && user?.is_platform_admin),
+    enabled: Boolean(token && isPlatformOperator),
   });
 
   const [slug, setSlug] = useState("");
@@ -77,15 +81,15 @@ export function PlatformConsoleView() {
   }, [token]);
 
   useEffect(() => {
-    if (token && user?.is_platform_admin) {
+    if (token && isPlatformOperator) {
       load();
     }
-  }, [token, user, load]);
+  }, [token, isPlatformOperator, load]);
 
   if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
   if (!token || !user) return <LoginView redirectTo={APP_ROUTES.HOME} />;
 
-  if (!user.is_platform_admin) {
+  if (!isPlatformOperator) {
     return (
       <div className="mx-auto max-w-lg p-10">
         <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">

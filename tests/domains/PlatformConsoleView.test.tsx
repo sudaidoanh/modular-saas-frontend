@@ -201,7 +201,7 @@ describe("PlatformConsoleView", () => {
     mockRunMigrations.mockResolvedValue({ applied_count: 1 });
     mockPlatformOutboxQueues.mockResolvedValue(null);
     mockListPlatformNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
-    mockMarkPlatformNotificationsRead.mockResolvedValue({ unread_count: 0, marked_count: 0 });
+    mockMarkPlatformNotificationsRead.mockResolvedValue({ marked_read: 0 });
   });
 
   it("styles overdue invoices with red badge and invokes markOverdueInvoices then reloads overview", async () => {

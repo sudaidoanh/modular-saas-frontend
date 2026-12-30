@@ -1,41 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { realtimeApi } from "~/core/api/domainApis";
-import { API_ENDPOINTS, REALTIME_LIMITS, WS_CLOSE_CODES } from "~/core/constants";
+import { REALTIME_LIMITS, WS_CLOSE_CODES } from "~/core/constants";
 import type { NotificationEvent } from "~/core/schemas";
+import {
+  buildWsUrl,
+  isValidNotification,
+  mergeToastsAndClearEvicted,
+  parseWsFrame,
+  prependNotification,
+  type UseNotificationSocketOptions,
+  type UseNotificationSocketResult,
+} from "./wsHelpers";
 
-export interface UseNotificationSocketOptions {
-  realm: "platform" | "tenant";
-  companySlug?: string;
-  token: string | null;
-  enabled?: boolean;
-}
-export interface UseNotificationSocketResult {
-  connected: boolean;
-  notifications: NotificationEvent[];
-  unreadCount: number;
-  toasts: NotificationEvent[];
-  dismissToast: (id: string) => void;
-  markAllRead: () => Promise<void>;
-  refresh: () => Promise<void>;
-}
-interface WsFrame {
-  type?: string;
-  unread_count?: number;
-  notifications?: NotificationEvent[];
-  notification?: NotificationEvent;
-}
-
-function buildWsUrl(realm: "platform" | "tenant", token: string, slug?: string): string | null {
-  const base = (import.meta.env.VITE_API_BASE || "http://localhost:8000")
-    .replace(/^http/i, "ws")
-    .replace(/\/+$/, "");
-  const q = `?token=${encodeURIComponent(token)}`;
-  if (realm === "platform") return `${base}${API_ENDPOINTS.WS_PLATFORM}${q}`;
-  return slug ? `${base}${API_ENDPOINTS.WS_TENANT_BASE}/${encodeURIComponent(slug)}${q}` : null;
-}
-function prependUnique(list: NotificationEvent[], item: NotificationEvent, limit: number) {
-  return [item, ...list.filter((entry) => entry.id !== item.id)].slice(0, limit);
-}
+export type { UseNotificationSocketOptions, UseNotificationSocketResult } from "./wsHelpers";
 
 export function useNotificationSocket({
   realm,
@@ -49,6 +26,13 @@ export function useNotificationSocket({
   const [toasts, setToasts] = useState<NotificationEvent[]>([]);
   const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const mountedRef = useRef(true);
+  const generationRef = useRef(0);
+  const wsEpochRef = useRef(0);
+
+  const clearToastTimers = useCallback(() => {
+    toastTimersRef.current.forEach((timer) => clearTimeout(timer));
+    toastTimersRef.current.clear();
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     clearTimeout(toastTimersRef.current.get(id));
@@ -57,25 +41,28 @@ export function useNotificationSocket({
   }, []);
 
   const pushToast = useCallback((item: NotificationEvent) => {
-    setToasts((prev) => prependUnique(prev, item, REALTIME_LIMITS.MAX_TOASTS));
+    setToasts((prev) => mergeToastsAndClearEvicted(prev, item, toastTimersRef.current));
     clearTimeout(toastTimersRef.current.get(item.id));
     toastTimersRef.current.set(
       item.id,
       setTimeout(() => {
         toastTimersRef.current.delete(item.id);
-        setToasts((prev) => prev.filter((entry) => entry.id !== item.id));
+        if (mountedRef.current) setToasts((prev) => prev.filter((entry) => entry.id !== item.id));
       }, REALTIME_LIMITS.TOAST_TTL_MS)
     );
   }, []);
 
   const refresh = useCallback(async () => {
     if (!token || !enabled || (realm === "tenant" && !companySlug)) return;
+    const reqGen = generationRef.current;
+    const startWsEpoch = wsEpochRef.current;
     try {
       const res =
         realm === "platform"
           ? await realtimeApi.listPlatformNotifications(token)
           : await realtimeApi.listTenantNotifications(token);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || reqGen !== generationRef.current) return;
+      if (wsEpochRef.current !== startWsEpoch) return;
       setNotifications(res.notifications.slice(0, REALTIME_LIMITS.MAX_NOTIFICATIONS));
       setUnreadCount(res.unread_count);
     } catch {
@@ -84,42 +71,48 @@ export function useNotificationSocket({
   }, [token, enabled, realm, companySlug]);
 
   const markAllRead = useCallback(async () => {
-    if (!token) return;
+    if (!token || !enabled || (realm === "tenant" && !companySlug)) return;
+    const reqGen = generationRef.current;
     try {
       if (realm === "platform") await realtimeApi.markPlatformNotificationsRead(token);
       else await realtimeApi.markTenantNotificationsRead(token);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || reqGen !== generationRef.current) return;
       setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
       setUnreadCount(0);
     } catch {
-      // Keep current state on transient failure
+      // Keep existing state on transient error
     }
-  }, [token, realm]);
+  }, [token, enabled, realm, companySlug]);
 
   useEffect(() => {
     mountedRef.current = true;
-    const timers = toastTimersRef.current;
     return () => {
       mountedRef.current = false;
-      timers.forEach((timer) => clearTimeout(timer));
-      timers.clear();
+      clearToastTimers();
     };
-  }, []);
+  }, [clearToastTimers]);
 
   useEffect(() => {
+    generationRef.current += 1;
+    wsEpochRef.current = 0;
+    clearToastTimers();
+    setConnected(false);
+    setNotifications([]);
+    setUnreadCount(0);
+    setToasts([]);
+
     if (typeof window === "undefined") return;
-    if (!enabled || !token || (realm === "tenant" && !companySlug)) {
-      setConnected(false);
-      return;
-    }
+    if (!enabled || !token || (realm === "tenant" && !companySlug)) return;
 
     let disposed = false;
     let attempt = 0;
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     void refresh();
+
     const wsUrl = buildWsUrl(realm, token, companySlug);
     if (!wsUrl || typeof WebSocket === "undefined") return;
+
     const connect = () => {
       if (disposed) return;
       const ws = new WebSocket(wsUrl);
@@ -130,24 +123,25 @@ export function useNotificationSocket({
         setConnected(true);
       };
       ws.onmessage = (event: MessageEvent) => {
-        if (disposed || typeof event.data !== "string") return;
-        let msg: WsFrame;
-        try {
-          msg = JSON.parse(event.data) as WsFrame;
-        } catch {
-          return;
-        }
+        const msg = disposed ? null : parseWsFrame(event.data);
+        if (!msg) return;
         if (msg.type === "connected") {
+          wsEpochRef.current += 1;
           setConnected(true);
-          if (Array.isArray(msg.notifications))
+          if (Array.isArray(msg.notifications)) {
             setNotifications(msg.notifications.slice(0, REALTIME_LIMITS.MAX_NOTIFICATIONS));
+          }
           if (typeof msg.unread_count === "number") setUnreadCount(msg.unread_count);
-        } else if (msg.type === "notification" && msg.notification) {
+        } else if (msg.type === "notification" && isValidNotification(msg.notification)) {
+          wsEpochRef.current += 1;
           const item = msg.notification;
-          setNotifications((p) => prependUnique(p, item, REALTIME_LIMITS.MAX_NOTIFICATIONS));
-          setUnreadCount((p) => (typeof msg.unread_count === "number" ? msg.unread_count : p + 1));
+          setNotifications((prev) => prependNotification(prev, item));
+          setUnreadCount((prev) =>
+            typeof msg.unread_count === "number" ? msg.unread_count : prev + 1
+          );
           pushToast(item);
         } else if (msg.type === "read_all") {
+          wsEpochRef.current += 1;
           setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
           setUnreadCount(0);
         }
@@ -155,8 +149,9 @@ export function useNotificationSocket({
       ws.onclose = (event: CloseEvent) => {
         if (disposed) return;
         setConnected(false);
-        if (event.code === WS_CLOSE_CODES.UNAUTHORIZED || event.code === WS_CLOSE_CODES.FORBIDDEN)
+        if (event.code === WS_CLOSE_CODES.UNAUTHORIZED || event.code === WS_CLOSE_CODES.FORBIDDEN) {
           return;
+        }
         const delays = REALTIME_LIMITS.RECONNECT_DELAYS_MS;
         reconnectTimer = setTimeout(connect, delays[Math.min(attempt++, delays.length - 1)]);
       };
@@ -172,7 +167,7 @@ export function useNotificationSocket({
       }
       setConnected(false);
     };
-  }, [enabled, token, realm, companySlug, refresh, pushToast]);
+  }, [enabled, token, realm, companySlug, refresh, pushToast, clearToastTimers]);
 
   return { connected, notifications, unreadCount, toasts, dismissToast, markAllRead, refresh };
 }

@@ -254,15 +254,7 @@ export function AdminShellView() {
             {displayBrandName}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <NotificationBell
-            connected={notifSocket.connected}
-            notifications={notifSocket.notifications}
-            unreadCount={notifSocket.unreadCount}
-            onMarkAllRead={notifSocket.markAllRead}
-          />
-          <LanguageSwitcher />
-        </div>
+        <LanguageSwitcher />
       </header>
 
       {mobileNavOpen && (
@@ -305,7 +297,7 @@ export function AdminShellView() {
 
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-3 hidden items-center justify-end gap-2 lg:flex">
+          <div className="mb-3 flex items-center justify-end gap-2">
             <NotificationBell
               connected={notifSocket.connected}
               notifications={notifSocket.notifications}

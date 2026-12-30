@@ -95,7 +95,7 @@ export function PlatformOpsPanel({
             </div>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
-                outboxQueues.running
+                outboxQueues.running && outboxQueues.auto_dispatch_enabled
                   ? "bg-emerald-50 text-emerald-800"
                   : "bg-amber-50 text-amber-800"
               }`}

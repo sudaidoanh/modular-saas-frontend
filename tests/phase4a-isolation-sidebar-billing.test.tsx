@@ -63,7 +63,7 @@ vi.mock("~/core/api/domainApis", async () => {
     realtimeApi: {
       ...actual.realtimeApi,
       listTenantNotifications: vi.fn().mockResolvedValue({ unread_count: 0, notifications: [] }),
-      markTenantNotificationsRead: vi.fn().mockResolvedValue({ unread_count: 0, marked_count: 0 }),
+      markTenantNotificationsRead: vi.fn().mockResolvedValue({ marked_read: 0 }),
     },
   };
 });

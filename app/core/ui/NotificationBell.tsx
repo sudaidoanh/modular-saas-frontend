@@ -64,7 +64,7 @@ export function NotificationBell({
       <button
         type="button"
         data-testid="notification-bell-btn"
-        aria-label={t.notificationsTitle}
+        aria-label={`${t.notificationsTitle} (${connected ? t.notificationsLive : t.notificationsOffline}${unreadCount > 0 ? `, ${unreadCount}` : ""})`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
@@ -93,7 +93,7 @@ export function NotificationBell({
           data-testid="notification-popover"
           role="dialog"
           aria-label={t.notificationsTitle}
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg sm:w-96"
+          className="fixed inset-x-4 top-14 z-50 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-3.5 py-2.5">
             <div className="flex items-center gap-2">

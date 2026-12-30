@@ -175,7 +175,7 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
     });
     mockDashboard.mockResolvedValue(BASE_DASHBOARD);
     mockListTenantNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
-    mockMarkTenantNotificationsRead.mockResolvedValue({ unread_count: 0, marked_count: 0 });
+    mockMarkTenantNotificationsRead.mockResolvedValue({ marked_read: 0 });
   });
 
   it("filters sidebar links by RBAC permissions, opens/closes mobile drawer, and binds all 4 dashboard KPI panels cleanly", async () => {
