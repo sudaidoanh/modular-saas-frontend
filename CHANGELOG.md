@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.3.0...modular-saas-frontend-v0.4.0) (2026-12-30)
+
+
+### Features
+
+* admin refunds, HRM payroll run, financial statements/period locks & billing dunning UI ([#5](https://github.com/sudaidoanh/modular-saas-frontend/issues/5)) ([bdc1a15](https://github.com/sudaidoanh/modular-saas-frontend/commit/bdc1a159ddd4cd4cc4b6bd48b0d711d89e6b6295))
+
 ## [0.3.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.2.0...modular-saas-frontend-v0.3.0) (2026-12-30)
 
 
