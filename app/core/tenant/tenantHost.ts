@@ -109,7 +109,10 @@ export function isSafeAssetUrl(url: string | null | undefined): url is string {
   if (trimmed.startsWith("/images/")) {
     return SAFE_LOCAL_IMAGE_RE.test(trimmed) && !trimmed.includes("..") && !trimmed.includes("//");
   }
-  if (trimmed.startsWith(API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO)) {
+  if (
+    trimmed === API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO ||
+    trimmed.startsWith(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?`)
+  ) {
     return !trimmed.includes("..") && !trimmed.includes("//") && !trimmed.includes("\\");
   }
   return isValidHttpUrl(trimmed);
@@ -167,7 +170,7 @@ export function readLocaleFromRequest(request: Request): "en" | "vi" {
       const [tag, q] = p.trim().split(";q=");
       return { tag: tag.trim(), q: q ? Number(q) : 1 };
     })
-    .filter((x) => x.tag && Number.isFinite(x.q))
+    .filter((x) => x.tag && Number.isFinite(x.q) && x.q > 0)
     .sort((a, b) => b.q - a.q);
   const match = ranked.find(
     ({ tag }) => tag === "vi" || tag.startsWith("vi-") || tag === "en" || tag.startsWith("en-")

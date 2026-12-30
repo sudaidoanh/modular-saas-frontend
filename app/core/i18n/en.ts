@@ -435,7 +435,7 @@ export const en: TranslationDictionary = {
   companyLogoUploadBtn: "Upload Logo",
   companyLogoUploading: "Uploading logo...",
   companyLogoPresetsLabel: "Curated Brand Marks",
-  companyLogoHint: "Upload PNG, JPEG, WebP, or SVG (max 2 MB) or select a curated brand mark.",
+  companyLogoHint: "Upload PNG, JPEG, WebP, or SVG (max 512 KB) or select a curated brand mark.",
   companyLogoUploaded: "Company logo updated.",
   storefrontSidebarTitle: "Storefront Sidebar Navigation",
   showStorefrontSidebarLabel: "Show storefront sidebar for visitors",

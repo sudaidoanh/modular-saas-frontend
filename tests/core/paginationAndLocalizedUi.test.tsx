@@ -195,6 +195,11 @@ describe("SSR locale resolution & cookie sync", () => {
       headers: { "accept-language": "ja-JP,fr;q=0.5" },
     });
     expect(readLocaleFromRequest(fallbackEn)).toBe("en");
+
+    const zeroWeightVi = new Request("http://kuro-group.localhost:5173/", {
+      headers: { "accept-language": "vi;q=0,en;q=0.8" },
+    });
+    expect(readLocaleFromRequest(zeroWeightVi)).toBe("en");
   });
 
   it("persists locale to both localStorage and modular_saas_locale cookie on toggle", () => {
@@ -223,7 +228,9 @@ describe("SSR locale resolution & cookie sync", () => {
   it("accepts curated logos and workspace logo API paths in isSafeAssetUrl", () => {
     expect(isSafeAssetUrl(CURATED_LOGOS.LOGO_KURO)).toBe(true);
     expect(isSafeAssetUrl(CURATED_LOGOS.LOGO_VOLT)).toBe(true);
+    expect(isSafeAssetUrl(API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO)).toBe(true);
     expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?v=2`)).toBe(true);
+    expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}-spoof`)).toBe(false);
     expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}/../secret`)).toBe(false);
   });
 });
@@ -268,6 +275,7 @@ describe("Phase 3 APIs & schemas", () => {
       .mockResolvedValueOnce(mockJsonResponse([], 200, { "X-Total-Count": "22" }))
       .mockResolvedValueOnce(mockJsonResponse([], 200, { "X-Total-Count": "18" }))
       .mockResolvedValueOnce(mockJsonResponse([], 200, { "X-Total-Count": "6" }))
+      .mockResolvedValueOnce(mockJsonResponse([], 200, { "X-Total-Count": "15" }))
       .mockResolvedValueOnce(mockJsonResponse([], 200, { "X-Total-Count": "4" }))
       .mockResolvedValueOnce(
         mockJsonResponse(
@@ -311,14 +319,22 @@ describe("Phase 3 APIs & schemas", () => {
     expect(
       (await accountingApi.listJournalsPaginated("tok", { page: 1, pageSize: 20 })).total
     ).toBe(6);
+    expect(
+      (await hrmApi.listEmployeesPaginated("tok", { status: "active", page: 1, pageSize: 20 }))
+        .total
+    ).toBe(15);
     expect((await hrmApi.listPayrollPaginated("tok", { page: 1 })).total).toBe(4);
     const jobsRes = await jobsApi.listPaginated("tok", { page: 1, pageSize: 20 });
     expect(jobsRes.total).toBe(19);
     expect(jobsRes.items).toEqual([]);
 
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(`${API_ENDPOINTS.PUBLIC_CATALOG}?`);
     expect(fetchSpy.mock.calls[1]?.[0]).toContain("lang=vi");
     expect(fetchSpy.mock.calls[7]?.[0]).toContain(`${API_ENDPOINTS.PUBLIC_BLOG}?lang=vi`);
     expect(fetchSpy.mock.calls[9]?.[0]).toContain(`${API_ENDPOINTS.PUBLIC_LOOKUP}?lang=vi`);
+    expect(fetchSpy.mock.calls[11]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}?status=active&page=1&page_size=20`
+    );
   });
 
   it("parses Phase 3 schema fields with safe defaults", () => {

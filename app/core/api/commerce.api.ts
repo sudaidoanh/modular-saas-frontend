@@ -173,7 +173,7 @@ export const commerceApi = {
     }
   ) =>
     httpRequestPaged(
-      API_ENDPOINTS.PUBLIC_PRODUCTS,
+      API_ENDPOINTS.PUBLIC_CATALOG,
       null,
       {
         q: params?.q,

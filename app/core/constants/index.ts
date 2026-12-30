@@ -44,6 +44,7 @@ export const API_ENDPOINTS = {
   STOREFRONT_ORDERS: "/api/storefront/orders",
   PUBLIC_LOOKUP: "/api/public/lookup",
   PUBLIC_LOOKUP_ORDERS: "/api/public/lookup/orders",
+  PUBLIC_CATALOG: "/api/public/catalog",
   PUBLIC_PRODUCTS: "/api/public/products",
   PUBLIC_BLOG: "/api/public/blog",
   PUBLIC_SITEMAP_DATA: "/api/public/sitemap-data",

@@ -15,7 +15,7 @@ export const hrmApi = {
     params?: {
       branchId?: string;
       q?: string;
-      department?: string;
+      status?: string;
       page?: number;
       pageSize?: number;
     }
@@ -26,7 +26,7 @@ export const hrmApi = {
       {
         branch_id: params?.branchId,
         q: params?.q,
-        department: params?.department,
+        status: params?.status,
         page: params?.page,
         page_size: params?.pageSize,
       },

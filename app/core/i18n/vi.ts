@@ -434,7 +434,7 @@ export const vi: TranslationDictionary = {
   companyLogoUploadBtn: "Tải Logo lên",
   companyLogoUploading: "Đang tải logo...",
   companyLogoPresetsLabel: "Biểu tượng Thương hiệu mẫu",
-  companyLogoHint: "Tải lên ảnh PNG, JPEG, WebP hoặc SVG (tối đa 2 MB) hoặc chọn mẫu có sẵn.",
+  companyLogoHint: "Tải lên ảnh PNG, JPEG, WebP hoặc SVG (tối đa 512 KB) hoặc chọn mẫu có sẵn.",
   companyLogoUploaded: "Đã cập nhật logo công ty.",
   storefrontSidebarTitle: "Thanh điều hướng Trang khách",
   showStorefrontSidebarLabel: "Hiển thị thanh điều hướng cho khách truy cập",
