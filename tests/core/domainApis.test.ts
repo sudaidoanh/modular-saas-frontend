@@ -853,4 +853,70 @@ describe("domainApis PR #4 endpoints", () => {
       JSON.stringify({ status: "suspended", version_lock: 1 })
     );
   });
+
+  it("calls commerceApi.getCategoryById, commerceApi.getProductById, and hrmApi.getEmployeeById", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "cat-1",
+          name: "Outerwear",
+          slug: "outerwear",
+          description: "Coats & jackets",
+          icon: "shirt",
+          sort_order: 1,
+          is_visible: true,
+          version_lock: 2,
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "prod-1",
+          branch_id: "b-1",
+          category_id: "cat-1",
+          category_name: "Outerwear",
+          category_slug: "outerwear",
+          sku: "KURO-COAT-01",
+          name: "Kuro Trench Coat",
+          description: "Water-resistant trench",
+          price_cents: 22000,
+          currency: "USD",
+          stock_qty: 12,
+          image_url: "/images/product-coat.svg",
+          is_active: true,
+          version_lock: 3,
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "emp-1",
+          branch_id: "b-1",
+          branch_name: "Saigon HQ",
+          employee_code: "EMP-001",
+          full_name: "An Nguyen",
+          email: "an@kuro.dev",
+          department: "Retail",
+          job_title: "Store Manager",
+          monthly_salary_cents: 280000,
+          status: "active",
+          version_lock: 5,
+          hired_at: "2026-01-15T00:00:00Z",
+        })
+      );
+
+    const category = await commerceApi.getCategoryById("tok-1", "cat-1");
+    expect(category.slug).toBe("outerwear");
+    expect(category.version_lock).toBe(2);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_CATEGORIES}/cat-1`);
+
+    const product = await commerceApi.getProductById("tok-1", "prod-1");
+    expect(product.sku).toBe("KURO-COAT-01");
+    expect(product.version_lock).toBe(3);
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_PRODUCTS}/prod-1`);
+
+    const employee = await hrmApi.getEmployeeById("tok-1", "emp-1");
+    expect(employee.employee_code).toBe("EMP-001");
+    expect(employee.version_lock).toBe(5);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/emp-1`);
+  });
 });

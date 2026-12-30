@@ -69,7 +69,7 @@ export const OrderRefundListSchema = z.array(OrderRefundSchema);
 
 export const OrderItemSchema = z.object({
   id: z.string().optional(),
-  product_id: z.string().optional(),
+  product_id: z.string().nullable().optional(),
   sku: z.string(),
   product_name: z.string(),
   quantity: z.number(),

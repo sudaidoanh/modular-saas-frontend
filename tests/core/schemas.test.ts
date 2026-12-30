@@ -685,9 +685,20 @@ describe("Zod core contract schemas", () => {
       notes: "",
       version_lock: 3,
       created_at: "2026-12-30T00:00:00Z",
+      items: [
+        {
+          id: "oi-1",
+          product_id: null,
+          sku: "DELETED-SKU-1",
+          product_name: "Archived Coat",
+          quantity: 1,
+          unit_price_cents: 15000,
+        },
+      ],
     });
     expect(orderDetail.version_lock).toBe(3);
-    expect(orderDetail.items).toEqual([]);
+    expect(orderDetail.items).toHaveLength(1);
+    expect(orderDetail.items[0]?.product_id).toBeNull();
     expect(orderDetail.refunds).toEqual([]);
 
     const plan = PlanSchema.parse({
