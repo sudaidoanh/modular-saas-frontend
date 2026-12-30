@@ -3,6 +3,8 @@ build
 .react-router
 .git
 tests
+e2e
+deploy
 docs
 *.md
 .env

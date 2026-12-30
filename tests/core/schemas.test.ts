@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AccountingPeriodLockSchema,
+  AuditLogSchema,
   BranchInventorySchema,
   CommissionInvoiceSchema,
   CustomerOrderSchema,
@@ -10,9 +11,13 @@ import {
   FinancialStatementsSchema,
   IsolationProofSchema,
   LookupAdminRecordSchema,
+  MigrationSchemaStatusSchema,
   OrderRefundSchema,
   OrderSchema,
+  OutboxEventSchema,
+  OutboxRelayResponseSchema,
   PayrollRunSchema,
+  PlatformMigrationsStatusSchema,
   PublicBlogDetailSchema,
   PublicProductDetailSchema,
   SitemapDataSchema,
@@ -505,6 +510,140 @@ describe("Zod core contract schemas", () => {
       CustomerOtpVerifyResponseSchema.parse({
         access_token: "wrong-key",
         customer_email: "buyer@example.com",
+      })
+    ).toThrow();
+  });
+
+  it("validates AuditLogSchema with default branch_name and rejects malformed payloads", () => {
+    const logWithDefaultBranchName = AuditLogSchema.parse({
+      id: "aud-1",
+      branch_id: "b-1",
+      actor_email: "owner@kuro.dev",
+      actor_role: "company_owner",
+      action: "order.refund",
+      resource_type: "order",
+      resource_id: "ord-1",
+      metadata: { amount_cents: 5000, reason: "Damaged" },
+      created_at: "2026-12-30T04:00:00Z",
+    });
+    expect(logWithDefaultBranchName.branch_name).toBeNull();
+    expect(logWithDefaultBranchName.metadata).toEqual({ amount_cents: 5000, reason: "Damaged" });
+
+    const companyWideLog = AuditLogSchema.parse({
+      id: "aud-2",
+      branch_id: null,
+      branch_name: "HQ Flagship",
+      actor_email: "owner@kuro.dev",
+      actor_role: "company_owner",
+      action: "team.invite",
+      resource_type: "user",
+      resource_id: "u-9",
+      metadata: {},
+      created_at: "2026-12-30T04:05:00Z",
+    });
+    expect(companyWideLog.branch_id).toBeNull();
+    expect(companyWideLog.branch_name).toBe("HQ Flagship");
+
+    expect(() =>
+      AuditLogSchema.parse({
+        id: "aud-bad",
+        action: "order.refund",
+        metadata: "not-an-object",
+      })
+    ).toThrow();
+  });
+
+  it("validates OutboxEventSchema and OutboxRelayResponseSchema", () => {
+    const pendingEvent = OutboxEventSchema.parse({
+      id: "ob-1",
+      aggregate_type: "order",
+      aggregate_id: "ord-1",
+      event_type: "order.settled",
+      payload: { order_number: "ORD-1001", total_cents: 12000 },
+      status: "pending",
+      attempts: 0,
+      max_attempts: 3,
+      last_error: "",
+      processed_at: null,
+      created_at: "2026-12-30T05:00:00Z",
+    });
+    expect(pendingEvent.processed_at).toBeNull();
+    expect(pendingEvent.attempts).toBe(0);
+
+    const relayedEvent = OutboxEventSchema.parse({
+      ...pendingEvent,
+      status: "relayed",
+      attempts: 1,
+      processed_at: "2026-12-30T05:01:00Z",
+    });
+    expect(relayedEvent.processed_at).toBe("2026-12-30T05:01:00Z");
+
+    expect(() =>
+      OutboxEventSchema.parse({
+        id: "ob-bad",
+        attempts: "one",
+      })
+    ).toThrow();
+
+    const relayRes = OutboxRelayResponseSchema.parse({
+      relayed_count: 4,
+      failed_count: 1,
+      dead_lettered_count: 0,
+    });
+    expect(relayRes.relayed_count).toBe(4);
+    expect(relayRes.failed_count).toBe(1);
+    expect(relayRes.dead_lettered_count).toBe(0);
+
+    expect(() =>
+      OutboxRelayResponseSchema.parse({
+        relayed_count: "4",
+        failed_count: 0,
+        dead_lettered_count: 0,
+      })
+    ).toThrow();
+  });
+
+  it("validates MigrationSchemaStatusSchema and PlatformMigrationsStatusSchema", () => {
+    const schemaStatus = MigrationSchemaStatusSchema.parse({
+      target_schema: "company_kuro_group",
+      company_slug: "kuro-group",
+      status: "up_to_date",
+      applied_count: 2,
+      expected_count: 2,
+      latest_version: "0002_pr4_audit_outbox",
+      up_to_date: true,
+      last_applied_at: "2026-12-30T00:00:00Z",
+    });
+    expect(schemaStatus.up_to_date).toBe(true);
+    expect(schemaStatus.company_slug).toBe("kuro-group");
+
+    const controlSchemaPending = MigrationSchemaStatusSchema.parse({
+      target_schema: "public",
+      company_slug: null,
+      status: "pending",
+      applied_count: 1,
+      expected_count: 2,
+      latest_version: null,
+      up_to_date: false,
+      last_applied_at: null,
+    });
+    expect(controlSchemaPending.company_slug).toBeNull();
+    expect(controlSchemaPending.up_to_date).toBe(false);
+
+    const status = PlatformMigrationsStatusSchema.parse({
+      latest_control_version: "0002_control_migrations",
+      latest_company_version: "0002_pr4_audit_outbox",
+      total_control_migrations: 2,
+      total_company_migrations: 2,
+      schemas: [controlSchemaPending, schemaStatus],
+    });
+    expect(status.schemas).toHaveLength(2);
+    expect(status.total_company_migrations).toBe(2);
+
+    expect(() =>
+      PlatformMigrationsStatusSchema.parse({
+        latest_control_version: "0002",
+        schemas: "invalid",
       })
     ).toThrow();
   });

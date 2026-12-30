@@ -2,6 +2,7 @@ import { z } from "zod";
 import { API_ENDPOINTS } from "../constants";
 import {
   AccountingPeriodLockSchema,
+  AuditLogSchema,
   BlogPostSchema,
   BranchInventorySchema,
   BranchSchema,
@@ -22,7 +23,10 @@ import {
   LookupAdminRecordSchema,
   OrderRefundSchema,
   OrderSchema,
+  OutboxEventSchema,
+  OutboxRelayResponseSchema,
   PayrollRunSchema,
+  PlatformMigrationsStatusSchema,
   PlatformOverviewSchema,
   PortalBundleSchema,
   ProductSchema,
@@ -135,6 +139,16 @@ export const platformApi = {
         body: JSON.stringify({ as_of_date: asOfDate || null }),
       }
     ),
+  migrationsStatus: (token: string) =>
+    httpRequest(API_ENDPOINTS.PLATFORM_MIGRATIONS_STATUS, {
+      token,
+      schema: PlatformMigrationsStatusSchema,
+    }),
+  runMigrations: (token: string) =>
+    httpRequest<Record<string, unknown>>(API_ENDPOINTS.PLATFORM_MIGRATIONS_RUN, {
+      method: "POST",
+      token,
+    }),
 };
 
 export const billingApi = {
@@ -641,5 +655,41 @@ export const customerPortalApi = {
       token: customerToken,
       companySlug,
       schema: z.array(CustomerUnlockedLookupSchema),
+    }),
+};
+
+export const auditApi = {
+  listLogsPaged: (
+    token: string,
+    params?: { q?: string; action?: string; branchId?: string; page?: number; pageSize?: number }
+  ) =>
+    fetchPagedList(
+      API_ENDPOINTS.ADMIN_AUDIT_LOGS,
+      token,
+      {
+        q: params?.q,
+        action: params?.action,
+        branch_id: params?.branchId,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      AuditLogSchema
+    ),
+  listOutbox: (token: string, params?: { status?: string; page?: number; pageSize?: number }) =>
+    fetchPagedList(
+      API_ENDPOINTS.ADMIN_AUDIT_OUTBOX,
+      token,
+      {
+        status: params?.status,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      OutboxEventSchema
+    ),
+  relayOutbox: (token: string) =>
+    httpRequest(API_ENDPOINTS.ADMIN_AUDIT_OUTBOX_RELAY, {
+      method: "POST",
+      token,
+      schema: OutboxRelayResponseSchema,
     }),
 };

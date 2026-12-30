@@ -630,3 +630,60 @@ export const CustomerOtpVerifyResponseSchema = z.object({
   company_slug: z.string(),
 });
 export type CustomerOtpVerifyResponse = z.infer<typeof CustomerOtpVerifyResponseSchema>;
+
+export const AuditLogSchema = z.object({
+  id: z.string(),
+  branch_id: z.string().nullable(),
+  branch_name: z.string().nullable().optional().default(null),
+  actor_email: z.string(),
+  actor_role: z.string(),
+  action: z.string(),
+  resource_type: z.string(),
+  resource_id: z.string(),
+  metadata: z.record(z.unknown()),
+  created_at: z.string(),
+});
+export type AuditLog = z.infer<typeof AuditLogSchema>;
+
+export const OutboxEventSchema = z.object({
+  id: z.string(),
+  aggregate_type: z.string(),
+  aggregate_id: z.string(),
+  event_type: z.string(),
+  payload: z.record(z.unknown()),
+  status: z.string(),
+  attempts: z.number(),
+  max_attempts: z.number(),
+  last_error: z.string(),
+  processed_at: z.string().nullable(),
+  created_at: z.string(),
+});
+export type OutboxEvent = z.infer<typeof OutboxEventSchema>;
+
+export const OutboxRelayResponseSchema = z.object({
+  relayed_count: z.number(),
+  failed_count: z.number(),
+  dead_lettered_count: z.number(),
+});
+export type OutboxRelayResponse = z.infer<typeof OutboxRelayResponseSchema>;
+
+export const MigrationSchemaStatusSchema = z.object({
+  target_schema: z.string(),
+  company_slug: z.string().nullable(),
+  status: z.string(),
+  applied_count: z.number(),
+  expected_count: z.number(),
+  latest_version: z.string().nullable(),
+  up_to_date: z.boolean(),
+  last_applied_at: z.string().nullable(),
+});
+export type MigrationSchemaStatus = z.infer<typeof MigrationSchemaStatusSchema>;
+
+export const PlatformMigrationsStatusSchema = z.object({
+  latest_control_version: z.string(),
+  latest_company_version: z.string(),
+  total_control_migrations: z.number(),
+  total_company_migrations: z.number(),
+  schemas: z.array(MigrationSchemaStatusSchema),
+});
+export type PlatformMigrationsStatus = z.infer<typeof PlatformMigrationsStatusSchema>;
