@@ -24,6 +24,21 @@ export interface ApiRequestOptions<T> extends RequestInit {
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
 }
 
+export interface RawRequestOptions {
+  token?: string | null;
+  companySlug?: string;
+}
+
+export function buildQueryString(query: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  return search.toString() ? `?${search.toString()}` : "";
+}
+
 /** Execute an HTTP request and return both parsed data and response headers. */
 export async function httpRequestWithResponse<T>(
   path: string,
@@ -71,4 +86,67 @@ export async function httpRequestWithResponse<T>(
 export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
   const { data } = await httpRequestWithResponse(path, options);
   return data;
+}
+
+export async function httpRequestPaged<T>(
+  endpoint: string,
+  token: string,
+  query: Record<string, string | number | undefined>,
+  listSchema: z.ZodType<T[], z.ZodTypeDef, unknown>
+): Promise<{ items: T[]; total: number }> {
+  const qs = buildQueryString(query);
+  const { data: items, headers } = await httpRequestWithResponse(`${endpoint}${qs}`, {
+    token,
+    schema: listSchema,
+  });
+  const totalHeader = headers.get("X-Total-Count");
+  const parsedTotal =
+    totalHeader !== null && totalHeader.trim() !== "" ? Number(totalHeader) : Number.NaN;
+  const total = Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : items.length;
+  return { items, total };
+}
+
+async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+  const mode = detectBrowserHostMode();
+  const resolvedSlug =
+    options.companySlug || (mode.kind === "company" ? mode.slug : options.companySlug);
+  if (resolvedSlug !== undefined) {
+    headers["X-Company-Slug"] = resolvedSlug;
+  }
+
+  const res = await fetch(`${getApiBase()}${path}`, { headers });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const text = await res.text();
+      const parsed: unknown = JSON.parse(text);
+      if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
+        msg = String((parsed as { detail: unknown }).detail);
+      }
+    } catch {
+      // Fallback to HTTP status when response body is not JSON
+    }
+    throw new ApiError(msg, res.status);
+  }
+  return res;
+}
+
+export async function httpRequestText(
+  path: string,
+  options: RawRequestOptions = {}
+): Promise<string> {
+  const res = await httpRequestRaw(path, options);
+  return res.text();
+}
+
+export async function httpRequestBlob(
+  path: string,
+  options: RawRequestOptions = {}
+): Promise<Blob> {
+  const res = await httpRequestRaw(path, options);
+  return res.blob();
 }
