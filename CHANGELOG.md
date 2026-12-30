@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.7.0...modular-saas-frontend-v0.8.0) (2026-12-30)
+
+
+### Features
+
+* add max-200 pagination, bilingual SEO editors, end-user sidebar & custom company logo ([#15](https://github.com/sudaidoanh/modular-saas-frontend/issues/15)) ([c7adc8a](https://github.com/sudaidoanh/modular-saas-frontend/commit/c7adc8a2905b39dccf495e4ce63a91c9512d934d))
+
 ## [0.7.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.6.0...modular-saas-frontend-v0.7.0) (2026-12-30)
 
 
