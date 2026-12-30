@@ -60,6 +60,11 @@ vi.mock("~/core/api/domainApis", async () => {
       cancelPlan: (...args: unknown[]) => mockCancelPlan(...args),
       restorePlan: (...args: unknown[]) => mockRestorePlan(...args),
     },
+    realtimeApi: {
+      ...actual.realtimeApi,
+      listTenantNotifications: vi.fn().mockResolvedValue({ unread_count: 0, notifications: [] }),
+      markTenantNotificationsRead: vi.fn().mockResolvedValue({ unread_count: 0, marked_count: 0 }),
+    },
   };
 });
 

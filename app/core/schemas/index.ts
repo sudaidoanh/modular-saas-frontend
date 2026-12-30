@@ -10,3 +10,4 @@ export * from "./inventory.schema";
 export * from "./organization.schema";
 export * from "./platform.schema";
 export * from "./portal.schema";
+export * from "./realtime.schema";

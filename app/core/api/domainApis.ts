@@ -14,3 +14,4 @@ export * from "./jobs.api";
 export * from "./lookup.api";
 export * from "./platform.api";
 export * from "./portal.api";
+export * from "./realtime.api";

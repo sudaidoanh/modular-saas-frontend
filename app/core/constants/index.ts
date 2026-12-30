@@ -1,4 +1,7 @@
+import { REALTIME_API_ENDPOINTS } from "./realtime.constants";
+
 export * from "./crudRoutes.constants";
+export * from "./realtime.constants";
 
 export const APP_ROUTES = {
   HOME: "/",
@@ -88,6 +91,7 @@ export const API_ENDPOINTS = {
   ADMIN_AUDIT_LOGS: "/api/admin/audit/logs",
   ADMIN_AUDIT_OUTBOX: "/api/admin/audit/outbox",
   ADMIN_AUDIT_OUTBOX_RELAY: "/api/admin/audit/outbox/relay",
+  ...REALTIME_API_ENDPOINTS,
 } as const;
 
 export const MODULE_KEYS = {

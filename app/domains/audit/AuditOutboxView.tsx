@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
 import { RefreshCw, ScrollText, ShieldAlert } from "lucide-react";
-import { auditApi } from "~/core/api/domainApis";
+import { auditApi, realtimeApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { AuditLog, OutboxEvent } from "~/core/schemas";
+import type { AuditLog, OutboxEvent, OutboxQueueMetrics } from "~/core/schemas";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { AuditLogsPanel } from "./AuditLogsPanel";
 import { OutboxEventsPanel } from "./OutboxEventsPanel";
@@ -36,7 +36,9 @@ export function AuditOutboxView() {
   const [outboxStatusFilter, setOutboxStatusFilter] = useState("");
   const [outboxPage, setOutboxPage] = useState(1);
   const [outboxPageSize, setOutboxPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
+  const [outboxQueueMetrics, setOutboxQueueMetrics] = useState<OutboxQueueMetrics | null>(null);
   const [relayBusy, setRelayBusy] = useState(false);
+  const [dispatchBusy, setDispatchBusy] = useState(false);
 
   const fetchLogs = useCallback(async () => {
     if (!token || !canInspect) return null;
@@ -56,6 +58,11 @@ export function AuditOutboxView() {
       pageSize: outboxPageSize,
     });
   }, [token, canInspect, isCompanyWide, outboxStatusFilter, outboxPage, outboxPageSize]);
+
+  const fetchQueueStatus = useCallback(async () => {
+    if (!token || !canInspect || !isCompanyWide) return null;
+    return realtimeApi.tenantOutboxQueueStatus(token).catch(() => null);
+  }, [token, canInspect, isCompanyWide]);
 
   useEffect(() => {
     if (!isCompanyWide && activeTab === "outbox") {
@@ -88,11 +95,14 @@ export function AuditOutboxView() {
     if (!canInspect || !isCompanyWide || effectiveTab !== "outbox") return;
     let cancelled = false;
     setError("");
-    fetchOutbox()
-      .then((result) => {
-        if (cancelled || !result) return;
-        setOutboxEvents(result.items);
-        setOutboxTotal(result.total);
+    Promise.all([fetchOutbox(), fetchQueueStatus()])
+      .then(([result, queueMetrics]) => {
+        if (cancelled) return;
+        if (result) {
+          setOutboxEvents(result.items);
+          setOutboxTotal(result.total);
+        }
+        setOutboxQueueMetrics(queueMetrics);
       })
       .catch((e: unknown) => {
         if (!cancelled) {
@@ -102,7 +112,7 @@ export function AuditOutboxView() {
     return () => {
       cancelled = true;
     };
-  }, [canInspect, isCompanyWide, effectiveTab, fetchOutbox, t.auditLoadFailed]);
+  }, [canInspect, isCompanyWide, effectiveTab, fetchOutbox, fetchQueueStatus, t.auditLoadFailed]);
 
   function handleTabChange(nextTab: AuditTab) {
     if (nextTab === "outbox" && !isCompanyWide) return;
@@ -121,15 +131,37 @@ export function AuditOutboxView() {
       setNotice(
         `${t.auditRelaySummaryRelayed}: ${res.relayed_count} / ${t.auditRelaySummaryFailed}: ${res.failed_count} / ${t.auditRelaySummaryDeadLettered}: ${res.dead_lettered_count}`
       );
+      const [result, queueMetrics] = await Promise.all([fetchOutbox(), fetchQueueStatus()]);
+      if (result) {
+        setOutboxEvents(result.items);
+        setOutboxTotal(result.total);
+      }
+      setOutboxQueueMetrics(queueMetrics);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : t.auditRelayFailed);
+    } finally {
+      setRelayBusy(false);
+    }
+  }
+
+  async function handleDispatchQueue() {
+    if (!token || !canInspect || !isCompanyWide) return;
+    setDispatchBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await realtimeApi.dispatchTenantOutbox(token);
+      setOutboxQueueMetrics(res.queue_metrics);
+      setNotice(`${t.outboxQueueDispatchedSummary}: ${res.dispatched_count}`);
       const result = await fetchOutbox();
       if (result) {
         setOutboxEvents(result.items);
         setOutboxTotal(result.total);
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t.auditRelayFailed);
+      setError(e instanceof Error ? e.message : t.outboxQueueDispatchFailed);
     } finally {
-      setRelayBusy(false);
+      setDispatchBusy(false);
     }
   }
 
@@ -143,11 +175,12 @@ export function AuditOutboxView() {
           setLogsTotal(result.total);
         }
       } else if (isCompanyWide) {
-        const result = await fetchOutbox();
+        const [result, queueMetrics] = await Promise.all([fetchOutbox(), fetchQueueStatus()]);
         if (result) {
           setOutboxEvents(result.items);
           setOutboxTotal(result.total);
         }
+        setOutboxQueueMetrics(queueMetrics);
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t.auditLoadFailed);
@@ -278,11 +311,14 @@ export function AuditOutboxView() {
           outboxPageSize={outboxPageSize}
           outboxStatusFilter={outboxStatusFilter}
           relayBusy={relayBusy}
+          queueMetrics={outboxQueueMetrics}
+          dispatchBusy={dispatchBusy}
           onStatusFilterChange={(value) => {
             setOutboxStatusFilter(value);
             setOutboxPage(1);
           }}
           onRelayOutbox={handleRelayOutbox}
+          onDispatchQueue={handleDispatchQueue}
           onPageChange={setOutboxPage}
           onPageSizeChange={(nextSize) => {
             setOutboxPageSize(nextSize);

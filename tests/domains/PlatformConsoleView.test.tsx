@@ -14,6 +14,9 @@ const mockCloseMonthAll = vi.fn();
 const mockMarkOverdueInvoices = vi.fn();
 const mockMigrationsStatus = vi.fn();
 const mockRunMigrations = vi.fn();
+const mockPlatformOutboxQueues = vi.fn();
+const mockListPlatformNotifications = vi.fn();
+const mockMarkPlatformNotificationsRead = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -32,6 +35,12 @@ vi.mock("~/core/api/domainApis", async () => {
       markOverdueInvoices: (...args: unknown[]) => mockMarkOverdueInvoices(...args),
       migrationsStatus: (...args: unknown[]) => mockMigrationsStatus(...args),
       runMigrations: (...args: unknown[]) => mockRunMigrations(...args),
+    },
+    realtimeApi: {
+      platformOutboxQueues: (...args: unknown[]) => mockPlatformOutboxQueues(...args),
+      listPlatformNotifications: (...args: unknown[]) => mockListPlatformNotifications(...args),
+      markPlatformNotificationsRead: (...args: unknown[]) =>
+        mockMarkPlatformNotificationsRead(...args),
     },
   };
 });
@@ -190,6 +199,9 @@ describe("PlatformConsoleView", () => {
     mockMarkOverdueInvoices.mockResolvedValue({ overdue_count: 1, invoices: [] });
     mockMigrationsStatus.mockResolvedValue(SAMPLE_MIGRATIONS);
     mockRunMigrations.mockResolvedValue({ applied_count: 1 });
+    mockPlatformOutboxQueues.mockResolvedValue(null);
+    mockListPlatformNotifications.mockResolvedValue({ unread_count: 0, notifications: [] });
+    mockMarkPlatformNotificationsRead.mockResolvedValue({ unread_count: 0, marked_count: 0 });
   });
 
   it("styles overdue invoices with red badge and invokes markOverdueInvoices then reloads overview", async () => {

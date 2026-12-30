@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { Database, Info, Play } from "lucide-react";
+import { Activity, Database, Info, Layers, Play } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
+import type {
+  OutboxQueueMetrics,
+  PlatformMigrationsStatus,
+  PlatformOverview,
+} from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 
 interface PlatformOpsPanelProps {
   overview: PlatformOverview;
   migrations: PlatformMigrationsStatus | null;
+  outboxQueues?: OutboxQueueMetrics | null;
   busy: boolean;
   onRunPendingMigrations: () => Promise<void>;
 }
@@ -15,6 +20,7 @@ interface PlatformOpsPanelProps {
 export function PlatformOpsPanel({
   overview,
   migrations,
+  outboxQueues = null,
   busy,
   onRunPendingMigrations,
 }: PlatformOpsPanelProps) {
@@ -73,6 +79,77 @@ export function PlatformOpsPanel({
           </table>
         </div>
       </section>
+
+      {outboxQueues && (
+        <section
+          data-testid="platform-outbox-queues-card"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                <Layers className="h-4 w-4 text-teal-700" />
+                {t.platformOutboxQueuesTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-stone-500">{t.platformOutboxQueuesSubtitle}</p>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
+                outboxQueues.running
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "bg-amber-50 text-amber-800"
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              {outboxQueues.auto_dispatch_enabled
+                ? t.outboxQueueAutoDispatchOn
+                : t.outboxQueueAutoDispatchOff}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[11px] text-stone-500">{t.outboxQueueActiveQueues}</p>
+              <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
+                {outboxQueues.active_queues} / {outboxQueues.max_queues}
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[11px] text-stone-500">{t.outboxQueueDepth}</p>
+              <p className="mt-0.5 font-mono text-sm font-bold text-amber-700">
+                {outboxQueues.total_depth}
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[11px] text-stone-500">{t.outboxQueueRelayed}</p>
+              <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
+                {outboxQueues.total_relayed}
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[11px] text-stone-500">{t.outboxQueueScaling}</p>
+              <p className="mt-0.5 font-mono text-sm font-bold text-teal-800">
+                +{outboxQueues.scale_up_count} / -{outboxQueues.scale_down_count}
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[11px] text-stone-500">{t.outboxQueueAvgLatency}</p>
+              <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
+                {outboxQueues.avg_latency_ms.toFixed(1)} ms
+              </p>
+            </div>
+            {outboxQueues.connections && (
+              <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+                <p className="text-[11px] text-stone-500">{t.outboxQueueWsConnections}</p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-stone-800">
+                  {t.outboxQueuePlatformWsLabel}: {outboxQueues.connections.platform_connections} ·{" "}
+                  {t.outboxQueueTenantWsLabel}: {outboxQueues.connections.tenant_connections}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {migrations && (
         <section
