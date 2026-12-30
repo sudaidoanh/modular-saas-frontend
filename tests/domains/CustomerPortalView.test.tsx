@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "~/core/api/httpClient";
 import { SEO_DEFAULTS, STORAGE_KEYS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { CustomerOrder, CustomerUnlockedLookup } from "~/core/schemas";
@@ -106,13 +107,15 @@ describe("CustomerPortalView", () => {
     window.localStorage.clear();
     mockDetectBrowserHostMode.mockReturnValue({ kind: "company", slug: COMPANY_SLUG });
     mockRequestCode.mockResolvedValue({
-      sent: true,
-      sandbox_code: "482910",
+      status: "sent",
+      email: "buyer@example.com",
+      expires_in_seconds: 600,
+      sandbox_otp_hint: "482910",
     });
     mockVerifyCode.mockResolvedValue({
-      access_token: "customer-jwt-token-xyz",
-      token_type: "bearer",
-      customer_email: "buyer@example.com",
+      customer_token: "customer-jwt-token-xyz",
+      email: "buyer@example.com",
+      company_slug: COMPANY_SLUG,
     });
     mockListOrders.mockResolvedValue(SAMPLE_ORDERS);
     mockListLookups.mockResolvedValue(SAMPLE_LOOKUPS);
@@ -236,5 +239,37 @@ describe("CustomerPortalView", () => {
     );
     expect(window.sessionStorage.getItem(EXPECTED_STORAGE_KEY)).toBeNull();
     expect(mockListOrders).not.toHaveBeenCalled();
+  });
+
+  it("keeps customer session intact and shows error banner on 500 or network errors", async () => {
+    window.sessionStorage.setItem(EXPECTED_STORAGE_KEY, "persisted-customer-token");
+    window.sessionStorage.setItem(`${EXPECTED_STORAGE_KEY}_email`, "returning@example.com");
+    mockListOrders.mockRejectedValueOnce(new ApiError("Internal server error", 500));
+
+    renderView();
+
+    expect(await screen.findByTestId("customer-portal-error")).toHaveTextContent(
+      "Internal server error"
+    );
+    expect(window.sessionStorage.getItem(EXPECTED_STORAGE_KEY)).toBe("persisted-customer-token");
+    expect(screen.getByTestId("verified-customer-email")).toHaveTextContent(
+      "returning@example.com"
+    );
+    expect(screen.getByRole("button", { name: "Exit Customer Portal" })).toBeVisible();
+  });
+
+  it("clears customer session and signs out when backend returns 401 or 403", async () => {
+    window.sessionStorage.setItem(EXPECTED_STORAGE_KEY, "expired-customer-token");
+    window.sessionStorage.setItem(`${EXPECTED_STORAGE_KEY}_email`, "returning@example.com");
+    mockListOrders.mockRejectedValueOnce(new ApiError("Customer token expired", 401));
+
+    renderView();
+
+    expect(await screen.findByTestId("customer-portal-error")).toHaveTextContent(
+      "Customer token expired"
+    );
+    expect(window.sessionStorage.getItem(EXPECTED_STORAGE_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(`${EXPECTED_STORAGE_KEY}_email`)).toBeNull();
+    expect(await screen.findByRole("button", { name: "Send Verification Code" })).toBeVisible();
   });
 });

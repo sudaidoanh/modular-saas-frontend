@@ -1,11 +1,17 @@
 import { ArrowLeft, Building2, Package, Tag, UserCheck } from "lucide-react";
 import { Link } from "react-router";
-import { APP_ROUTES, SEO_DEFAULTS } from "~/core/constants";
+import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicProductDetail } from "~/core/schemas";
 import { serializeJsonLd } from "~/core/seo/buildMeta";
 import { formatMoney } from "~/core/tenant/tenantHost";
+
+function isSafeHttpImageUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
+}
 
 export function ProductDetailView({ detail }: { detail: PublicProductDetail | null }) {
   const { t } = useLocale();
@@ -36,6 +42,7 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
   const { company, ui_config: ui, product, branch_stock: branchStock } = detail;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
   const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
+  const safeImageUrl = isSafeHttpImageUrl(product.image_url) ? product.image_url.trim() : null;
 
   const productJsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -48,7 +55,7 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
       name: ui.brand_name,
     },
     ...(product.category_name ? { category: product.category_name } : {}),
-    ...(product.image_url ? { image: product.image_url } : {}),
+    ...(safeImageUrl ? { image: safeImageUrl } : {}),
     offers: {
       "@type": "Offer",
       price: (product.price_cents / 100).toFixed(2),
@@ -81,7 +88,8 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                 </span>
               </div>
               <p className="font-mono text-[11px] text-stone-500">
-                {company.slug}.localhost · {company.schema_name}
+                {company.slug}
+                {SUBDOMAINS.LOCALHOST_SUFFIX} · {company.schema_name}
               </p>
             </div>
           </div>
@@ -142,10 +150,10 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                 {product.description}
               </p>
 
-              {product.image_url && (
+              {safeImageUrl && (
                 <div className="pt-2">
                   <img
-                    src={product.image_url}
+                    src={safeImageUrl}
                     alt={product.name}
                     className="max-h-72 rounded-xl border border-stone-200 object-cover"
                   />

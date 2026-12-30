@@ -9,6 +9,7 @@ import {
   platformApi,
   publicSeoApi,
 } from "~/core/api/domainApis";
+import { ApiError } from "~/core/api/httpClient";
 import { API_ENDPOINTS } from "~/core/constants";
 
 function mockJsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
@@ -370,12 +371,19 @@ describe("domainApis PR #3 endpoints", () => {
   it("calls customerPortalApi OTP & authenticated endpoints with Bearer token + X-Company-Slug", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(mockJsonResponse({ sent: true }))
       .mockResolvedValueOnce(
         mockJsonResponse({
-          access_token: "cust-tok-123",
-          token_type: "bearer",
-          customer_email: "buyer@example.com",
+          status: "sent",
+          email: "buyer@example.com",
+          expires_in_seconds: 600,
+          sandbox_otp_hint: "123456",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          customer_token: "cust-tok-123",
+          email: "buyer@example.com",
+          company_slug: "kuro-group",
         })
       )
       .mockResolvedValueOnce(
@@ -412,7 +420,10 @@ describe("domainApis PR #3 endpoints", () => {
         ])
       );
 
-    await customerPortalApi.requestCode("buyer@example.com", "kuro-group");
+    const requested = await customerPortalApi.requestCode("buyer@example.com", "kuro-group");
+    expect(requested.status).toBe("sent");
+    expect(requested.sandbox_otp_hint).toBe("123456");
+    expect(requested.expires_in_seconds).toBe(600);
     expect(fetchSpy.mock.calls[0]?.[0]).toContain(API_ENDPOINTS.CUSTOMER_REQUEST_CODE);
     expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("X-Company-Slug")).toBe(
       "kuro-group"
@@ -423,7 +434,9 @@ describe("domainApis PR #3 endpoints", () => {
       "123456",
       "kuro-group"
     );
-    expect(verified.access_token).toBe("cust-tok-123");
+    expect(verified.customer_token).toBe("cust-tok-123");
+    expect(verified.email).toBe("buyer@example.com");
+    expect(verified.company_slug).toBe("kuro-group");
     expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.CUSTOMER_VERIFY);
 
     const orders = await customerPortalApi.listOrders("cust-tok-123", "kuro-group");
@@ -437,6 +450,30 @@ describe("domainApis PR #3 endpoints", () => {
     const lookupsHeaders = new Headers(fetchSpy.mock.calls[3]?.[1]?.headers);
     expect(lookupsHeaders.get("Authorization")).toBe("Bearer cust-tok-123");
     expect(lookupsHeaders.get("X-Company-Slug")).toBe("kuro-group");
+  });
+
+  it("throws ApiError preserving HTTP status on non-OK responses", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ detail: "Company is suspended" }, 404)
+    );
+
+    await expect(publicSeoApi.getSitemapData("suspended-co")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 404,
+      message: "Company is suspended",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ detail: "Expired token" }, 401)
+    );
+    try {
+      await customerPortalApi.listOrders("bad-token", "kuro-group");
+      expect.unreachable("Should have thrown ApiError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(401);
+      expect((err as ApiError).message).toBe("Expired token");
+    }
   });
 
   it("reads X-Total-Count and falls back to items.length on commerceApi paged endpoints", async () => {

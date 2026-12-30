@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { APP_ROUTES } from "~/core/constants";
+import { resolveRequestOrigin } from "~/core/tenant/tenantHost";
 
 export function buildRobotsTxt(origin: string): string {
   const normalizedOrigin = origin.replace(/\/+$/, "");
@@ -14,15 +15,6 @@ export function buildRobotsTxt(origin: string): string {
     `Sitemap: ${normalizedOrigin}/sitemap.xml`,
     "",
   ].join("\n");
-}
-
-function resolveRequestOrigin(request: Request): string {
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const protocol = forwardedProto ? `${forwardedProto.split(",")[0].trim()}:` : url.protocol;
-  const host = forwardedHost ? forwardedHost.split(",")[0].trim() : url.host;
-  return `${protocol}//${host}`;
 }
 
 export async function loader({ request }: LoaderFunctionArgs): Promise<Response> {

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { publicSeoApi } from "~/core/api/domainApis";
+import { ApiError } from "~/core/api/httpClient";
 import type { SitemapData } from "~/core/schemas";
+import { resolveRequestOrigin } from "~/core/tenant/tenantHost";
+import { loader as blogLoader } from "~/routes/blog.$slug";
+import { loader as productLoader } from "~/routes/products.$sku";
 import { buildRobotsTxt, loader as robotsLoader } from "~/routes/robots[.]txt";
 import { buildSitemapXml, escapeXml, loader as sitemapLoader } from "~/routes/sitemap[.]xml";
 
@@ -92,6 +96,96 @@ describe("SEO resource routes (sitemap.xml & robots.txt)", () => {
       const body = await response.text();
       expect(body).toContain("<loc>http://kuro-group.localhost:5173/products/KURO-TEE-01</loc>");
       expect(body).toContain("<loc>http://kuro-group.localhost:5173/blog/autumn-launch</loc>");
+    });
+
+    it("sitemap loader returns HTTP 404 when company is suspended or missing", async () => {
+      vi.spyOn(publicSeoApi, "getSitemapData").mockRejectedValue(
+        new ApiError("Company not found", 404)
+      );
+      const request = new Request("http://ghost-co.localhost:5173/sitemap.xml", {
+        headers: { host: "ghost-co.localhost:5173" },
+      });
+
+      const response = await sitemapLoader({
+        request,
+        params: {},
+        context: {},
+        url: new URL(request.url),
+        pattern: "/sitemap.xml",
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe("Not Found");
+    });
+  });
+
+  describe("resolveRequestOrigin sanitization", () => {
+    it("restricts x-forwarded-proto to http or https and strips trailing colons and control chars", () => {
+      const colonProtoReq = new Request("http://kuro-group.localhost:5173/robots.txt", {
+        headers: {
+          "x-forwarded-host": "kuro-group.localhost:5173",
+          "x-forwarded-proto": "https:",
+        },
+      });
+      expect(resolveRequestOrigin(colonProtoReq)).toBe("https://kuro-group.localhost:5173");
+
+      const badProtoReq = new Request("http://kuro-group.localhost:5173/robots.txt", {
+        headers: {
+          "x-forwarded-host": "kuro-group.localhost:5173",
+          "x-forwarded-proto": "javascript",
+        },
+      });
+      expect(resolveRequestOrigin(badProtoReq)).toBe("http://kuro-group.localhost:5173");
+
+      const injectedProtoReq = {
+        url: "https://kuro-group.localhost/robots.txt",
+        headers: {
+          get: (key: string) => {
+            if (key.toLowerCase() === "host") return "kuro-group.localhost";
+            if (key.toLowerCase() === "x-forwarded-proto") return "http\r\n:";
+            return null;
+          },
+        },
+      } as unknown as Request;
+      expect(resolveRequestOrigin(injectedProtoReq)).toBe("http://kuro-group.localhost");
+    });
+  });
+
+  describe("SEO detail route HTTP 404 semantics", () => {
+    it("products.$sku loader returns HTTP 404 data response when product is missing", async () => {
+      vi.spyOn(publicSeoApi, "getProduct").mockRejectedValue(new ApiError("Not found", 404));
+      const request = new Request("http://kuro-group.localhost:5173/products/MISSING-SKU", {
+        headers: { host: "kuro-group.localhost:5173" },
+      });
+
+      const result = await productLoader({
+        request,
+        params: { sku: "MISSING-SKU" },
+        context: {},
+        url: new URL(request.url),
+        pattern: "/products/:sku",
+      });
+
+      expect(result.data).toEqual({ detail: null });
+      expect(result.init?.status).toBe(404);
+    });
+
+    it("blog.$slug loader returns HTTP 404 data response when post is missing", async () => {
+      vi.spyOn(publicSeoApi, "getBlogPost").mockRejectedValue(new ApiError("Not found", 404));
+      const request = new Request("http://kuro-group.localhost:5173/blog/missing-post", {
+        headers: { host: "kuro-group.localhost:5173" },
+      });
+
+      const result = await blogLoader({
+        request,
+        params: { slug: "missing-post" },
+        context: {},
+        url: new URL(request.url),
+        pattern: "/blog/:slug",
+      });
+
+      expect(result.data).toEqual({ detail: null });
+      expect(result.init?.status).toBe(404);
     });
   });
 

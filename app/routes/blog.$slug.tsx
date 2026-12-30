@@ -1,4 +1,4 @@
-import { useLoaderData, type LoaderFunctionArgs, type MetaArgs } from "react-router";
+import { data, useLoaderData, type LoaderFunctionArgs, type MetaArgs } from "react-router";
 import { publicSeoApi } from "~/core/api/domainApis";
 import type { PublicBlogDetail } from "~/core/schemas";
 import { buildBlogSeoMeta } from "~/core/seo/buildMeta";
@@ -9,7 +9,7 @@ interface BlogLoaderData {
   detail: PublicBlogDetail | null;
 }
 
-export async function loader({ request, params }: LoaderFunctionArgs): Promise<BlogLoaderData> {
+export async function loader({ request, params }: LoaderFunctionArgs) {
   const hostMode = detectHostModeFromHost(
     request.headers.get("x-forwarded-host") || request.headers.get("host")
   );
@@ -18,13 +18,13 @@ export async function loader({ request, params }: LoaderFunctionArgs): Promise<B
   if (hostMode.kind === "company" && slug) {
     try {
       const detail = await publicSeoApi.getBlogPost(slug, hostMode.slug);
-      return { detail };
+      return data<BlogLoaderData>({ detail }, { status: 200 });
     } catch {
-      return { detail: null };
+      return data<BlogLoaderData>({ detail: null }, { status: 404 });
     }
   }
 
-  return { detail: null };
+  return data<BlogLoaderData>({ detail: null }, { status: 404 });
 }
 
 export function meta({ data }: MetaArgs<typeof loader>) {

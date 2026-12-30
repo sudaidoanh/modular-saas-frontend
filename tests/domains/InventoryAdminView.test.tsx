@@ -239,6 +239,19 @@ describe("InventoryAdminView", () => {
     expect(screen.getByTestId("inventory-notice")).toHaveTextContent("ESP-001");
   });
 
+  it("blocks empty stock input instead of silently writing 0", async () => {
+    renderView();
+
+    const stockInput = await screen.findByTestId("stock-input-inv-1");
+    fireEvent.change(stockInput, { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("stock-adjust-inv-1"));
+
+    expect(await screen.findByTestId("inventory-error")).toHaveTextContent(
+      /Stock quantity must be a non-negative integer/i
+    );
+    expect(mockInventoryUpsertStock).not.toHaveBeenCalled();
+  });
+
   it("rejects same-branch transfer client-side without calling inventoryApi.transfer", async () => {
     renderView();
 

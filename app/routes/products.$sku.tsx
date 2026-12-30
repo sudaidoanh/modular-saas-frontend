@@ -1,4 +1,4 @@
-import { useLoaderData, type LoaderFunctionArgs, type MetaArgs } from "react-router";
+import { data, useLoaderData, type LoaderFunctionArgs, type MetaArgs } from "react-router";
 import { publicSeoApi } from "~/core/api/domainApis";
 import type { PublicProductDetail } from "~/core/schemas";
 import { buildProductSeoMeta } from "~/core/seo/buildMeta";
@@ -9,7 +9,7 @@ interface ProductLoaderData {
   detail: PublicProductDetail | null;
 }
 
-export async function loader({ request, params }: LoaderFunctionArgs): Promise<ProductLoaderData> {
+export async function loader({ request, params }: LoaderFunctionArgs) {
   const hostMode = detectHostModeFromHost(
     request.headers.get("x-forwarded-host") || request.headers.get("host")
   );
@@ -18,13 +18,13 @@ export async function loader({ request, params }: LoaderFunctionArgs): Promise<P
   if (hostMode.kind === "company" && sku) {
     try {
       const detail = await publicSeoApi.getProduct(sku, hostMode.slug);
-      return { detail };
+      return data<ProductLoaderData>({ detail }, { status: 200 });
     } catch {
-      return { detail: null };
+      return data<ProductLoaderData>({ detail: null }, { status: 404 });
     }
   }
 
-  return { detail: null };
+  return data<ProductLoaderData>({ detail: null }, { status: 404 });
 }
 
 export function meta({ data }: MetaArgs<typeof loader>) {

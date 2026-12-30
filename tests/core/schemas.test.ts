@@ -4,6 +4,8 @@ import {
   BranchInventorySchema,
   CommissionInvoiceSchema,
   CustomerOrderSchema,
+  CustomerOtpRequestResponseSchema,
+  CustomerOtpVerifyResponseSchema,
   CustomerUnlockedLookupSchema,
   FinancialStatementsSchema,
   IsolationProofSchema,
@@ -472,5 +474,38 @@ describe("Zod core contract schemas", () => {
     });
     expect(pendingLookup.unlocked_at).toBeNull();
     expect(() => CustomerUnlockedLookupSchema.parse({ id: "lu-bad", fee_cents: "500" })).toThrow();
+  });
+
+  it("validates CustomerOtpRequestResponseSchema and CustomerOtpVerifyResponseSchema", () => {
+    const reqWithHint = CustomerOtpRequestResponseSchema.parse({
+      status: "sent",
+      email: "buyer@example.com",
+      expires_in_seconds: 600,
+      sandbox_otp_hint: "482910",
+    });
+    expect(reqWithHint.sandbox_otp_hint).toBe("482910");
+    expect(reqWithHint.expires_in_seconds).toBe(600);
+
+    const reqWithoutHint = CustomerOtpRequestResponseSchema.parse({
+      status: "sent",
+      email: "buyer@example.com",
+      expires_in_seconds: 600,
+    });
+    expect(reqWithoutHint.sandbox_otp_hint).toBeUndefined();
+    expect(() => CustomerOtpRequestResponseSchema.parse({ sent: true })).toThrow();
+
+    const verified = CustomerOtpVerifyResponseSchema.parse({
+      customer_token: "cust-jwt-123",
+      email: "buyer@example.com",
+      company_slug: "kuro-group",
+    });
+    expect(verified.customer_token).toBe("cust-jwt-123");
+    expect(verified.company_slug).toBe("kuro-group");
+    expect(() =>
+      CustomerOtpVerifyResponseSchema.parse({
+        access_token: "wrong-key",
+        customer_email: "buyer@example.com",
+      })
+    ).toThrow();
   });
 });

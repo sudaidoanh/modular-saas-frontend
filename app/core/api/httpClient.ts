@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export function getApiBase(): string {
   if (typeof window === "undefined") {
     return process.env.INTERNAL_API_BASE || process.env.VITE_API_BASE || "http://127.0.0.1:8000";
@@ -51,7 +61,7 @@ export async function httpRequestWithResponse<T>(
       typeof raw === "object" && raw && "detail" in raw
         ? String((raw as { detail: unknown }).detail)
         : `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw new ApiError(msg, res.status);
   }
 
   const data = schema ? schema.parse(raw) : (raw as T);

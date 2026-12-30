@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
-  ArrowLeft,
   CheckCircle2,
   ExternalLink,
   KeyRound,
@@ -14,7 +13,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { customerPortalApi } from "~/core/api/domainApis";
-import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS } from "~/core/constants";
+import { ApiError } from "~/core/api/httpClient";
+import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CustomerOrder, CustomerUnlockedLookup } from "~/core/schemas";
@@ -38,23 +38,6 @@ function resolveStorageContext(): StorageContext {
     storageKey,
     emailStorageKey: `${storageKey}_email`,
   };
-}
-
-function extractSandboxHint(payload: Record<string, unknown>): string | null {
-  const candidateKeys = [
-    "sandbox_code",
-    "dev_code",
-    "otp_hint",
-    "sandbox_otp",
-    "code",
-    "hint",
-  ] as const;
-  for (const key of candidateKeys) {
-    const value = payload[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-    if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  }
-  return null;
 }
 
 function decodeJwtEmail(token: string): string | null {
@@ -157,7 +140,12 @@ export function CustomerPortalView() {
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Failed to load customer records";
         setError(message);
-        if (keys && typeof window !== "undefined") {
+        if (
+          err instanceof ApiError &&
+          (err.status === 401 || err.status === 403) &&
+          keys &&
+          typeof window !== "undefined"
+        ) {
           window.sessionStorage.removeItem(keys.storageKey);
           window.sessionStorage.removeItem(keys.emailStorageKey);
           setCustomerToken(null);
@@ -200,7 +188,7 @@ export function CustomerPortalView() {
     try {
       const res = await customerPortalApi.requestCode(trimmedEmail, companySlug);
       setOtpSent(true);
-      setSandboxHint(extractSandboxHint(res));
+      setSandboxHint(res.sandbox_otp_hint?.trim() || null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to send verification code");
     } finally {
@@ -218,14 +206,18 @@ export function CustomerPortalView() {
     setError("");
     try {
       const res = await customerPortalApi.verifyCode(trimmedEmail, trimmedCode, companySlug);
+      const resolvedEmail = res.email || trimmedEmail;
       if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(storageKey, res.access_token);
-        window.sessionStorage.setItem(emailStorageKey, res.customer_email || trimmedEmail);
+        window.sessionStorage.setItem(storageKey, res.customer_token);
+        window.sessionStorage.setItem(emailStorageKey, resolvedEmail);
       }
-      setCustomerToken(res.access_token);
-      setVerifiedEmail(res.customer_email || trimmedEmail);
+      setCustomerToken(res.customer_token);
+      setVerifiedEmail(resolvedEmail);
       setOtpCode("");
-      await loadCustomerData(res.access_token, companySlug);
+      await loadCustomerData(res.customer_token, companySlug, {
+        storageKey,
+        emailStorageKey,
+      });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid or expired verification code");
     } finally {
@@ -250,7 +242,7 @@ export function CustomerPortalView() {
 
   function handleRefresh() {
     if (!customerToken) return;
-    void loadCustomerData(customerToken, companySlug);
+    void loadCustomerData(customerToken, companySlug, { storageKey, emailStorageKey });
   }
 
   return (
@@ -268,7 +260,8 @@ export function CustomerPortalView() {
                 </h1>
                 {companySlug && (
                   <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600">
-                    {companySlug}.localhost
+                    {companySlug}
+                    {SUBDOMAINS.LOCALHOST_SUFFIX}
                   </span>
                 )}
               </div>
@@ -291,7 +284,6 @@ export function CustomerPortalView() {
               to={APP_ROUTES.HOME}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
               {t.backToPortal}
             </Link>
             {customerToken && (

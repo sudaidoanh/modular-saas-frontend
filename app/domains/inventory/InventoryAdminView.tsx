@@ -86,6 +86,10 @@ export function InventoryAdminView() {
   async function handleAdjustStock(row: BranchInventory) {
     if (!token) return;
     const rawValue = stockDrafts[row.id] ?? String(row.stock_qty);
+    if (rawValue.trim() === "") {
+      setError("Stock quantity must be a non-negative integer.");
+      return;
+    }
     const parsedQty = Number(rawValue);
     if (!Number.isInteger(parsedQty) || parsedQty < 0) {
       setError("Stock quantity must be a non-negative integer.");

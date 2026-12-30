@@ -1,8 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { publicSeoApi } from "~/core/api/domainApis";
+import { ApiError } from "~/core/api/httpClient";
 import { APP_ROUTES } from "~/core/constants";
 import type { SitemapData } from "~/core/schemas";
-import { detectHostModeFromHost } from "~/core/tenant/tenantHost";
+import { detectHostModeFromHost, resolveRequestOrigin } from "~/core/tenant/tenantHost";
 
 export function escapeXml(value: string): string {
   return value
@@ -57,15 +58,6 @@ export function buildSitemapXml(origin: string, data: SitemapData | null): strin
   ].join("\n");
 }
 
-function resolveRequestOrigin(request: Request): string {
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const protocol = forwardedProto ? `${forwardedProto.split(",")[0].trim()}:` : url.protocol;
-  const host = forwardedHost ? forwardedHost.split(",")[0].trim() : url.host;
-  return `${protocol}//${host}`;
-}
-
 export async function loader({ request }: LoaderFunctionArgs): Promise<Response> {
   const hostHeader = request.headers.get("x-forwarded-host") || request.headers.get("host");
   const hostMode = detectHostModeFromHost(hostHeader);
@@ -75,7 +67,10 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<Response>
   if (hostMode.kind === "company") {
     try {
       sitemapData = await publicSeoApi.getSitemapData(hostMode.slug);
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 404) {
+        return new Response("Not Found", { status: 404 });
+      }
       sitemapData = null;
     }
   }

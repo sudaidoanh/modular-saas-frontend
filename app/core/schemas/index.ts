@@ -615,3 +615,18 @@ export const CustomerUnlockedLookupSchema = z.object({
   created_at: z.string(),
 });
 export type CustomerUnlockedLookup = z.infer<typeof CustomerUnlockedLookupSchema>;
+
+export const CustomerOtpRequestResponseSchema = z.object({
+  status: z.string(),
+  email: z.string(),
+  expires_in_seconds: z.number(),
+  sandbox_otp_hint: z.string().optional(),
+});
+export type CustomerOtpRequestResponse = z.infer<typeof CustomerOtpRequestResponseSchema>;
+
+export const CustomerOtpVerifyResponseSchema = z.object({
+  customer_token: z.string(),
+  email: z.string(),
+  company_slug: z.string(),
+});
+export type CustomerOtpVerifyResponse = z.infer<typeof CustomerOtpVerifyResponseSchema>;

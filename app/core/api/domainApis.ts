@@ -9,6 +9,8 @@ import {
   CommissionInvoiceSchema,
   CompanyBillingSchema,
   CustomerOrderSchema,
+  CustomerOtpRequestResponseSchema,
+  CustomerOtpVerifyResponseSchema,
   CustomerUnlockedLookupSchema,
   DashboardResponseSchema,
   DirectoryResponseSchema,
@@ -615,20 +617,19 @@ export const publicSeoApi = {
 
 export const customerPortalApi = {
   requestCode: (email: string, companySlug?: string) =>
-    httpRequest<Record<string, unknown>>(API_ENDPOINTS.CUSTOMER_REQUEST_CODE, {
+    httpRequest(API_ENDPOINTS.CUSTOMER_REQUEST_CODE, {
       method: "POST",
       companySlug,
       body: JSON.stringify({ email }),
+      schema: CustomerOtpRequestResponseSchema,
     }),
   verifyCode: (email: string, code: string, companySlug?: string) =>
-    httpRequest<{ access_token: string; token_type: string; customer_email: string }>(
-      API_ENDPOINTS.CUSTOMER_VERIFY,
-      {
-        method: "POST",
-        companySlug,
-        body: JSON.stringify({ email, code }),
-      }
-    ),
+    httpRequest(API_ENDPOINTS.CUSTOMER_VERIFY, {
+      method: "POST",
+      companySlug,
+      body: JSON.stringify({ email, code }),
+      schema: CustomerOtpVerifyResponseSchema,
+    }),
   listOrders: (customerToken: string, companySlug?: string) =>
     httpRequest(API_ENDPOINTS.CUSTOMER_ORDERS, {
       token: customerToken,
