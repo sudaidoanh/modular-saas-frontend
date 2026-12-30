@@ -45,10 +45,13 @@ export const accountingApi = {
       schema: AccountingPeriodLockSchema,
     }),
   unlockPeriod: (token: string, periodMonth: string) =>
-    httpRequest(`${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/${periodMonth}`, {
-      method: "DELETE",
-      token,
-    }),
+    httpRequest(
+      `${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/${encodeURIComponent(periodMonth)}`,
+      {
+        method: "DELETE",
+        token,
+      }
+    ),
   postManualJournal: (token: string, payload: Record<string, unknown>) =>
     httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_JOURNALS, {
       method: "POST",

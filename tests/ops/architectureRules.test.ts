@@ -189,16 +189,22 @@ describe("Frontend architecture clean-tree fixture", () => {
 });
 
 describe("Frontend architecture rule enforcement", () => {
-  it("enforces FE_ARCH001 on unclassified files under app/", () => {
+  it("enforces FE_ARCH001 on unclassified files under app/ including stray JS/MJS/MTS files", () => {
     const rootDir = createFixtureTree({
       "app/rogueHelper.ts": `export const x = 1;\n`,
       "app/domains/team/badName.tsx": `export default function Bad() { return null; }\n`,
+      "app/strayScript.mjs": `export const sneaky = fetch("/api/sneaky");\n`,
+      "app/core/api/legacy.js": `module.exports = {};\n`,
+      "app/domains/team/extra.mts": `export const y = 2;\n`,
     });
 
     const result = scanTree(rootDir);
     expect(result.violations.map((v) => [v.file, v.rule])).toEqual([
+      ["app/core/api/legacy.js", "FE_ARCH001"],
       ["app/domains/team/badName.tsx", "FE_ARCH001"],
+      ["app/domains/team/extra.mts", "FE_ARCH001"],
       ["app/rogueHelper.ts", "FE_ARCH001"],
+      ["app/strayScript.mjs", "FE_ARCH001"],
     ]);
   });
 
@@ -282,6 +288,49 @@ describe("Frontend architecture rule enforcement", () => {
     expect(fetchViolations).toHaveLength(15);
   });
 
+  it("enforces FE_ARCH101 against import-type fetch shadowing, chained global hosts, and nested/parenthesized destructuring", () => {
+    const rootDir = createFixtureTree({
+      "app/core/api/typeShadowBypass.api.ts": [
+        `import type { fetch } from "./fakeTypes";`,
+        `export async function callWithTypeShadow() {`,
+        `  return fetch("/api/bypass-type-clause");`,
+        `}`,
+      ].join("\n"),
+      "app/core/api/inlineTypeShadowBypass.api.ts": [
+        `import { type fetch } from "./fakeTypes";`,
+        `export async function callWithInlineTypeShadow() {`,
+        `  return fetch("/api/bypass-inline-type");`,
+        `}`,
+      ].join("\n"),
+      "app/core/api/chainedAndNestedBypass.api.ts": [
+        `export async function runChainedAndNested() {`,
+        `  await globalThis.window.fetch("/api/1");`,
+        `  await window.self.fetch("/api/2");`,
+        `  await globalThis.self.fetch("/api/3");`,
+        `  await globalThis["window"]["fetch"]("/api/4");`,
+        `  const { window: { fetch: wf } } = globalThis;`,
+        `  const { self: { fetch: sf } } = window;`,
+        `  const { fetch: gwFetch } = globalThis.window;`,
+        `  let assignFetch: unknown;`,
+        `  ({ fetch: assignFetch } = window);`,
+        `  let nestedAssign: unknown;`,
+        `  (({ window: { fetch: nestedAssign } }) = globalThis);`,
+        `  void wf; void sf; void gwFetch; void assignFetch; void nestedAssign;`,
+        `}`,
+      ].join("\n"),
+    });
+
+    const result = scanTree(rootDir);
+    const byFile = result.violations.filter((v) => v.rule === "FE_ARCH101");
+    expect(byFile.filter((v) => v.file === "app/core/api/typeShadowBypass.api.ts")).toHaveLength(1);
+    expect(
+      byFile.filter((v) => v.file === "app/core/api/inlineTypeShadowBypass.api.ts")
+    ).toHaveLength(1);
+    expect(
+      byFile.filter((v) => v.file === "app/core/api/chainedAndNestedBypass.api.ts")
+    ).toHaveLength(9);
+  });
+
   it("does not falsely flag shadowed fetch, member names, type positions, or custom object destructuring", () => {
     const rootDir = createFixtureTree({
       "app/domains/team/TeamAdminView.tsx": [
@@ -334,6 +383,44 @@ describe("Frontend architecture rule enforcement", () => {
     );
   });
 
+  it("enforces FE_ARCH102 on zod re-exports from core_schema and runtime zod usage in core_http_client", () => {
+    const rootDir = createFixtureTree({
+      "app/core/schemas/directReexport.schema.ts": [
+        `export { z } from "zod";`,
+        `export * from "zod";`,
+      ].join("\n"),
+      "app/core/schemas/localReexport.schema.ts": [
+        `import { z } from "zod";`,
+        `const localAlias = z;`,
+        `export { z };`,
+        `export { localAlias };`,
+        `export const myZ = z;`,
+        `export default z;`,
+      ].join("\n"),
+      "app/core/schemas/valid.schema.ts": [
+        `import { z } from "zod";`,
+        `export const ValidSchema = z.object({ id: z.string() });`,
+        `export type Valid = z.infer<typeof ValidSchema>;`,
+      ].join("\n"),
+      "app/core/api/httpClient.ts": [
+        `import { z } from "zod";`,
+        `export const BadSchema = z.object({ id: z.string() });`,
+      ].join("\n"),
+    });
+
+    const result = scanTree(rootDir);
+    const zodViolations = result.violations.filter((v) => v.rule === "FE_ARCH102");
+    expect(
+      zodViolations.filter((v) => v.file === "app/core/schemas/directReexport.schema.ts")
+    ).toHaveLength(2);
+    expect(
+      zodViolations.filter((v) => v.file === "app/core/schemas/localReexport.schema.ts")
+    ).toHaveLength(4);
+    expect(zodViolations.filter((v) => v.file === "app/core/schemas/valid.schema.ts")).toEqual([]);
+    // 1 runtime import (`import { z } from "zod"`) + 2 inline builders (`z.object`, `z.string`)
+    expect(zodViolations.filter((v) => v.file === "app/core/api/httpClient.ts")).toHaveLength(3);
+  });
+
   it("enforces FE_ARCH103 on app_entry and route_module importing httpClient (including Vite ?query/#hash and import-equals)", () => {
     const rootDir = createFixtureTree({
       "app/root.tsx": [
@@ -350,6 +437,11 @@ describe("Frontend architecture rule enforcement", () => {
         `export async function loader() { return httpRequest("/api/billing"); }`,
         `export default function Route() { return null; }`,
       ].join("\n"),
+      "app/routes/admin.viteRoot.tsx": [
+        `import { httpRequest } from "/app/core/api/httpClient";`,
+        `export async function loader() { return httpRequest("/api/root"); }`,
+        `export default function Route() { return null; }`,
+      ].join("\n"),
       "app/routes.ts": [
         `import httpClient = require("~/core/api/httpClient");`,
         `export default [httpClient];`,
@@ -362,6 +454,7 @@ describe("Frontend architecture rule enforcement", () => {
       ["app/routes.ts", "FE_ARCH103"],
       ["app/routes/admin.billing.tsx", "FE_ARCH103"],
       ["app/routes/admin.team.tsx", "FE_ARCH103"],
+      ["app/routes/admin.viteRoot.tsx", "FE_ARCH103"],
     ]);
   });
 

@@ -66,7 +66,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/(root\.tsx|routes\.ts)$/,
     maxLines: 120,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH103",
     forbidImportLayers: [],
@@ -77,7 +77,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/routes\/[^/]+\.tsx$/,
     maxLines: 120,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH103",
     forbidImportLayers: [],
@@ -88,7 +88,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/constants\/(index\.ts|[^/]+\.constants\.ts)$/,
     maxLines: 240,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH202", targets: ["domains", "core_api", "routes"] }],
@@ -99,7 +99,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/schemas\/index\.ts$/,
     maxLines: 60,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH301", targets: ["domains", "routes", "core_api"] }],
@@ -114,7 +114,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/schemas\/[^/]+\.schema\.ts$/,
     maxLines: 220,
     forbidFetch: true,
-    forbidZod: false,
+    zodPolicy: "schema_only",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH301", targets: ["domains", "routes", "core_api"] }],
@@ -125,7 +125,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/api\/httpClient\.ts$/,
     maxLines: 180,
     forbidFetch: false,
-    forbidZod: false,
+    zodPolicy: "type_only",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH401", targets: ["domains", "routes"] }],
@@ -136,7 +136,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/api\/(domainApis|index)\.ts$/,
     maxLines: 60,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH401", targets: ["domains", "routes"] }],
@@ -151,7 +151,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/api\/[^/]+\.api\.ts$/,
     maxLines: 200,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: true,
     forbidHttpClientRule: null,
     forbidImportLayers: [{ rule: "FE_ARCH401", targets: ["domains", "routes"] }],
@@ -162,7 +162,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/i18n\/((types|en|vi)\.ts|(LocaleContext|LanguageSwitcher)\.tsx)$/,
     maxLines: null,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH501",
     forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes"] }],
@@ -173,7 +173,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/core\/(auth\/AuthContext\.tsx|seo\/buildMeta\.ts|tenant\/tenantHost\.ts)$/,
     maxLines: 180,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH501",
     forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes"] }],
@@ -184,7 +184,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/domains\/[a-z][a-z0-9_-]*\/(?:[A-Z][A-Za-z0-9]*)?View\.tsx$/,
     maxLines: 420,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH601",
     forbidImportLayers: [{ rule: "FE_ARCH602", targets: ["routes"] }],
@@ -195,7 +195,7 @@ const ROLE_DEFINITIONS = [
     pattern: /^app\/domains\/[a-z][a-z0-9_-]*\/(?:components\/)?[A-Z][A-Za-z0-9]*\.tsx$/,
     maxLines: 320,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH601",
     forbidImportLayers: [{ rule: "FE_ARCH602", targets: ["routes"] }],
@@ -207,7 +207,7 @@ const ROLE_DEFINITIONS = [
       /^app\/domains\/[a-z][a-z0-9_-]*\/(validators\.ts|types\.ts|hooks\/use[A-Z][A-Za-z0-9]*\.ts)$/,
     maxLines: 200,
     forbidFetch: true,
-    forbidZod: true,
+    zodPolicy: "forbid",
     forbidReact: false,
     forbidHttpClientRule: "FE_ARCH601",
     forbidImportLayers: [{ rule: "FE_ARCH602", targets: ["routes"] }],
@@ -257,6 +257,9 @@ function resolveInternalTarget(relPath, specifier) {
   if (cleanSpecifier.startsWith("~/")) {
     return stripKnownExtension(path.posix.normalize(`app/${cleanSpecifier.slice(2)}`));
   }
+  if (cleanSpecifier === "/app" || cleanSpecifier.startsWith("/app/")) {
+    return stripKnownExtension(path.posix.normalize(cleanSpecifier.slice(1)));
+  }
   if (cleanSpecifier === "app" || cleanSpecifier.startsWith("app/")) {
     return stripKnownExtension(path.posix.normalize(cleanSpecifier));
   }
@@ -305,23 +308,47 @@ function isHttpClientTarget(internalTarget) {
   return internalTarget === "app/core/api/httpClient";
 }
 
+function getGlobalHostLabel(expr) {
+  const unwrapped = unwrapExpression(expr);
+  if (ts.isIdentifier(unwrapped) && GLOBAL_FETCH_HOSTS.has(unwrapped.text)) {
+    return unwrapped.text;
+  }
+  if (ts.isPropertyAccessExpression(unwrapped) && GLOBAL_FETCH_HOSTS.has(unwrapped.name.text)) {
+    const baseLabel = getGlobalHostLabel(unwrapped.expression);
+    if (baseLabel) {
+      return `${baseLabel}.${unwrapped.name.text}`;
+    }
+  }
+  if (ts.isElementAccessExpression(unwrapped) && unwrapped.argumentExpression) {
+    const arg = unwrapExpression(unwrapped.argumentExpression);
+    if (ts.isStringLiteralLike(arg) && GLOBAL_FETCH_HOSTS.has(arg.text)) {
+      const baseLabel = getGlobalHostLabel(unwrapped.expression);
+      if (baseLabel) {
+        return `${baseLabel}["${arg.text}"]`;
+      }
+    }
+  }
+  return null;
+}
+
+function isGlobalHostExpr(expr) {
+  return getGlobalHostLabel(expr) !== null;
+}
+
 function isGlobalFetchAccess(node) {
   if (ts.isPropertyAccessExpression(node) && node.name.text === "fetch") {
-    const host = unwrapExpression(node.expression);
-    if (ts.isIdentifier(host) && GLOBAL_FETCH_HOSTS.has(host.text)) {
-      return `${host.text}.fetch`;
+    const hostLabel = getGlobalHostLabel(node.expression);
+    if (hostLabel) {
+      return `${hostLabel}.fetch`;
     }
   }
   if (ts.isElementAccessExpression(node) && node.argumentExpression) {
-    const host = unwrapExpression(node.expression);
     const arg = unwrapExpression(node.argumentExpression);
-    if (
-      ts.isIdentifier(host) &&
-      GLOBAL_FETCH_HOSTS.has(host.text) &&
-      ts.isStringLiteralLike(arg) &&
-      arg.text === "fetch"
-    ) {
-      return `${host.text}["fetch"]`;
+    if (ts.isStringLiteralLike(arg) && arg.text === "fetch") {
+      const hostLabel = getGlobalHostLabel(node.expression);
+      if (hostLabel) {
+        return `${hostLabel}["fetch"]`;
+      }
     }
   }
   return null;
@@ -340,41 +367,82 @@ function getPropertyNameText(nameNode) {
   return null;
 }
 
+function findFetchInObjectBindingPattern(pattern, hostLabel) {
+  for (const el of pattern.elements) {
+    if (!ts.isBindingElement(el)) {
+      continue;
+    }
+    const propName = el.propertyName
+      ? getPropertyNameText(el.propertyName)
+      : ts.isIdentifier(el.name)
+        ? el.name.text
+        : null;
+    if (propName === "fetch") {
+      return hostLabel;
+    }
+    if (propName && GLOBAL_FETCH_HOSTS.has(propName) && ts.isObjectBindingPattern(el.name)) {
+      const nested = findFetchInObjectBindingPattern(el.name, `${hostLabel}.${propName}`);
+      if (nested) {
+        return nested;
+      }
+    }
+  }
+  return null;
+}
+
+function findFetchInObjectLiteralPattern(objLiteral, hostLabel) {
+  for (const prop of objLiteral.properties) {
+    if (ts.isShorthandPropertyAssignment(prop)) {
+      if (getPropertyNameText(prop.name) === "fetch") {
+        return hostLabel;
+      }
+    } else if (ts.isPropertyAssignment(prop)) {
+      const propName = getPropertyNameText(prop.name);
+      if (propName === "fetch") {
+        return hostLabel;
+      }
+      if (propName && GLOBAL_FETCH_HOSTS.has(propName)) {
+        let nestedTarget = unwrapExpression(prop.initializer);
+        if (
+          ts.isBinaryExpression(nestedTarget) &&
+          nestedTarget.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        ) {
+          nestedTarget = unwrapExpression(nestedTarget.left);
+        }
+        if (ts.isObjectLiteralExpression(nestedTarget)) {
+          const nested = findFetchInObjectLiteralPattern(nestedTarget, `${hostLabel}.${propName}`);
+          if (nested) {
+            return nested;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function findGlobalFetchDestructuringHost(node) {
   if (
-    (ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
+    (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
     ts.isObjectBindingPattern(node.name) &&
     node.initializer
   ) {
-    const init = unwrapExpression(node.initializer);
-    if (ts.isIdentifier(init) && GLOBAL_FETCH_HOSTS.has(init.text)) {
-      const hasFetchBinding = node.name.elements.some((el) => {
-        if (el.propertyName) {
-          return getPropertyNameText(el.propertyName) === "fetch";
-        }
-        return ts.isIdentifier(el.name) && el.name.text === "fetch";
-      });
-      if (hasFetchBinding) {
-        return init.text;
+    if (isGlobalHostExpr(node.initializer)) {
+      const hostLabel = getGlobalHostLabel(node.initializer);
+      const matched = findFetchInObjectBindingPattern(node.name, hostLabel);
+      if (matched) {
+        return matched;
       }
     }
   }
 
-  if (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    ts.isObjectLiteralExpression(node.left)
-  ) {
-    const rhs = unwrapExpression(node.right);
-    if (ts.isIdentifier(rhs) && GLOBAL_FETCH_HOSTS.has(rhs.text)) {
-      const hasFetchProp = node.left.properties.some((prop) => {
-        if (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) {
-          return getPropertyNameText(prop.name) === "fetch";
-        }
-        return false;
-      });
-      if (hasFetchProp) {
-        return rhs.text;
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    const left = unwrapExpression(node.left);
+    if (ts.isObjectLiteralExpression(left) && isGlobalHostExpr(node.right)) {
+      const hostLabel = getGlobalHostLabel(node.right);
+      const matched = findFetchInObjectLiteralPattern(left, hostLabel);
+      if (matched) {
+        return matched;
       }
     }
   }
@@ -428,6 +496,9 @@ function collectStatementListBindings(statements, targetSet) {
     } else if (ts.isEnumDeclaration(stmt)) {
       targetSet.add(stmt.name.text);
     } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      if (stmt.importClause.isTypeOnly) {
+        continue;
+      }
       if (stmt.importClause.name) {
         targetSet.add(stmt.importClause.name.text);
       }
@@ -437,12 +508,16 @@ function collectStatementListBindings(statements, targetSet) {
           targetSet.add(named.name.text);
         } else if (ts.isNamedImports(named)) {
           for (const spec of named.elements) {
-            targetSet.add(spec.name.text);
+            if (!spec.isTypeOnly) {
+              targetSet.add(spec.name.text);
+            }
           }
         }
       }
     } else if (ts.isImportEqualsDeclaration(stmt)) {
-      targetSet.add(stmt.name.text);
+      if (!stmt.isTypeOnly) {
+        targetSet.add(stmt.name.text);
+      }
     }
   }
 }
@@ -631,19 +706,256 @@ export function classifyFile(relPath) {
   return null;
 }
 
-function checkModuleSpecifier(specifier, node, context) {
+function isTypeOnlyImportDeclaration(node) {
+  const clause = node.importClause;
+  if (!clause) {
+    return false;
+  }
+  if (clause.isTypeOnly) {
+    return true;
+  }
+  if (clause.name) {
+    return false;
+  }
+  const named = clause.namedBindings;
+  if (!named) {
+    return false;
+  }
+  if (ts.isNamespaceImport(named)) {
+    return false;
+  }
+  if (ts.isNamedImports(named)) {
+    return named.elements.length > 0 && named.elements.every((spec) => spec.isTypeOnly);
+  }
+  return false;
+}
+
+function hasExportModifier(node) {
+  return Boolean(
+    ts.canHaveModifiers(node) &&
+    ts.getModifiers(node)?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword)
+  );
+}
+
+function isZodExposureExpr(expr, zodBindings) {
+  const unwrapped = unwrapExpression(expr);
+  if (ts.isIdentifier(unwrapped)) {
+    return zodBindings.has(unwrapped.text);
+  }
+  if (ts.isPropertyAccessExpression(unwrapped) || ts.isElementAccessExpression(unwrapped)) {
+    return isZodExposureExpr(unwrapped.expression, zodBindings);
+  }
+  if (ts.isObjectLiteralExpression(unwrapped)) {
+    return unwrapped.properties.some((prop) => {
+      if (ts.isShorthandPropertyAssignment(prop)) {
+        return zodBindings.has(prop.name.text);
+      }
+      if (ts.isPropertyAssignment(prop)) {
+        return isZodExposureExpr(prop.initializer, zodBindings);
+      }
+      if (ts.isSpreadAssignment(prop)) {
+        return isZodExposureExpr(prop.expression, zodBindings);
+      }
+      return false;
+    });
+  }
+  if (ts.isArrayLiteralExpression(unwrapped)) {
+    return unwrapped.elements.some((el) => {
+      if (ts.isSpreadElement(el)) {
+        return isZodExposureExpr(el.expression, zodBindings);
+      }
+      return isZodExposureExpr(el, zodBindings);
+    });
+  }
+  if (ts.isConditionalExpression(unwrapped)) {
+    return (
+      isZodExposureExpr(unwrapped.whenTrue, zodBindings) ||
+      isZodExposureExpr(unwrapped.whenFalse, zodBindings)
+    );
+  }
+  if (ts.isBinaryExpression(unwrapped)) {
+    return (
+      isZodExposureExpr(unwrapped.left, zodBindings) ||
+      isZodExposureExpr(unwrapped.right, zodBindings)
+    );
+  }
+  return false;
+}
+
+function isZodModuleCallExpr(expr) {
+  const unwrapped = unwrapExpression(expr);
+  if (!ts.isCallExpression(unwrapped)) {
+    return false;
+  }
+  const firstArg = unwrapped.arguments[0];
+  if (!firstArg || !ts.isStringLiteralLike(firstArg) || !isZodPackage(firstArg.text)) {
+    return false;
+  }
+  if (unwrapped.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    return true;
+  }
+  const callee = unwrapExpression(unwrapped.expression);
+  return ts.isIdentifier(callee) && callee.text === "require";
+}
+
+function checkCoreSchemaZodReexports(sourceFile, context) {
+  const { relPath, roleDef, violations } = context;
+  if (roleDef.zodPolicy !== "schema_only") {
+    return;
+  }
+
+  const zodBindings = new Set();
+
+  for (const stmt of sourceFile.statements) {
+    if (
+      ts.isImportDeclaration(stmt) &&
+      ts.isStringLiteralLike(stmt.moduleSpecifier) &&
+      isZodPackage(stmt.moduleSpecifier.text) &&
+      stmt.importClause
+    ) {
+      if (stmt.importClause.name) {
+        zodBindings.add(stmt.importClause.name.text);
+      }
+      const named = stmt.importClause.namedBindings;
+      if (named) {
+        if (ts.isNamespaceImport(named)) {
+          zodBindings.add(named.name.text);
+        } else if (ts.isNamedImports(named)) {
+          for (const spec of named.elements) {
+            zodBindings.add(spec.name.text);
+          }
+        }
+      }
+    } else if (
+      ts.isImportEqualsDeclaration(stmt) &&
+      ts.isExternalModuleReference(stmt.moduleReference)
+    ) {
+      const refExpr = unwrapExpression(stmt.moduleReference.expression);
+      if (ts.isStringLiteralLike(refExpr) && isZodPackage(refExpr.text)) {
+        zodBindings.add(stmt.name.text);
+      }
+    }
+  }
+
+  // Collect local variable aliases of zod bindings (handles declaration order before export check)
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const stmt of sourceFile.statements) {
+      if (!ts.isVariableStatement(stmt)) {
+        continue;
+      }
+      for (const decl of stmt.declarationList.declarations) {
+        if (
+          decl.initializer &&
+          (isZodExposureExpr(decl.initializer, zodBindings) ||
+            isZodModuleCallExpr(decl.initializer))
+        ) {
+          const beforeSize = zodBindings.size;
+          collectBindingIdentifiers(decl.name, zodBindings);
+          if (zodBindings.size > beforeSize) {
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  if (zodBindings.size === 0) {
+    return;
+  }
+
+  for (const stmt of sourceFile.statements) {
+    if (ts.isVariableStatement(stmt) && hasExportModifier(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (
+          decl.initializer &&
+          (isZodExposureExpr(decl.initializer, zodBindings) ||
+            isZodModuleCallExpr(decl.initializer))
+        ) {
+          violations.push({
+            file: relPath,
+            line: getLineNumber(sourceFile, decl),
+            rule: "FE_ARCH102",
+            role: roleDef.name,
+            message: `Re-exporting a local zod binding is forbidden in role "${roleDef.name}". Export domain schemas and inferred types instead.`,
+          });
+        }
+      }
+    } else if (
+      ts.isExportDeclaration(stmt) &&
+      !stmt.moduleSpecifier &&
+      stmt.exportClause &&
+      ts.isNamedExports(stmt.exportClause)
+    ) {
+      for (const spec of stmt.exportClause.elements) {
+        const localName = (spec.propertyName ?? spec.name).text;
+        if (zodBindings.has(localName)) {
+          violations.push({
+            file: relPath,
+            line: getLineNumber(sourceFile, spec),
+            rule: "FE_ARCH102",
+            role: roleDef.name,
+            message: `Re-exporting local zod import "${localName}" is forbidden in role "${roleDef.name}". Export domain schemas and inferred types instead.`,
+          });
+        }
+      }
+    } else if (ts.isExportAssignment(stmt)) {
+      if (isZodExposureExpr(stmt.expression, zodBindings) || isZodModuleCallExpr(stmt.expression)) {
+        violations.push({
+          file: relPath,
+          line: getLineNumber(sourceFile, stmt),
+          rule: "FE_ARCH102",
+          role: roleDef.name,
+          message: `Default-exporting a local zod binding is forbidden in role "${roleDef.name}". Export domain schemas and inferred types instead.`,
+        });
+      }
+    }
+  }
+}
+
+function checkModuleSpecifier(specifier, node, context, options = {}) {
   const { relPath, roleDef, sourceFile, violations } = context;
+  const { isTypeOnly = false, isExport = false } = options;
   const line = getLineNumber(sourceFile, node);
   const internalTarget = resolveInternalTarget(relPath, specifier);
 
-  if (roleDef.forbidZod && isZodPackage(specifier)) {
-    violations.push({
-      file: relPath,
-      line,
-      rule: "FE_ARCH102",
-      role: roleDef.name,
-      message: `Forbidden zod import "${specifier}" in role "${roleDef.name}". Schemas must live in app/core/schemas/*.schema.ts.`,
-    });
+  if (isZodPackage(specifier)) {
+    if (roleDef.zodPolicy === "forbid") {
+      violations.push({
+        file: relPath,
+        line,
+        rule: "FE_ARCH102",
+        role: roleDef.name,
+        message: `Forbidden zod import "${specifier}" in role "${roleDef.name}". Schemas must live in app/core/schemas/*.schema.ts.`,
+      });
+    } else if (roleDef.zodPolicy === "type_only") {
+      if (isExport) {
+        violations.push({
+          file: relPath,
+          line,
+          rule: "FE_ARCH102",
+          role: roleDef.name,
+          message: `Re-exporting zod ("${specifier}") is forbidden in role "${roleDef.name}".`,
+        });
+      } else if (!isTypeOnly) {
+        violations.push({
+          file: relPath,
+          line,
+          rule: "FE_ARCH102",
+          role: roleDef.name,
+          message: `Runtime zod import "${specifier}" is forbidden in role "${roleDef.name}". Use type-only "import type { z } from \\"zod\\"".`,
+        });
+      }
+    } else if (roleDef.zodPolicy === "schema_only" && isExport) {
+      violations.push({
+        file: relPath,
+        line,
+        rule: "FE_ARCH102",
+        role: roleDef.name,
+        message: `Re-exporting zod ("${specifier}") is forbidden in role "${roleDef.name}". Export domain schemas and inferred types instead.`,
+      });
+    }
   }
 
   if (roleDef.forbidReact && isReactOrRouterPackage(specifier)) {
@@ -782,6 +1094,7 @@ export function scanFile(filePath, relPath) {
   };
 
   checkBarrelStatements(sourceFile, context);
+  checkCoreSchemaZodReexports(sourceFile, context);
 
   const reportedFetchNodes = new Set();
   const scopeStack = [];
@@ -794,27 +1107,36 @@ export function scanFile(filePath, relPath) {
 
     try {
       if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
-        checkModuleSpecifier(node.moduleSpecifier.text, node, context);
+        checkModuleSpecifier(node.moduleSpecifier.text, node, context, {
+          isTypeOnly: isTypeOnlyImportDeclaration(node),
+        });
       } else if (
         ts.isImportEqualsDeclaration(node) &&
         ts.isExternalModuleReference(node.moduleReference)
       ) {
         const refExpr = unwrapExpression(node.moduleReference.expression);
         if (ts.isStringLiteralLike(refExpr)) {
-          checkModuleSpecifier(refExpr.text, node, context);
+          checkModuleSpecifier(refExpr.text, node, context, {
+            isTypeOnly: Boolean(node.isTypeOnly),
+          });
         }
       } else if (
         ts.isExportDeclaration(node) &&
         node.moduleSpecifier &&
         ts.isStringLiteralLike(node.moduleSpecifier)
       ) {
-        checkModuleSpecifier(node.moduleSpecifier.text, node, context);
+        checkModuleSpecifier(node.moduleSpecifier.text, node, context, {
+          isExport: true,
+          isTypeOnly: Boolean(node.isTypeOnly),
+        });
       } else if (
         ts.isImportTypeNode(node) &&
         ts.isLiteralTypeNode(node.argument) &&
         ts.isStringLiteralLike(node.argument.literal)
       ) {
-        checkModuleSpecifier(node.argument.literal.text, node, context);
+        checkModuleSpecifier(node.argument.literal.text, node, context, {
+          isTypeOnly: true,
+        });
       } else if (ts.isCallExpression(node)) {
         // Dynamic import("...")
         if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
@@ -865,7 +1187,7 @@ export function scanFile(filePath, relPath) {
         }
 
         // Inline z.<builder>(...) schema construction
-        if (roleDef.forbidZod && ts.isPropertyAccessExpression(callee)) {
+        if (roleDef.zodPolicy !== "schema_only" && ts.isPropertyAccessExpression(callee)) {
           const receiver = unwrapExpression(callee.expression);
           if (
             ts.isIdentifier(receiver) &&
@@ -945,8 +1267,10 @@ export function scanFile(filePath, relPath) {
   return violations;
 }
 
+const SOURCE_MODULE_EXTENSION_PATTERN = /\.(?:tsx|ts|mts|cts|jsx|js|mjs|cjs)$/;
+
 function isTsSourceFile(filePath) {
-  return filePath.endsWith(".ts") || filePath.endsWith(".tsx");
+  return SOURCE_MODULE_EXTENSION_PATTERN.test(filePath);
 }
 
 function collectSourceFiles(targetPath, rootDir, collected) {

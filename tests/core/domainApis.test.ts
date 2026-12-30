@@ -708,4 +708,22 @@ describe("domainApis PR #4 endpoints", () => {
       message: "HTTP 503",
     });
   });
+
+  it("omits X-Company-Slug on empty companySlug in httpRequestRaw and URI-encodes periodMonth in unlockPeriod", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("<html>ok</html>", { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await billingApi.fetchPrintableInvoiceHtml("tok-1", "", "inv-1");
+    expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
+      Authorization: "Bearer tok-1",
+    });
+
+    await accountingApi.unlockPeriod("tok-1", "2026/12?foo=bar");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/2026%2F12%3Ffoo%3Dbar`
+    );
+    expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("DELETE");
+  });
 });

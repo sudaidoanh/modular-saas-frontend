@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
 
 export class ApiError extends Error {
@@ -112,9 +112,8 @@ async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Pr
     headers.Authorization = `Bearer ${options.token}`;
   }
   const mode = detectBrowserHostMode();
-  const resolvedSlug =
-    options.companySlug || (mode.kind === "company" ? mode.slug : options.companySlug);
-  if (resolvedSlug !== undefined) {
+  const resolvedSlug = options.companySlug || (mode.kind === "company" ? mode.slug : undefined);
+  if (resolvedSlug) {
     headers["X-Company-Slug"] = resolvedSlug;
   }
 
