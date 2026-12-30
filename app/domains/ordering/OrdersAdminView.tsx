@@ -165,14 +165,16 @@ export function OrdersAdminView() {
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
             <tr>
-              <th className="px-4 py-3 font-medium">Order</th>
-              <th className="px-4 py-3 font-medium">Branch</th>
-              <th className="px-4 py-3 font-medium">Customer</th>
-              <th className="px-4 py-3 font-medium">Payment</th>
-              <th className="px-4 py-3 font-medium">Total</th>
-              <th className="px-4 py-3 font-medium">1% Fee</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              {canManage && <th className="px-4 py-3 text-right font-medium">Actions</th>}
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Order</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Branch</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Customer</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Payment</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Total</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">1% Fee</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Status</th>
+              {canManage && (
+                <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Actions</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
@@ -196,25 +198,25 @@ export function OrdersAdminView() {
                 return (
                   <Fragment key={o.id}>
                     <tr>
-                      <td className="px-4 py-3 font-mono font-semibold text-stone-900">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold text-stone-900">
                         {o.order_number}
                       </td>
-                      <td className="px-4 py-3 text-stone-700">{o.branch_name}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-stone-900">{o.customer_name}</div>
-                        <div className="text-stone-500">{o.customer_email}</div>
+                      <td className="px-3 py-2.5 text-stone-700">{o.branch_name}</td>
+                      <td className="max-w-[190px] px-3 py-2.5">
+                        <div className="truncate font-medium text-stone-900">{o.customer_name}</div>
+                        <div className="truncate text-stone-500">{o.customer_email}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <span
                           data-testid={`payment-status-${o.id}`}
-                          className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${paymentBadgeClass(
+                          className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${paymentBadgeClass(
                             o.payment_status
                           )}`}
                         >
                           {o.payment_status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-semibold">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-semibold">
                         <div>{formatMoney(o.total_cents, o.currency)}</div>
                         {refundedCents > 0 && (
                           <div
@@ -225,10 +227,10 @@ export function OrdersAdminView() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-teal-800">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-teal-800">
                         {formatMoney(o.commission_cents, o.currency)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <select
                           disabled={!canManage}
                           value={o.status}
@@ -243,16 +245,16 @@ export function OrdersAdminView() {
                         </select>
                       </td>
                       {canManage && (
-                        <td className="px-4 py-3 text-right">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right">
                           {canRefund && (
                             <button
                               type="button"
                               data-testid={`open-refund-${o.id}`}
                               disabled={isBusy}
                               onClick={() => openRefundPanel(o)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                             >
-                              <RotateCcw className="h-3 w-3" /> {t.refundBtn}
+                              <RotateCcw className="h-3 w-3 shrink-0" /> {t.refundBtn}
                             </button>
                           )}
                         </td>

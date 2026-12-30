@@ -1,11 +1,13 @@
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import { APP_ROUTES, STORAGE_KEYS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { PublicProductDetail } from "~/core/schemas";
+import type { PublicBlogDetail, PublicProductDetail } from "~/core/schemas";
+import { BlogDetailView } from "~/domains/storefront/BlogDetailView";
 import { ProductDetailView } from "~/domains/storefront/ProductDetailView";
 
-function makeDetail(imageUrl: string): PublicProductDetail {
+function makeDetail(imageUrl: string, stockQty = 10): PublicProductDetail {
   return {
     company: {
       id: "comp-1",
@@ -45,25 +47,59 @@ function makeDetail(imageUrl: string): PublicProductDetail {
       description: "Organic cotton tee",
       price_cents: 4900,
       currency: "USD",
-      stock_qty: 10,
+      stock_qty: stockQty,
       image_url: imageUrl,
       is_active: true,
     },
-    branch_stock: [{ branch_id: "b-1", branch_name: "Saigon HQ", city: "HCMC", stock_qty: 10 }],
+    branch_stock: [
+      { branch_id: "b-1", branch_name: "Saigon HQ", city: "HCMC", stock_qty: stockQty },
+    ],
   };
+}
+
+function makeBlogDetail(): PublicBlogDetail {
+  return {
+    company: makeDetail("").company,
+    ui_config: makeDetail("").ui_config,
+    post: {
+      id: "post-1",
+      slug: "autumn-launch",
+      title: "Autumn Collection Launch",
+      excerpt: "Seasonal release summary.",
+      content_md: "Full article body.",
+      seo_title: "Autumn Collection Launch",
+      seo_description: "Explore autumn collection.",
+      author_name: "Kuro Editorial",
+      is_published: true,
+      published_at: "2026-12-30T00:00:00Z",
+    },
+  };
+}
+
+function LocationProbe() {
+  const loc = useLocation();
+  return <div data-testid="navigated-location">{`${loc.pathname}${loc.search}`}</div>;
 }
 
 function renderProduct(detail: PublicProductDetail | null) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/products/KURO-TEE-01"]}>
       <LocaleProvider>
-        <ProductDetailView detail={detail} />
+        <Routes>
+          <Route path="/products/:sku" element={<ProductDetailView detail={detail} />} />
+          <Route path={APP_ROUTES.HOME} element={<LocationProbe />} />
+        </Routes>
       </LocaleProvider>
     </MemoryRouter>
   );
 }
 
-describe("ProductDetailView", () => {
+describe("ProductDetailView & BlogDetailView", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+  });
+
   it("renders product image when image_url starts with https:// or http://", () => {
     renderProduct(makeDetail("https://cdn.example.com/kuro-tee.jpg"));
     const img = screen.getByRole("img", { name: "Kuro Heavyweight Tee" });
@@ -73,5 +109,47 @@ describe("ProductDetailView", () => {
   it("omits img element when image_url uses a non-http(s) scheme", () => {
     renderProduct(makeDetail("javascript:alert(1)"));
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("stores pending cart item in sessionStorage and navigates to /?openCart=1 on Add to Cart", () => {
+    const { container } = renderProduct(makeDetail("https://cdn.example.com/kuro-tee.jpg", 10));
+    expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+
+    const addBtn = screen.getByRole("button", { name: /Add to Cart/i });
+    expect(addBtn).toBeEnabled();
+    fireEvent.click(addBtn);
+
+    expect(
+      JSON.parse(window.sessionStorage.getItem(STORAGE_KEYS.PENDING_CART_ITEM) || "{}")
+    ).toEqual({
+      product_id: "p-1",
+      sku: "KURO-TEE-01",
+      name: "Kuro Heavyweight Tee",
+      price_cents: 4900,
+    });
+    expect(window.sessionStorage.getItem(STORAGE_KEYS.PENDING_CART_SKU)).toBe("KURO-TEE-01");
+    expect(screen.getByTestId("navigated-location")).toHaveTextContent("/?openCart=1");
+  });
+
+  it("disables Add to Cart button when product is out of stock", () => {
+    renderProduct(makeDetail("https://cdn.example.com/kuro-tee.jpg", 0));
+    expect(screen.getByRole("button", { name: /Add to Cart/i })).toBeDisabled();
+  });
+
+  it("renders BlogDetailView without duplicate arrows or inline JSON-LD script", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <BlogDetailView detail={makeBlogDetail()} />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+    expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+    const backLinks = screen.getAllByRole("link", { name: /Company Portal/i });
+    expect(backLinks.length).toBeGreaterThan(0);
+    for (const link of backLinks) {
+      expect(link.textContent?.trim()).toBe("← Company Portal");
+      expect(link.querySelector("svg")).toBeNull();
+    }
   });
 });

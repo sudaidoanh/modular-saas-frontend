@@ -109,7 +109,7 @@ export function AuditLogsPanel({
                     <td className="px-4 py-3">
                       <code
                         title={metaJson}
-                        className="block max-w-xs truncate rounded bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-700"
+                        className="block max-w-[240px] truncate rounded bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-700"
                       >
                         {metaJson}
                       </code>

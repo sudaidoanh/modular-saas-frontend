@@ -160,16 +160,16 @@ export function CustomerPortalView() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
+      <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-stone-900">
+                <h1 className="truncate text-base font-bold tracking-tight text-stone-900">
                   {t.myPortalTitle}
                 </h1>
                 {companySlug && (
@@ -182,7 +182,7 @@ export function CustomerPortalView() {
               {customerToken && verifiedEmail ? (
                 <p
                   data-testid="verified-customer-email"
-                  className="font-mono text-xs text-teal-800"
+                  className="truncate font-mono text-xs text-teal-800"
                 >
                   {verifiedEmail}
                 </p>
@@ -192,11 +192,11 @@ export function CustomerPortalView() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher />
             <Link
               to={APP_ROUTES.HOME}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
             >
               {t.backToPortal}
             </Link>
@@ -206,7 +206,7 @@ export function CustomerPortalView() {
                   type="button"
                   onClick={handleRefresh}
                   disabled={loadingData}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`} />
                   {t.refresh}
@@ -214,7 +214,7 @@ export function CustomerPortalView() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   {t.myPortalSignOut}
@@ -225,7 +225,7 @@ export function CustomerPortalView() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {error && (
           <div
             role="alert"

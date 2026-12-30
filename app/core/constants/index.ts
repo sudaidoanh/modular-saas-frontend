@@ -90,6 +90,8 @@ export const STORAGE_KEYS = {
   AUTH_TOKEN: "msb_auth_token",
   LOCALE: "msb_locale",
   CUSTOMER_TOKEN_PREFIX: "msb_customer_token_",
+  PENDING_CART_ITEM: "modular_saas_pending_cart_item",
+  PENDING_CART_SKU: "modular_saas_pending_cart_sku",
 } as const;
 
 export const SUBDOMAINS = {
@@ -104,7 +106,9 @@ export const PERMISSIONS = {
   COMPANY_BILLING: "company:billing",
   BRANCHES_MANAGE: "branches:manage",
   TEAM_MANAGE: "team:manage",
+  CATALOG_READ: "catalog:read",
   CATALOG_WRITE: "catalog:write",
+  ORDERS_READ: "orders:read",
   ORDERS_MANAGE: "orders:manage",
   ACCOUNTING_READ: "accounting:read",
   ACCOUNTING_WRITE: "accounting:write",
@@ -152,6 +156,9 @@ export const OUTBOX_STATUSES = ["pending", "sent", "dead_lettered"] as const;
 
 export const PAGINATION = {
   DEFAULT_PAGE_SIZE: 20,
+  INVENTORY_PAGE_SIZE: 15,
+  STOREFRONT_PRODUCTS_PAGE_SIZE: 12,
+  STOREFRONT_BLOG_PAGE_SIZE: 6,
 } as const;
 
 export const INDUSTRY_OPTIONS = [
@@ -179,6 +186,11 @@ export const DEMO_ACCOUNTS = [
     email: "accountant@kuro.dev",
     roleKey: "roleAccountant",
     scopeKey: "scopeKuroAccountant",
+  },
+  {
+    email: "seller@kuro.dev",
+    roleKey: "roleSeller",
+    scopeKey: "scopeSeller",
   },
   {
     email: "owner@volt.dev",

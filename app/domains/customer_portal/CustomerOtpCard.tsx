@@ -32,7 +32,7 @@ export function CustomerOtpCard({
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
-      <section className="rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-7">
         <div className="mb-5 space-y-1">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-teal-800">
             <Mail className="h-3 w-3" /> Step 1 · OTP
@@ -107,7 +107,7 @@ export function CustomerOtpCard({
       </section>
 
       {otpSent && (
-        <section className="rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-7">
           <div className="mb-4 space-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-stone-700">
               <KeyRound className="h-3 w-3" /> Step 2 · 6-Digit Code

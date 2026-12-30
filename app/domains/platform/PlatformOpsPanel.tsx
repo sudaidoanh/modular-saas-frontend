@@ -26,12 +26,12 @@ export function PlatformOpsPanel({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-stone-200 text-stone-500">
               <tr>
-                <th className="py-2 pr-4">Invoice</th>
-                <th className="py-2 pr-4">Company</th>
-                <th className="py-2 pr-4">Month / Due</th>
-                <th className="py-2 pr-4">Net Sales</th>
-                <th className="py-2 pr-4">1% Due</th>
-                <th className="py-2">Status</th>
+                <th className="py-2 pr-4">{t.invoiceColNumber}</th>
+                <th className="py-2 pr-4">{t.invoiceColCompany}</th>
+                <th className="py-2 pr-4">{t.invoiceColMonthDue}</th>
+                <th className="py-2 pr-4">{t.invoiceColNetSales}</th>
+                <th className="py-2 pr-4">{t.invoiceColCommissionDue}</th>
+                <th className="py-2">{t.invoiceColStatus}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
@@ -40,7 +40,7 @@ export function PlatformOpsPanel({
                   <td className="py-2.5 pr-4 font-mono font-semibold">{inv.invoice_number}</td>
                   <td className="py-2.5 pr-4">{inv.company_name || inv.company_slug}</td>
                   <td className="py-2.5 pr-4 font-mono">
-                    {inv.billing_month} (due {inv.due_date})
+                    {inv.billing_month} ({t.invoiceDueLabel} {inv.due_date})
                   </td>
                   <td className="py-2.5 pr-4">{formatMoney(inv.net_sales_cents)}</td>
                   <td className="py-2.5 pr-4 font-semibold text-teal-800">

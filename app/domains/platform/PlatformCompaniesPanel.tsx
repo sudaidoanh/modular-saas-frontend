@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import { APP_ROUTES, INDUSTRY_OPTIONS } from "~/core/constants";
+import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PlatformOverview } from "~/core/schemas";
 import { companyPortalUrl, formatMoney } from "~/core/tenant/tenantHost";
@@ -69,7 +69,9 @@ export function PlatformCompaniesPanel({
                   </span>
                 </p>
                 <p className="font-mono text-[11px] text-stone-500">
-                  {c.slug}.localhost · {c.schema_name} · max {c.max_branches} branches
+                  {c.slug}
+                  {SUBDOMAINS.LOCALHOST_SUFFIX} · {c.schema_name} · {t.maxBranchesLabel}:{" "}
+                  {c.max_branches}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -77,7 +79,7 @@ export function PlatformCompaniesPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => onToggleCompanyStatus(c.id, c.name, c.status)}
-                  className={`rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${
+                  className={`whitespace-nowrap rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${
                     c.status === "active"
                       ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                       : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
@@ -87,15 +89,15 @@ export function PlatformCompaniesPanel({
                 </button>
                 <a
                   href={companyPortalUrl(c.slug, APP_ROUTES.HOME, token)}
-                  className="rounded border border-stone-300 px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50"
+                  className="whitespace-nowrap rounded border border-stone-300 px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50"
                 >
-                  Portal
+                  {t.platformPortalLink}
                 </a>
                 <a
                   href={companyPortalUrl(c.slug, APP_ROUTES.ADMIN, token)}
-                  className="rounded bg-stone-900 px-2.5 py-1 font-medium text-white"
+                  className="whitespace-nowrap rounded bg-stone-900 px-2.5 py-1 font-medium text-white"
                 >
-                  Admin
+                  {t.platformAdminLink}
                 </a>
               </div>
             </div>
@@ -162,7 +164,8 @@ export function PlatformCompaniesPanel({
               >
                 {overview.plans.map((p) => (
                   <option key={p.code} value={p.code}>
-                    {p.name} ({formatMoney(p.monthly_price_cents)}/mo)
+                    {p.name} ({formatMoney(p.monthly_price_cents)}
+                    {t.perMonthSuffix})
                   </option>
                 ))}
               </select>

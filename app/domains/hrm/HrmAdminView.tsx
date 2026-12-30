@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import { Lock } from "lucide-react";
+import { Lock, ShieldAlert } from "lucide-react";
 import { hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
@@ -16,6 +16,7 @@ export function HrmAdminView() {
   const { t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const isUnlocked = dashboard.company.enabled_modules.includes(MODULE_KEYS.HRM);
+  const canRead = dashboard.actor.permissions.includes(PERMISSIONS.HRM_READ);
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.HRM_WRITE);
 
   const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
@@ -43,18 +44,19 @@ export function HrmAdminView() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    if (!token || !isUnlocked) return;
+    if (!token || !isUnlocked || !canRead) return;
     const [emps, runs] = await Promise.all([
       hrmApi.listEmployees(token),
       hrmApi.listPayrollRuns(token),
     ]);
     setEmployees(emps);
     setPayrollRuns(runs);
-  }, [token, isUnlocked]);
+  }, [token, isUnlocked, canRead]);
 
   useEffect(() => {
+    if (!isUnlocked || !canRead) return;
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [load]);
+  }, [isUnlocked, canRead, load]);
 
   if (!isUnlocked) {
     return (
@@ -68,6 +70,28 @@ export function HrmAdminView() {
         >
           {t.billingUpgradeBtn}
         </Link>
+      </div>
+    );
+  }
+
+  if (!canRead) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{t.hrmTitle}</h1>
+          <p className="text-xs text-stone-500">{t.hrmSubtitle}</p>
+        </div>
+        <div
+          data-testid="hrm-permission-denied"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p>
+            {t.permissionRequiredPrefix}{" "}
+            <span className="font-mono font-semibold">{PERMISSIONS.HRM_READ}</span>{" "}
+            {t.hrmPermissionRequiredSuffix}
+          </p>
+        </div>
       </div>
     );
   }
