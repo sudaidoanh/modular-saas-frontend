@@ -1,5 +1,6 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "./testUtils";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { useNotificationSocket } from "~/core/realtime/useNotificationSocket";
 import {
@@ -272,7 +273,8 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
     fireEvent.click(bellBtn);
     const popover = screen.getByTestId("notification-popover");
     expect(popover).toBeInTheDocument();
-    expect(popover.className).toContain("fixed inset-x-4");
+    expect(popover.className).not.toContain("fixed");
+    expect(popover.style.maxWidth).toBe("calc(100vw - 2rem)");
     expect(popover).toHaveTextContent("Live");
     expect(popover).toHaveTextContent("Company Provisioned");
     expect(popover).toHaveTextContent("company.provisioned");

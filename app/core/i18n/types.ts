@@ -657,4 +657,11 @@ export interface TranslationDictionary {
   ticketCategorySecurity: string;
   platformChatTitle: string;
   platformChatSubtitle: string;
+  themeSwitchToDark: string;
+  themeSwitchToLight: string;
+  validationInvalidEmail: string;
+  validationPasswordRequired: string;
+  emailLabel: string;
+  passwordLabel: string;
+  switchLanguageLabel: string;
 }

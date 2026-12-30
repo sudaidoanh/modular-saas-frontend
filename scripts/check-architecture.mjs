@@ -169,6 +169,17 @@ const ROLE_DEFINITIONS = [
     barrel: null,
   },
   {
+    name: "core_theme",
+    pattern: /^app\/core\/theme\/[^/]+\.ts$/,
+    maxLines: 120,
+    forbidFetch: true,
+    zodPolicy: "forbid",
+    forbidReact: true,
+    forbidHttpClientRule: "FE_ARCH501",
+    forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes", "core_api"] }],
+    barrel: null,
+  },
+  {
     name: "core_support",
     pattern: /^app\/core\/(auth\/AuthContext\.tsx|seo\/buildMeta\.ts|tenant\/tenantHost\.ts)$/,
     maxLines: 180,

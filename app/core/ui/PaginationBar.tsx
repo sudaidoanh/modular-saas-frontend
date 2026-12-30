@@ -1,3 +1,4 @@
+import { Button, Group, NativeSelect, Paper, Text } from "@mantine/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PAGINATION_LIMITS } from "../constants";
 import { useLocale } from "../i18n/LocaleContext";
@@ -30,63 +31,88 @@ export function PaginationBar({
     : [...pageSizeOptions, safePageSize].sort((a, b) => a - b);
 
   return (
-    <nav
+    <Paper
+      withBorder
+      radius="md"
+      px="md"
+      py="xs"
+      component="nav"
       aria-label="Pagination"
       data-testid="pagination-bar"
-      className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600 shadow-xs sm:flex-row sm:items-center sm:justify-between"
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <span data-testid="pagination-total" className="font-medium text-stone-700">
-          {t.paginationTotal}: <strong className="font-semibold text-stone-900">{total}</strong>
-        </span>
+      <Group justify="space-between" gap="sm" wrap="wrap">
+        <Group gap="md" wrap="wrap">
+          <Text size="xs" fw={500} c="dimmed" data-testid="pagination-total">
+            {t.paginationTotal}:{" "}
+            <Text component="strong" span fw={700} c="var(--mantine-color-text)">
+              {total}
+            </Text>
+          </Text>
 
-        {onPageSizeChange && (
-          <label className="inline-flex items-center gap-1.5 text-stone-600">
-            <span>{t.paginationPerPage}</span>
-            <select
-              aria-label={t.paginationPerPage}
-              value={safePageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-medium text-stone-800 focus:border-teal-600 focus:outline-none"
-            >
-              {resolvedOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+          {onPageSizeChange && (
+            <Group gap="xs" wrap="nowrap">
+              <Text component="span" size="xs" c="dimmed">
+                {t.paginationPerPage}
+              </Text>
+              <NativeSelect
+                size="xs"
+                aria-label={t.paginationPerPage}
+                value={String(safePageSize)}
+                data={resolvedOptions.map((size) => String(size))}
+                onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
+                w={72}
+                rightSectionWidth={24}
+                styles={{
+                  wrapper: { position: "relative" },
+                  input: { paddingRight: 26, appearance: "none" },
+                  section: {
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    pointerEvents: "none",
+                  },
+                }}
+              />
+            </Group>
+          )}
+        </Group>
 
-      <div className="flex items-center justify-between gap-2 sm:justify-end">
-        <button
-          type="button"
-          disabled={currentPage <= 1}
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          {t.paginationPrev}
-        </button>
+        <Group gap={6} wrap="wrap" justify="center">
+          <Button
+            type="button"
+            variant="default"
+            size="xs"
+            disabled={currentPage <= 1}
+            leftSection={<ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          >
+            {t.paginationPrev}
+          </Button>
 
-        <span
-          data-testid="pagination-page-indicator"
-          className="min-w-[84px] text-center font-mono text-xs font-semibold text-stone-800"
-        >
-          {t.paginationPage} {currentPage} / {totalPages}
-        </span>
+          <Text
+            size="xs"
+            fw={600}
+            ff="monospace"
+            ta="center"
+            miw={68}
+            data-testid="pagination-page-indicator"
+          >
+            {t.paginationPage} {currentPage} / {totalPages}
+          </Text>
 
-        <button
-          type="button"
-          disabled={currentPage >= totalPages}
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {t.paginationNext}
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
-    </nav>
+          <Button
+            type="button"
+            variant="default"
+            size="xs"
+            disabled={currentPage >= totalPages}
+            rightSection={<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+          >
+            {t.paginationNext}
+          </Button>
+        </Group>
+      </Group>
+    </Paper>
   );
 }

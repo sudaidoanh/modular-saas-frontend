@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Badge, Notification, Stack, Text } from "@mantine/core";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { NotificationEvent, NotificationSeverity } from "~/core/schemas";
 
@@ -7,18 +7,11 @@ export interface LiveToastStackProps {
   onDismiss: (id: string) => void;
 }
 
-function severityCardClass(severity: NotificationSeverity): string {
-  if (severity === "success") return "border-emerald-300 bg-emerald-50/95 text-emerald-950";
-  if (severity === "warning") return "border-amber-300 bg-amber-50/95 text-amber-950";
-  if (severity === "error") return "border-red-300 bg-red-50/95 text-red-950";
-  return "border-sky-300 bg-white/95 text-stone-900";
-}
-
-function severityAccentBar(severity: NotificationSeverity): string {
-  if (severity === "success") return "bg-emerald-500";
-  if (severity === "warning") return "bg-amber-500";
-  if (severity === "error") return "bg-red-500";
-  return "bg-sky-500";
+function severityColor(severity: NotificationSeverity): string {
+  if (severity === "success") return "teal";
+  if (severity === "warning") return "yellow";
+  if (severity === "error") return "red";
+  return "blue";
 }
 
 export function LiveToastStack({ toasts, onDismiss }: LiveToastStackProps) {
@@ -32,36 +25,26 @@ export function LiveToastStack({ toasts, onDismiss }: LiveToastStackProps) {
       className="fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
       {toasts.map((toast) => (
-        <div
+        <Notification
           key={toast.id}
           data-testid={`live-toast-${toast.id}`}
           role="status"
-          className={`flex items-start gap-2.5 rounded-xl border p-3 shadow-lg backdrop-blur-xs ${severityCardClass(
-            toast.severity
-          )}`}
+          withBorder
+          radius="md"
+          color={severityColor(toast.severity)}
+          title={toast.title}
+          onClose={() => onDismiss(toast.id)}
+          closeButtonProps={{ "aria-label": t.notificationsDismiss }}
         >
-          <span
-            aria-hidden="true"
-            className={`mt-0.5 w-1 shrink-0 self-stretch rounded-full ${severityAccentBar(
-              toast.severity
-            )}`}
-          />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-semibold">{toast.title}</p>
-            <p className="text-[11px] leading-snug opacity-85">{toast.message}</p>
-            <span className="inline-block rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px]">
+          <Stack gap={4}>
+            <Text size="xs" c="dimmed" lh={1.4}>
+              {toast.message}
+            </Text>
+            <Badge size="xs" variant="light" color="gray" ff="monospace" w="fit-content">
               {toast.event_type}
-            </span>
-          </div>
-          <button
-            type="button"
-            aria-label={t.notificationsDismiss}
-            onClick={() => onDismiss(toast.id)}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-70 hover:bg-black/5 hover:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+            </Badge>
+          </Stack>
+        </Notification>
       ))}
     </div>
   );

@@ -1,3 +1,4 @@
+import { Alert, Button, Group, Text } from "@mantine/core";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useLocale } from "../i18n/LocaleContext";
 
@@ -15,34 +16,36 @@ export function StaleVersionBanner({
   const { t } = useLocale();
 
   return (
-    <div
+    <Alert
       role="alert"
       data-testid="stale-version-banner"
-      className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+      color="yellow"
+      variant="light"
+      radius="md"
+      icon={<AlertTriangle className="h-4 w-4" aria-hidden="true" />}
+      title={t.staleVersionTitle}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 ring-1 ring-amber-300">
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-semibold text-amber-950">{t.staleVersionTitle}</p>
-          <p className="text-xs leading-relaxed text-amber-900">
-            {message || t.staleVersionMessage}
-          </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        disabled={reloading}
-        onClick={() => void onReload()}
-        className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-400 bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
-      >
-        <RefreshCw
-          className={`h-3.5 w-3.5 shrink-0 ${reloading ? "animate-spin" : ""}`}
-          aria-hidden="true"
-        />
-        {t.reloadLatest}
-      </button>
-    </div>
+      <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+        <Text size="xs" lh={1.5} style={{ flex: 1, minWidth: 200 }}>
+          {message || t.staleVersionMessage}
+        </Text>
+        <Button
+          type="button"
+          color="yellow"
+          size="xs"
+          loading={reloading}
+          disabled={reloading}
+          leftSection={
+            <RefreshCw
+              className={`h-3.5 w-3.5 shrink-0 ${reloading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+          }
+          onClick={() => void onReload()}
+        >
+          {t.reloadLatest}
+        </Button>
+      </Group>
+    </Alert>
   );
 }

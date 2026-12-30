@@ -711,4 +711,11 @@ export const vi: TranslationDictionary = {
   ticketCategorySecurity: "Bảo mật",
   platformChatTitle: "Chat Nội bộ Đội ngũ Platform",
   platformChatSubtitle: "Kênh phối hợp riêng giữa Quản trị viên Platform và Kỹ sư Vận hành.",
+  themeSwitchToDark: "Chuyển sang giao diện tối",
+  themeSwitchToLight: "Chuyển sang giao diện sáng",
+  validationInvalidEmail: "Địa chỉ email không hợp lệ",
+  validationPasswordRequired: "Vui lòng nhập mật khẩu",
+  emailLabel: "Email",
+  passwordLabel: "Mật khẩu",
+  switchLanguageLabel: "Chuyển ngôn ngữ",
 };

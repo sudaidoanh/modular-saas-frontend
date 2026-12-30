@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { DemoRoleButtons } from "~/domains/identity/DemoRoleButtons";

@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
+import {
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Center,
+  Drawer,
+  Group,
+  Loader,
+  Paper,
+  Stack,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { Menu, ShieldAlert } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -18,6 +33,7 @@ import type { DashboardResponse, NotificationEvent } from "~/core/schemas";
 import { hubUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LiveToastStack } from "~/core/ui/LiveToastStack";
 import { NotificationBell } from "~/core/ui/NotificationBell";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 import { LoginView } from "~/domains/identity/LoginView";
 import { AdminSidebarContent, type AdminSidebarItem } from "./AdminSidebarContent";
 import { RetentionCountdownBanner } from "./RetentionCountdownBanner";
@@ -54,13 +70,64 @@ function canViewSidebarItem(
   actorPermissions: Set<string>,
   isTempMaintenance: boolean
 ): boolean {
-  if (isTempMaintenance) {
-    return MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS.has(itemId);
-  }
+  if (isTempMaintenance) return MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS.has(itemId);
   if (itemId === "dashboard" || itemId === "messages" || itemId === "team") return true;
   const requiredAny = SIDEBAR_PERMISSION_GATE[itemId];
   if (!requiredAny || requiredAny.length === 0) return true;
   return requiredAny.some((perm) => actorPermissions.has(perm));
+}
+
+function buildSidebarItems(
+  baseItems: AdminSidebarItem[],
+  actorPermissions: Set<string>,
+  labels: Record<"team" | "inventory" | "audit" | "messages" | "maintenance", string>
+): AdminSidebarItem[] {
+  const items = baseItems.filter((i) => i.enabled);
+  const ensure = (
+    id: string,
+    label: string,
+    path: string,
+    anchor?: [string, string],
+    prepend = false
+  ) => {
+    if (items.some((i) => i.id === id || i.path === path)) return;
+    const item: AdminSidebarItem = { id, label, path, enabled: true };
+    const idx = anchor ? items.findIndex((i) => i.id === anchor[0] || i.path === anchor[1]) : -1;
+    if (idx >= 0) items.splice(idx + 1, 0, item);
+    else if (prepend) items.unshift(item);
+    else items.push(item);
+  };
+
+  ensure("team", labels.team, APP_ROUTES.ADMIN_TEAM, ["branches", APP_ROUTES.ADMIN_BRANCHES], true);
+  ensure("inventory", labels.inventory, APP_ROUTES.ADMIN_INVENTORY, [
+    "catalog",
+    APP_ROUTES.ADMIN_CATALOG,
+  ]);
+  if (actorPermissions.has(PERMISSIONS.ISOLATION_INSPECT)) {
+    ensure("audit", labels.audit, APP_ROUTES.ADMIN_AUDIT, [
+      "isolation",
+      APP_ROUTES.ADMIN_ISOLATION,
+    ]);
+  }
+  ensure("messages", labels.messages, PHASE4C_ROUTES.ADMIN_MESSAGES);
+  if (
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE)
+  ) {
+    ensure("maintenance", labels.maintenance, PHASE4C_ROUTES.ADMIN_MAINTENANCE);
+  }
+  return items;
+}
+
+function ShellLoader() {
+  return (
+    <Center p="xl">
+      <Loader size="sm" />
+      <Text size="sm" c="dimmed" ml="sm">
+        Loading...
+      </Text>
+    </Center>
+  );
 }
 
 export function AdminShellView() {
@@ -109,71 +176,74 @@ export function AdminShellView() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
-  if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
+  if (loading) return <ShellLoader />;
   if (!token || !user) return <LoginView redirectTo={location.pathname} />;
   if (isPlatformUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10">
-        <div
+      <Center mih="100vh" px="md" py="xl">
+        <Paper
+          withBorder
+          shadow="sm"
+          radius="lg"
+          p="xl"
+          maw={520}
+          w="100%"
           data-testid="platform-tenant-isolation-block"
-          className="w-full max-w-lg space-y-4 rounded-2xl border border-red-200 bg-white p-6 shadow-xs"
+          style={{ borderColor: "var(--mantine-color-red-4)" }}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-base font-bold text-stone-900">{t.realmIsolationTitle}</h1>
-              <p className="font-mono text-xs text-red-700">{user.email} (realm=platform)</p>
-            </div>
-          </div>
-          <p className="text-xs leading-relaxed text-stone-600">
-            {t.realmIsolationPlatformBlockedDesc}
-          </p>
-          <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
-            {t.realmIsolationSignOutHint}
-          </p>
-          <div className="flex items-center justify-between pt-1">
-            <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
-            >
-              {t.signOut}
-            </button>
-          </div>
-        </div>
-      </div>
+          <Stack gap="md">
+            <Group align="flex-start" wrap="nowrap">
+              <ThemeIcon color="red" variant="light" size="xl" radius="md">
+                <ShieldAlert className="h-5 w-5" />
+              </ThemeIcon>
+              <Stack gap={2}>
+                <Title order={1} size="h5">
+                  {t.realmIsolationTitle}
+                </Title>
+                <Text size="xs" c="red" ff="monospace">
+                  {user.email} (realm=platform)
+                </Text>
+              </Stack>
+            </Group>
+            <Text size="xs" c="dimmed" lh={1.6}>
+              {t.realmIsolationPlatformBlockedDesc}
+            </Text>
+            <Paper withBorder radius="md" p="xs">
+              <Text size="xs" c="dimmed">
+                {t.realmIsolationSignOutHint}
+              </Text>
+            </Paper>
+            <Group justify="space-between" pt="xs">
+              <Group gap="xs">
+                <ThemeToggle />
+                <LanguageSwitcher />
+              </Group>
+              <Button size="xs" color="red" onClick={logout}>
+                {t.signOut}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
+      </Center>
     );
   }
   if (error) {
     return (
-      <div className="mx-auto max-w-lg p-10">
-        <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-6">
-          <p className="text-sm font-semibold text-amber-950">{error}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-lg bg-stone-900 px-3 py-2 text-xs font-medium text-white"
-            >
+      <Center p="xl">
+        <Alert color="yellow" variant="light" radius="md" maw={520} w="100%" title={error}>
+          <Group gap="xs" mt="sm">
+            <Button size="xs" onClick={logout}>
               {t.signOut}
-            </button>
-            <a
-              href={hubUrl(APP_ROUTES.HOME)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium"
-            >
+            </Button>
+            <Button component="a" href={hubUrl(APP_ROUTES.HOME)} variant="default" size="xs">
               {t.platformHub}
-            </a>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </Group>
+        </Alert>
+      </Center>
     );
   }
-  if (!dashboard || dashboardToken !== token) {
-    return <div className="p-8 text-sm text-stone-500">Loading...</div>;
-  }
+  if (!dashboard || dashboardToken !== token) return <ShellLoader />;
 
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
@@ -181,119 +251,47 @@ export function AdminShellView() {
   const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
   const enabledModules = new Set(dashboard.company.enabled_modules);
   const actorPermissions = new Set(dashboard.actor.permissions);
-  const sidebarItems: AdminSidebarItem[] = ui.sidebar_items.filter((i) => i.enabled);
-
-  const hasTeamItem = sidebarItems.some((i) => i.id === "team" || i.path === APP_ROUTES.ADMIN_TEAM);
-  if (!hasTeamItem) {
-    const teamItem: AdminSidebarItem = {
-      id: "team",
-      label: t.sidebarTeam,
-      path: APP_ROUTES.ADMIN_TEAM,
-      enabled: true,
-    };
-    const branchesIdx = sidebarItems.findIndex(
-      (i) => i.id === "branches" || i.path === APP_ROUTES.ADMIN_BRANCHES
-    );
-    if (branchesIdx >= 0) {
-      sidebarItems.splice(branchesIdx + 1, 0, teamItem);
-    } else {
-      sidebarItems.unshift(teamItem);
-    }
-  }
-
-  const hasInventoryItem = sidebarItems.some(
-    (i) => i.id === "inventory" || i.path === APP_ROUTES.ADMIN_INVENTORY
-  );
-  if (!hasInventoryItem) {
-    const inventoryItem: AdminSidebarItem = {
-      id: "inventory",
-      label: t.sidebarInventory,
-      path: APP_ROUTES.ADMIN_INVENTORY,
-      enabled: true,
-    };
-    const catalogIdx = sidebarItems.findIndex(
-      (i) => i.id === "catalog" || i.path === APP_ROUTES.ADMIN_CATALOG
-    );
-    if (catalogIdx >= 0) {
-      sidebarItems.splice(catalogIdx + 1, 0, inventoryItem);
-    } else {
-      sidebarItems.push(inventoryItem);
-    }
-  }
-
-  const hasAuditItem = sidebarItems.some(
-    (i) => i.id === "audit" || i.path === APP_ROUTES.ADMIN_AUDIT
-  );
-  if (actorPermissions.has(PERMISSIONS.ISOLATION_INSPECT) && !hasAuditItem) {
-    const auditItem: AdminSidebarItem = {
-      id: "audit",
-      label: t.sidebarAudit,
-      path: APP_ROUTES.ADMIN_AUDIT,
-      enabled: true,
-    };
-    const isolationIdx = sidebarItems.findIndex(
-      (i) => i.id === "isolation" || i.path === APP_ROUTES.ADMIN_ISOLATION
-    );
-    if (isolationIdx >= 0) {
-      sidebarItems.splice(isolationIdx + 1, 0, auditItem);
-    } else {
-      sidebarItems.push(auditItem);
-    }
-  }
-
-  const hasMessagesItem = sidebarItems.some(
-    (i) => i.id === "messages" || i.path === PHASE4C_ROUTES.ADMIN_MESSAGES
-  );
-  if (!hasMessagesItem) {
-    sidebarItems.push({
-      id: "messages",
-      label: t.sidebarMessages,
-      path: PHASE4C_ROUTES.ADMIN_MESSAGES,
-      enabled: true,
-    });
-  }
-
-  const hasMaintenanceItem = sidebarItems.some(
-    (i) => i.id === "maintenance" || i.path === PHASE4C_ROUTES.ADMIN_MAINTENANCE
-  );
-  const canSeeMaintenance =
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE);
-  if (canSeeMaintenance && !hasMaintenanceItem) {
-    sidebarItems.push({
-      id: "maintenance",
-      label: t.sidebarMaintenance,
-      path: PHASE4C_ROUTES.ADMIN_MAINTENANCE,
-      enabled: true,
-    });
-  }
+  const sidebarItems = buildSidebarItems(ui.sidebar_items, actorPermissions, {
+    team: t.sidebarTeam,
+    inventory: t.sidebarInventory,
+    audit: t.sidebarAudit,
+    messages: t.sidebarMessages,
+    maintenance: t.sidebarMaintenance,
+  });
 
   const isTempMaintenance = Boolean(
     dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
   );
-
   const visibleSidebarItems = sidebarItems.filter((item) =>
     canViewSidebarItem(item.id, actorPermissions, isTempMaintenance)
   );
-
   const scopedBranchName = dashboard.actor.branch_scope_id
     ? (dashboard.branches.find((b) => b.id === dashboard.actor.branch_scope_id)?.name ??
       dashboard.actor.branch_scope_id)
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900 lg:flex-row">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-stone-200 bg-white px-4 py-3 lg:hidden">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <button
+    <Box className="flex min-h-screen flex-col lg:flex-row">
+      <Box
+        component="header"
+        className="sticky top-0 z-30 flex items-center justify-between gap-2 px-4 py-2.5 lg:hidden"
+        style={{
+          backgroundColor: "var(--mantine-color-body)",
+          borderBottom: "1px solid var(--mantine-color-default-border)",
+        }}
+      >
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <ActionIcon
             type="button"
+            variant="default"
+            size="md"
+            radius="md"
             onClick={() => setMobileNavOpen(true)}
             aria-label={t.mobileToggleNav}
             aria-expanded={mobileNavOpen}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-100"
           >
-            <Menu className="h-4 w-4" />
-          </button>
+            <Menu className="h-4 w-4" aria-hidden="true" />
+          </ActionIcon>
           {safeLogoUrl ? (
             <img
               src={safeLogoUrl}
@@ -308,44 +306,46 @@ export function AdminShellView() {
               style={{ backgroundColor: accent }}
             />
           )}
-          <span
-            data-testid="admin-mobile-header-brand"
-            className="truncate text-sm font-bold text-stone-900"
-          >
+          <Text size="sm" fw={700} truncate data-testid="admin-mobile-header-brand">
             {displayBrandName}
-          </span>
-        </div>
-        <LanguageSwitcher />
-      </header>
+          </Text>
+        </Group>
+        <Group gap="xs" wrap="nowrap">
+          <ThemeToggle />
+          <LanguageSwitcher />
+        </Group>
+      </Box>
 
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-40 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          data-testid="admin-mobile-drawer"
-        >
-          <div
-            className="fixed inset-0 bg-stone-950/40"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
+      <Drawer
+        opened={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        size={288}
+        padding={0}
+        withCloseButton={false}
+        aria-label={t.mobileToggleNav}
+        styles={{ body: { height: "100%" } }}
+      >
+        <div data-testid="admin-mobile-drawer" className="flex h-full flex-col">
+          <AdminSidebarContent
+            dashboard={dashboard}
+            accent={accent}
+            sidebarItems={visibleSidebarItems}
+            enabledModules={enabledModules}
+            scopedBranchName={scopedBranchName}
+            onLogout={logout}
+            onNavigate={() => setMobileNavOpen(false)}
+            onClose={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-stone-200 bg-white shadow-xl">
-            <AdminSidebarContent
-              dashboard={dashboard}
-              accent={accent}
-              sidebarItems={visibleSidebarItems}
-              enabledModules={enabledModules}
-              scopedBranchName={scopedBranchName}
-              onLogout={logout}
-              onNavigate={() => setMobileNavOpen(false)}
-              onClose={() => setMobileNavOpen(false)}
-            />
-          </aside>
         </div>
-      )}
+      </Drawer>
 
-      <aside className="hidden border-r border-stone-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-68 lg:shrink-0 lg:flex-col">
+      <aside
+        className="hidden border-r lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-72 lg:shrink-0 lg:flex-col"
+        style={{
+          backgroundColor: "var(--mantine-color-body)",
+          borderColor: "var(--mantine-color-default-border)",
+        }}
+      >
         <AdminSidebarContent
           dashboard={dashboard}
           accent={accent}
@@ -358,7 +358,11 @@ export function AdminShellView() {
 
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-3 flex items-center justify-end gap-2">
+          <Group justify="flex-end" gap="xs" mb="sm">
+            <div className="hidden items-center gap-2 lg:inline-flex">
+              <LanguageSwitcher />
+              <ThemeToggle />
+            </div>
             <NotificationBell
               connected={notifSocket.connected}
               notifications={notifSocket.notifications}
@@ -366,7 +370,7 @@ export function AdminShellView() {
               onMarkAllRead={notifSocket.markAllRead}
               canMarkAllRead={!isTempMaintenance}
             />
-          </div>
+          </Group>
           {(dashboard.retention_notices?.length ?? 0) > 0 && (
             <RetentionCountdownBanner notices={dashboard.retention_notices ?? []} />
           )}
@@ -382,6 +386,6 @@ export function AdminShellView() {
         </div>
       </main>
       <LiveToastStack toasts={notifSocket.toasts} onDismiss={notifSocket.dismissToast} />
-    </div>
+    </Box>
   );
 }

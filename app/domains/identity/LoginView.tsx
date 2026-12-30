@@ -1,30 +1,44 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import {
+  Alert,
+  Anchor,
+  Button,
+  Center,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
 import { Lock } from "lucide-react";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, DEMO_ACCOUNTS, DEMO_PASSWORD } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import { detectBrowserHostMode, hubUrl, type HostMode } from "~/core/tenant/tenantHost";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 import { DemoRoleButtons } from "./DemoRoleButtons";
 
 function formatHostLabel(mode: HostMode | null): string {
   if (!mode) return "";
   if (mode.kind === "company") return `${mode.slug}.localhost`;
-  if (mode.kind === "platform") return "platform.localhost";
-  return "localhost";
+  return mode.kind === "platform" ? "platform.localhost" : "localhost";
 }
 
 function defaultEmailForHost(mode: HostMode): string {
-  if (mode.kind === "platform") return DEMO_ACCOUNTS[0].email;
-  if (mode.kind === "company") {
-    const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
-    const matched = DEMO_ACCOUNTS.find(
-      (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
-    );
-    return matched ? matched.email : DEMO_ACCOUNTS[1].email;
-  }
-  return DEMO_ACCOUNTS[0].email;
+  if (mode.kind !== "company") return DEMO_ACCOUNTS[0].email;
+  const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
+  const matched = DEMO_ACCOUNTS.find(
+    (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
+  );
+  return matched ? matched.email : DEMO_ACCOUNTS[1].email;
 }
 
 export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: string }) {
@@ -33,15 +47,27 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
   const navigate = useNavigate();
   const [hostMode, setHostMode] = useState<HostMode | null>(null);
   const [backHref, setBackHref] = useState<string>(APP_ROUTES.HOME);
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>(DEMO_PASSWORD);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const form = useForm({
+    mode: "controlled",
+    initialValues: { email: "", password: DEMO_PASSWORD },
+    validate: {
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : tRef.current.validationInvalidEmail),
+      password: (v) => (v.trim().length > 0 ? null : tRef.current.validationPasswordRequired),
+    },
+  });
+
+  const setFieldValueRef = useRef(form.setFieldValue);
+  setFieldValueRef.current = form.setFieldValue;
 
   useEffect(() => {
     const detected = detectBrowserHostMode();
     setHostMode(detected);
-    setEmail(defaultEmailForHost(detected));
+    setFieldValueRef.current("email", defaultEmailForHost(detected));
     setBackHref(hubUrl());
   }, []);
 
@@ -58,84 +84,71 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
     }
   }
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    submit(email, password);
-  }
-
-  const hostLabel = formatHostLabel(hostMode);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10">
-      <div className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white">
-              <Lock className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold text-stone-900">{t.signIn}</h1>
-              <p className="min-h-4 truncate font-mono text-xs text-stone-500">{hostLabel}</p>
-            </div>
-          </div>
-          <LanguageSwitcher />
-        </div>
+    <Center mih="100vh" px="md" py="xl">
+      <Container size="xs" w="100%" p={0}>
+        <Paper withBorder shadow="sm" radius="lg" p="xl">
+          <Group justify="space-between" align="center" gap="sm" wrap="nowrap">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+              <ThemeIcon size="xl" radius="md" color="teal">
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              </ThemeIcon>
+              <div style={{ minWidth: 0 }}>
+                <Title order={1} size="h4" style={{ whiteSpace: "nowrap" }}>
+                  {t.signIn}
+                </Title>
+                <Text size="xs" c="dimmed" ff="monospace" truncate mih={16}>
+                  {formatHostLabel(hostMode)}
+                </Text>
+              </div>
+            </Group>
+            <Group gap="xs" wrap="nowrap">
+              <ThemeToggle />
+              <LanguageSwitcher />
+            </Group>
+          </Group>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
-          </div>
-        )}
+          {error && (
+            <Alert color="red" variant="light" radius="md" mt="md">
+              {error}
+            </Alert>
+          )}
 
-        <form onSubmit={onSubmit} className="mt-5 space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            {t.signIn}
-          </button>
-        </form>
+          <form onSubmit={form.onSubmit((v) => submit(v.email, v.password))} noValidate>
+            <Stack gap="sm" mt="lg">
+              <TextInput
+                label={t.emailLabel}
+                type="email"
+                required
+                {...form.getInputProps("email")}
+              />
+              <PasswordInput label={t.passwordLabel} required {...form.getInputProps("password")} />
+              <Button type="submit" fullWidth loading={submitting} mt="xs">
+                {t.signIn}
+              </Button>
+            </Stack>
+          </form>
 
-        {hostMode !== null && (
-          <div className="mt-6 border-t border-stone-100 pt-5">
-            <DemoRoleButtons
-              hostMode={hostMode}
-              onSelect={(selectedEmail) => {
-                setEmail(selectedEmail);
-                setPassword(DEMO_PASSWORD);
-                submit(selectedEmail, DEMO_PASSWORD);
-              }}
-            />
-          </div>
-        )}
+          {hostMode !== null && (
+            <>
+              <Divider my="lg" />
+              <DemoRoleButtons
+                hostMode={hostMode}
+                onSelect={(selectedEmail) => {
+                  form.setValues({ email: selectedEmail, password: DEMO_PASSWORD });
+                  void submit(selectedEmail, DEMO_PASSWORD);
+                }}
+              />
+            </>
+          )}
 
-        <div className="mt-5 text-center">
-          <a href={backHref} className="text-xs text-stone-500 underline hover:text-stone-900">
-            {t.backToHub}
-          </a>
-        </div>
-      </div>
-    </div>
+          <Center mt="lg">
+            <Anchor href={backHref} size="xs" c="dimmed">
+              {t.backToHub}
+            </Anchor>
+          </Center>
+        </Paper>
+      </Container>
+    </Center>
   );
 }
