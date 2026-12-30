@@ -18,6 +18,7 @@ import {
   Store,
   UserCog,
   Users,
+  Warehouse,
 } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -39,6 +40,7 @@ const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
   team: <UserCog className="h-4 w-4" />,
   billing: <Receipt className="h-4 w-4" />,
   catalog: <Package className="h-4 w-4" />,
+  inventory: <Warehouse className="h-4 w-4" />,
   orders: <ShoppingCart className="h-4 w-4" />,
   accounting: <Scale className="h-4 w-4" />,
   hrm: <Users className="h-4 w-4" />,
@@ -51,6 +53,7 @@ const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
 
 const SIDEBAR_MODULE_GATE: Record<string, string> = {
   catalog: MODULE_KEYS.COMMERCE,
+  inventory: MODULE_KEYS.COMMERCE,
   orders: MODULE_KEYS.COMMERCE,
   accounting: MODULE_KEYS.ACCOUNTING,
   hrm: MODULE_KEYS.HRM,
@@ -129,6 +132,25 @@ export function AdminShellView() {
       sidebarItems.splice(branchesIdx + 1, 0, teamItem);
     } else {
       sidebarItems.unshift(teamItem);
+    }
+  }
+  const hasInventoryItem = sidebarItems.some(
+    (i) => i.id === "inventory" || i.path === APP_ROUTES.ADMIN_INVENTORY
+  );
+  if (enabledModules.has(MODULE_KEYS.COMMERCE) && !hasInventoryItem) {
+    const inventoryItem = {
+      id: "inventory",
+      label: t.inventoryTitle,
+      path: APP_ROUTES.ADMIN_INVENTORY,
+      enabled: true,
+    };
+    const catalogIdx = sidebarItems.findIndex(
+      (i) => i.id === "catalog" || i.path === APP_ROUTES.ADMIN_CATALOG
+    );
+    if (catalogIdx >= 0) {
+      sidebarItems.splice(catalogIdx + 1, 0, inventoryItem);
+    } else {
+      sidebarItems.push(inventoryItem);
     }
   }
   const scopedBranchName = dashboard.actor.branch_scope_id

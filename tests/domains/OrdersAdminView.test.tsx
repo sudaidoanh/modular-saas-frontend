@@ -8,7 +8,7 @@ import { OrdersAdminView } from "~/domains/ordering/OrdersAdminView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
-const mockListOrders = vi.fn();
+const mockListOrdersPaged = vi.fn();
 const mockUpdateOrderStatus = vi.fn();
 const mockRefundOrder = vi.fn();
 
@@ -26,7 +26,7 @@ vi.mock("react-router", async () => {
 
 vi.mock("~/core/api/domainApis", () => ({
   commerceApi: {
-    listOrders: (...args: unknown[]) => mockListOrders(...args),
+    listOrdersPaged: (...args: unknown[]) => mockListOrdersPaged(...args),
     updateOrderStatus: (...args: unknown[]) => mockUpdateOrderStatus(...args),
     refundOrder: (...args: unknown[]) => mockRefundOrder(...args),
   },
@@ -193,7 +193,10 @@ describe("OrdersAdminView", () => {
       dashboard: BASE_DASHBOARD,
       reloadDashboard: mockReloadDashboard,
     });
-    mockListOrders.mockResolvedValue(SAMPLE_ORDERS);
+    mockListOrdersPaged.mockResolvedValue({
+      items: SAMPLE_ORDERS,
+      total: SAMPLE_ORDERS.length,
+    });
     mockUpdateOrderStatus.mockResolvedValue({ status: "updated" });
     mockRefundOrder.mockResolvedValue({ id: "ref-1", status: "partially_refunded" });
   });
@@ -274,7 +277,7 @@ describe("OrdersAdminView", () => {
     });
 
     await waitFor(() => {
-      expect(mockListOrders).toHaveBeenCalledTimes(2);
+      expect(mockListOrdersPaged).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
 
@@ -320,5 +323,59 @@ describe("OrdersAdminView", () => {
 
     expect(await screen.findByText(/Refund amount must be between/i)).toBeInTheDocument();
     expect(mockRefundOrder).not.toHaveBeenCalled();
+  });
+
+  it("supports search query, status filter, and Prev/Next pagination via listOrdersPaged", async () => {
+    mockListOrdersPaged.mockResolvedValue({
+      items: SAMPLE_ORDERS,
+      total: 45,
+    });
+
+    renderView();
+
+    expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
+    expect(mockListOrdersPaged).toHaveBeenCalledWith("test-jwt-token", {
+      q: undefined,
+      status: undefined,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(screen.getByTestId("orders-pagination-summary")).toHaveTextContent("45");
+    expect(screen.getByTestId("orders-pagination-prev")).toBeDisabled();
+    expect(screen.getByTestId("orders-pagination-next")).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId("orders-pagination-next"));
+    await waitFor(() => {
+      expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
+        q: undefined,
+        status: undefined,
+        page: 2,
+        pageSize: 20,
+      });
+    });
+
+    fireEvent.change(screen.getByTestId("orders-search"), {
+      target: { value: "alice" },
+    });
+    await waitFor(() => {
+      expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
+        q: "alice",
+        status: undefined,
+        page: 1,
+        pageSize: 20,
+      });
+    });
+
+    fireEvent.change(screen.getByTestId("orders-status-filter"), {
+      target: { value: "paid" },
+    });
+    await waitFor(() => {
+      expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
+        q: "alice",
+        status: "paid",
+        page: 1,
+        pageSize: 20,
+      });
+    });
   });
 });

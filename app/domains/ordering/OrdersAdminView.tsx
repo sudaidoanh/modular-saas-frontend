@@ -1,9 +1,9 @@
 import React, { Fragment, useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { ORDER_STATUSES, PERMISSIONS } from "~/core/constants";
+import { ORDER_STATUSES, PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Order } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
@@ -23,6 +23,10 @@ export function OrdersAdminView() {
   const canManage = dashboard.actor.permissions.includes(PERMISSIONS.ORDERS_MANAGE);
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [total, setTotal] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refundingOrderId, setRefundingOrderId] = useState<string | null>(null);
@@ -33,8 +37,15 @@ export function OrdersAdminView() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    setOrders(await commerceApi.listOrders(token));
-  }, [token]);
+    const result = await commerceApi.listOrdersPaged(token, {
+      q: searchQuery.trim() || undefined,
+      status: statusFilter || undefined,
+      page,
+      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+    });
+    setOrders(result.items);
+    setTotal(result.total);
+  }, [token, searchQuery, statusFilter, page]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -96,10 +107,47 @@ export function OrdersAdminView() {
   }
 
   const colCount = canManage ? 8 : 7;
+  const totalPages = Math.max(1, Math.ceil(total / PAGINATION.DEFAULT_PAGE_SIZE));
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-stone-900">{t.ordersTitle}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-stone-900">{t.ordersTitle}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+            <input
+              type="search"
+              data-testid="orders-search"
+              aria-label={t.searchPlaceholder}
+              placeholder={t.searchPlaceholder}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-56 rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder:text-stone-400"
+            />
+          </div>
+          <select
+            data-testid="orders-status-filter"
+            aria-label={t.allStatuses}
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
+          >
+            <option value="">{t.allStatuses}</option>
+            {ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {notice && (
         <div
           data-testid="orders-notice"
@@ -300,6 +348,31 @@ export function OrdersAdminView() {
             )}
           </tbody>
         </table>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
+          <span data-testid="orders-pagination-summary" className="font-mono text-[11px]">
+            {t.paginationTotal}: {total} · {page} / {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="orders-pagination-prev"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+            >
+              {t.paginationPrev}
+            </button>
+            <button
+              type="button"
+              data-testid="orders-pagination-next"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+            >
+              {t.paginationNext}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

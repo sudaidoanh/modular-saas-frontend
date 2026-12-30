@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PERMISSIONS } from "~/core/constants";
+import { PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category, Product } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
@@ -29,6 +29,9 @@ export function CatalogAdminView() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [catName, setCatName] = useState("");
   const [catSlug, setCatSlug] = useState("");
@@ -50,19 +53,36 @@ export function CatalogAdminView() {
   });
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const loadCategories = useCallback(async () => {
     if (!token) return;
-    const [cats, prods] = await Promise.all([
-      commerceApi.listCategories(token),
-      commerceApi.listProducts(token),
-    ]);
-    setCategories(cats);
-    setProducts(prods);
+    setCategories(await commerceApi.listCategories(token));
   }, [token]);
 
+  const loadProducts = useCallback(async () => {
+    if (!token) return;
+    const result = await commerceApi.listProductsPaged(token, {
+      q: searchQuery.trim() || undefined,
+      page,
+      pageSize: PAGINATION.DEFAULT_PAGE_SIZE,
+    });
+    setProducts(result.items);
+    setTotalProducts(result.total);
+  }, [token, searchQuery, page]);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    await Promise.all([loadCategories(), loadProducts()]);
+  }, [token, loadCategories, loadProducts]);
+
   useEffect(() => {
-    load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
-  }, [load]);
+    loadCategories().catch((e: unknown) =>
+      setError(e instanceof Error ? e.message : "Load failed")
+    );
+  }, [loadCategories]);
+
+  useEffect(() => {
+    loadProducts().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
+  }, [loadProducts]);
 
   async function addCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -309,9 +329,26 @@ export function CatalogAdminView() {
         </div>
 
         <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-7">
-          <h2 className="text-sm font-semibold text-stone-900">
-            {t.productsHeading} ({products.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-stone-900">
+              {t.productsHeading} ({totalProducts})
+            </h2>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+              <input
+                type="search"
+                data-testid="catalog-products-search"
+                aria-label={t.searchPlaceholder}
+                placeholder={t.searchPlaceholder}
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                className="w-52 rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder:text-stone-400"
+              />
+            </div>
+          </div>
           {canWrite && (
             <form
               onSubmit={addProduct}
@@ -494,6 +531,41 @@ export function CatalogAdminView() {
                 </div>
               );
             })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs text-stone-600">
+            <span data-testid="catalog-pagination-summary" className="font-mono text-[11px]">
+              {t.paginationTotal}: {totalProducts} · {page} /{" "}
+              {Math.max(1, Math.ceil(totalProducts / PAGINATION.DEFAULT_PAGE_SIZE))}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="catalog-pagination-prev"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+              >
+                {t.paginationPrev}
+              </button>
+              <button
+                type="button"
+                data-testid="catalog-pagination-next"
+                disabled={
+                  page >= Math.max(1, Math.ceil(totalProducts / PAGINATION.DEFAULT_PAGE_SIZE))
+                }
+                onClick={() =>
+                  setPage((p) =>
+                    Math.min(
+                      Math.max(1, Math.ceil(totalProducts / PAGINATION.DEFAULT_PAGE_SIZE)),
+                      p + 1
+                    )
+                  )
+                }
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+              >
+                {t.paginationNext}
+              </button>
+            </div>
           </div>
         </div>
       </div>

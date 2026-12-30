@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export function getApiBase(): string {
   if (typeof window === "undefined") {
     return process.env.INTERNAL_API_BASE || process.env.VITE_API_BASE || "http://127.0.0.1:8000";
@@ -14,7 +24,11 @@ export interface ApiRequestOptions<T> extends RequestInit {
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
 }
 
-export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
+/** Execute an HTTP request and return both parsed data and response headers. */
+export async function httpRequestWithResponse<T>(
+  path: string,
+  options: ApiRequestOptions<T> = {}
+): Promise<{ data: T; headers: Headers }> {
   const { token, companySlug, schema, headers: rawHeaders, ...rest } = options;
   const headers = new Headers(rawHeaders || {});
 
@@ -37,7 +51,7 @@ export async function httpRequest<T>(path: string, options: ApiRequestOptions<T>
   });
 
   if (res.status === 204) {
-    return undefined as T;
+    return { data: undefined as T, headers: res.headers };
   }
 
   const contentType = res.headers.get("content-type") || "";
@@ -47,8 +61,14 @@ export async function httpRequest<T>(path: string, options: ApiRequestOptions<T>
       typeof raw === "object" && raw && "detail" in raw
         ? String((raw as { detail: unknown }).detail)
         : `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw new ApiError(msg, res.status);
   }
 
-  return schema ? schema.parse(raw) : (raw as T);
+  const data = schema ? schema.parse(raw) : (raw as T);
+  return { data, headers: res.headers };
+}
+
+export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
+  const { data } = await httpRequestWithResponse(path, options);
+  return data;
 }

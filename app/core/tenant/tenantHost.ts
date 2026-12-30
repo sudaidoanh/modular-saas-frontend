@@ -56,6 +56,37 @@ export function companyPortalUrl(slug: string, path = "/", token: string | null 
   return appendHandoff(`${protocol}//${slug}${SUBDOMAINS.LOCALHOST_SUFFIX}${port}${path}`, token);
 }
 
+function stripControlChars(value: string): string {
+  let cleaned = "";
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code >= 0x20 && code !== 0x7f) {
+      cleaned += value[i];
+    }
+  }
+  return cleaned;
+}
+
+export function resolveRequestOrigin(request: Request): string {
+  const url = new URL(request.url);
+  const rawProto = request.headers.get("x-forwarded-proto");
+  const candidateProto = rawProto
+    ? stripControlChars(rawProto.split(",")[0]).trim().replace(/:+$/, "").toLowerCase()
+    : "";
+  const fallbackProto = url.protocol.replace(/:+$/, "").toLowerCase();
+  const safeProto =
+    candidateProto === "http" || candidateProto === "https"
+      ? candidateProto
+      : fallbackProto === "https"
+        ? "https"
+        : "http";
+
+  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const candidateHost = rawHost ? stripControlChars(rawHost.split(",")[0]).trim() : "";
+  const safeHost = candidateHost && !/[\s/@\\]/.test(candidateHost) ? candidateHost : url.host;
+  return `${safeProto}://${safeHost}`;
+}
+
 export function formatMoney(cents: number, currency = "USD", locale = "en-US"): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",

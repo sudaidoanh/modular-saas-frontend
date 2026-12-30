@@ -3,10 +3,15 @@ import { API_ENDPOINTS } from "../constants";
 import {
   AccountingPeriodLockSchema,
   BlogPostSchema,
+  BranchInventorySchema,
   BranchSchema,
   CategorySchema,
   CommissionInvoiceSchema,
   CompanyBillingSchema,
+  CustomerOrderSchema,
+  CustomerOtpRequestResponseSchema,
+  CustomerOtpVerifyResponseSchema,
+  CustomerUnlockedLookupSchema,
   DashboardResponseSchema,
   DirectoryResponseSchema,
   EmployeeSchema,
@@ -21,19 +26,51 @@ import {
   PlatformOverviewSchema,
   PortalBundleSchema,
   ProductSchema,
+  PublicBlogDetailSchema,
+  PublicProductDetailSchema,
+  SitemapDataSchema,
+  StockTransferSchema,
   TeamMemberSchema,
   TrialBalanceSchema,
   UserInfoSchema,
   WorkspaceUiConfigSchema,
 } from "../schemas";
-import { getApiBase, httpRequest } from "./httpClient";
+import { getApiBase, httpRequest, httpRequestWithResponse } from "./httpClient";
+
+function buildQueryString(query: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  return search.toString() ? `?${search.toString()}` : "";
+}
 
 function buildAccountingQuery(params?: { branchId?: string; dateFrom?: string; dateTo?: string }) {
-  const search = new URLSearchParams();
-  if (params?.branchId) search.set("branch_id", params.branchId);
-  if (params?.dateFrom) search.set("date_from", params.dateFrom);
-  if (params?.dateTo) search.set("date_to", params.dateTo);
-  return search.toString() ? `?${search.toString()}` : "";
+  return buildQueryString({
+    branch_id: params?.branchId,
+    date_from: params?.dateFrom,
+    date_to: params?.dateTo,
+  });
+}
+
+async function fetchPagedList<T>(
+  endpoint: string,
+  token: string,
+  query: Record<string, string | number | undefined>,
+  itemSchema: z.ZodType<T, z.ZodTypeDef, unknown>
+): Promise<{ items: T[]; total: number }> {
+  const qs = buildQueryString(query);
+  const { data: items, headers } = await httpRequestWithResponse(`${endpoint}${qs}`, {
+    token,
+    schema: z.array(itemSchema),
+  });
+  const totalHeader = headers.get("X-Total-Count");
+  const parsedTotal =
+    totalHeader !== null && totalHeader.trim() !== "" ? Number(totalHeader) : Number.NaN;
+  const total = Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : items.length;
+  return { items, total };
 }
 
 export const authApi = {
@@ -242,6 +279,21 @@ export const commerceApi = {
     httpRequest(`${API_ENDPOINTS.ADMIN_CATEGORIES}/${id}`, { method: "DELETE", token }),
   listProducts: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_PRODUCTS, { token, schema: z.array(ProductSchema) }),
+  listProductsPaged: (
+    token: string,
+    params?: { q?: string; branchId?: string; page?: number; pageSize?: number }
+  ) =>
+    fetchPagedList(
+      API_ENDPOINTS.ADMIN_PRODUCTS,
+      token,
+      {
+        q: params?.q,
+        branch_id: params?.branchId,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      ProductSchema
+    ),
   createProduct: (token: string, payload: Record<string, unknown>) =>
     httpRequest(API_ENDPOINTS.ADMIN_PRODUCTS, {
       method: "POST",
@@ -271,6 +323,22 @@ export const commerceApi = {
     }>(API_ENDPOINTS.STOREFRONT_ORDERS, { method: "POST", body: JSON.stringify(payload) }),
   listOrders: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_ORDERS, { token, schema: z.array(OrderSchema) }),
+  listOrdersPaged: (
+    token: string,
+    params?: { q?: string; status?: string; branchId?: string; page?: number; pageSize?: number }
+  ) =>
+    fetchPagedList(
+      API_ENDPOINTS.ADMIN_ORDERS,
+      token,
+      {
+        q: params?.q,
+        status: params?.status,
+        branch_id: params?.branchId,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      OrderSchema
+    ),
   updateOrderStatus: (token: string, orderId: string, status: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_ORDERS}/${orderId}/status`, {
       method: "PATCH",
@@ -480,4 +548,98 @@ export const isolationApi = {
     httpRequest(API_ENDPOINTS.ADMIN_DASHBOARD, { token, schema: DashboardResponseSchema }),
   proof: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_ISOLATION_PROOF, { token, schema: IsolationProofSchema }),
+};
+
+export const inventoryApi = {
+  list: (token: string, params?: { branchId?: string; productId?: string; q?: string }) => {
+    const qs = buildQueryString({
+      branch_id: params?.branchId,
+      product_id: params?.productId,
+      q: params?.q,
+    });
+    return httpRequest(`${API_ENDPOINTS.ADMIN_INVENTORY}${qs}`, {
+      token,
+      schema: z.array(BranchInventorySchema),
+    });
+  },
+  upsertStock: (
+    token: string,
+    payload: { branch_id: string; product_id: string; stock_qty: number }
+  ) =>
+    httpRequest(API_ENDPOINTS.ADMIN_INVENTORY, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(payload),
+      schema: BranchInventorySchema,
+    }),
+  listTransfers: (token: string, branchId?: string) => {
+    const qs = buildQueryString({ branch_id: branchId });
+    return httpRequest(`${API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS}${qs}`, {
+      token,
+      schema: z.array(StockTransferSchema),
+    });
+  },
+  transfer: (
+    token: string,
+    payload: {
+      product_id: string;
+      from_branch_id: string;
+      to_branch_id: string;
+      quantity: number;
+      notes?: string;
+    }
+  ) =>
+    httpRequest(API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+      schema: StockTransferSchema,
+    }),
+};
+
+export const publicSeoApi = {
+  getProduct: (sku: string, companySlug?: string) =>
+    httpRequest(`${API_ENDPOINTS.PUBLIC_PRODUCTS}/${encodeURIComponent(sku)}`, {
+      companySlug,
+      schema: PublicProductDetailSchema,
+    }),
+  getBlogPost: (slug: string, companySlug?: string) =>
+    httpRequest(`${API_ENDPOINTS.PUBLIC_BLOG}/${encodeURIComponent(slug)}`, {
+      companySlug,
+      schema: PublicBlogDetailSchema,
+    }),
+  getSitemapData: (companySlug?: string) =>
+    httpRequest(API_ENDPOINTS.PUBLIC_SITEMAP_DATA, {
+      companySlug,
+      schema: SitemapDataSchema,
+    }),
+};
+
+export const customerPortalApi = {
+  requestCode: (email: string, companySlug?: string) =>
+    httpRequest(API_ENDPOINTS.CUSTOMER_REQUEST_CODE, {
+      method: "POST",
+      companySlug,
+      body: JSON.stringify({ email }),
+      schema: CustomerOtpRequestResponseSchema,
+    }),
+  verifyCode: (email: string, code: string, companySlug?: string) =>
+    httpRequest(API_ENDPOINTS.CUSTOMER_VERIFY, {
+      method: "POST",
+      companySlug,
+      body: JSON.stringify({ email, code }),
+      schema: CustomerOtpVerifyResponseSchema,
+    }),
+  listOrders: (customerToken: string, companySlug?: string) =>
+    httpRequest(API_ENDPOINTS.CUSTOMER_ORDERS, {
+      token: customerToken,
+      companySlug,
+      schema: z.array(CustomerOrderSchema),
+    }),
+  listLookups: (customerToken: string, companySlug?: string) =>
+    httpRequest(API_ENDPOINTS.CUSTOMER_LOOKUPS, {
+      token: customerToken,
+      companySlug,
+      schema: z.array(CustomerUnlockedLookupSchema),
+    }),
 };

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
+  ArrowRight,
   BookOpen,
   Building2,
   Check,
@@ -10,6 +11,7 @@ import {
   Settings,
   ShoppingBag,
   Sparkles,
+  UserCheck,
   X,
 } from "lucide-react";
 import { commerceApi, lookupApi, paymentsApi, portalApi } from "~/core/api/domainApis";
@@ -183,6 +185,12 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
               {t.switchCompany}
             </a>
             <Link
+              to={APP_ROUTES.MY_PORTAL}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              <UserCheck className="h-3.5 w-3.5" /> {t.myPortalLink}
+            </Link>
+            <Link
               to={APP_ROUTES.ADMIN}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
             >
@@ -305,13 +313,30 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-2 text-base font-semibold text-stone-900">{p.name}</h3>
+                    <h3 className="mt-2 text-base font-semibold text-stone-900">
+                      <Link
+                        to={`${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(p.sku)}`}
+                        className="hover:underline"
+                      >
+                        {p.name}
+                      </Link>
+                    </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{p.description}</p>
                     {p.branch_name && (
                       <p className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] text-stone-500">
                         <Building2 className="h-3 w-3" /> {p.branch_name}
                       </p>
                     )}
+                    <div className="mt-3">
+                      <Link
+                        to={`${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(p.sku)}`}
+                        className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                        style={{ color: accent }}
+                      >
+                        {t.viewDetailsBtn}
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
 
                   <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-4">
@@ -411,13 +436,32 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
               {bundle.blog_posts.map((post) => (
                 <article
                   key={post.id}
-                  className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+                  className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
                 >
-                  <p className="font-mono text-[11px] text-stone-500">
-                    /{post.slug} · {post.author_name}
-                  </p>
-                  <h3 className="mt-1.5 text-base font-semibold text-stone-900">{post.title}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-stone-600">{post.excerpt}</p>
+                  <div>
+                    <p className="font-mono text-[11px] text-stone-500">
+                      /{post.slug} · {post.author_name}
+                    </p>
+                    <h3 className="mt-1.5 text-base font-semibold text-stone-900">
+                      <Link
+                        to={`${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`}
+                        className="hover:underline"
+                      >
+                        {post.title}
+                      </Link>
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-stone-600">{post.excerpt}</p>
+                  </div>
+                  <div className="mt-4 border-t border-stone-100 pt-3">
+                    <Link
+                      to={`${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                      style={{ color: accent }}
+                    >
+                      {t.readArticleBtn}
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
                 </article>
               ))}
             </div>
