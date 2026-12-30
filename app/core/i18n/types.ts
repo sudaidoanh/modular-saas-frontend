@@ -875,7 +875,12 @@ export interface TranslationDictionary {
   navOptionCustomUrl: string;
   navPathLabel: string;
   navWillReturn404: string;
+  navDraftPageWarning: string;
+  navUnsafeUrlWarning: string;
   navCreatePageBtn: string;
+  customPageSlugReservedError: string;
+  customPageSlugInvalidError: string;
+  customPageSlugDuplicateError: string;
   customPageNotFoundTitle: string;
   customPageNotFoundDesc: string;
   customPageNoBranches: string;

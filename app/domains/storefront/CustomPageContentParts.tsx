@@ -53,7 +53,7 @@ export function SafeCtaButton({
       </Button>
     );
   }
-  const external = trimmedHref.startsWith("http");
+  const external = /^https?:\/\//i.test(trimmedHref);
   return (
     <Button
       component="a"

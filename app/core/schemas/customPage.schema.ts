@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CUSTOM_PAGE_SECTION_TYPES } from "../constants";
+import { CUSTOM_PAGE_SECTION_TYPES, RESERVED_PAGE_SLUGS } from "../constants";
 
 export const CUSTOM_PAGE_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -31,7 +31,10 @@ export type CustomPageSection = z.infer<typeof CustomPageSectionSchema>;
 
 export const CustomPageSchema = z.object({
   id: z.string(),
-  slug: z.string().regex(CUSTOM_PAGE_SLUG_REGEX),
+  slug: z
+    .string()
+    .regex(CUSTOM_PAGE_SLUG_REGEX)
+    .refine((s) => !RESERVED_PAGE_SLUGS.has(s), { message: "Reserved page slug" }),
   title: z.string(),
   title_vi: z.string().optional(),
   subtitle: z.string().optional(),

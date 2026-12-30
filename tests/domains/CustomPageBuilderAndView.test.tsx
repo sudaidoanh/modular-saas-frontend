@@ -5,9 +5,20 @@ import { renderWithMantine as render } from "../testUtils";
 import { ApiError } from "~/core/api/httpClient";
 import { APP_ROUTES, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { DashboardResponse, PublicCustomPage, SitemapData } from "~/core/schemas";
+import {
+  CustomPageSchema,
+  type DashboardResponse,
+  type PublicCustomPage,
+  type SitemapData,
+} from "~/core/schemas";
 import { buildCustomPageSeoMeta } from "~/core/seo/buildMeta";
 import { LayoutBuilderView } from "~/domains/layout_builder/LayoutBuilderView";
+import {
+  ensureUniqueSlug,
+  inspectNavTarget,
+  isKnownStorefrontPath,
+  isReservedPageSlug,
+} from "~/domains/layout_builder/validators";
 import { CustomPageView } from "~/domains/storefront/CustomPageView";
 import { loader as customPageLoader, meta as customPageMeta } from "~/routes/pages.$slug";
 import { buildSitemapXml } from "~/routes/sitemap[.]xml";
@@ -518,5 +529,111 @@ describe("Custom Pages CMS Builder, Smart Navigation Picker & SSR /pages/:slug",
     const xml = buildSitemapXml("https://kuro-group.localhost", sitemapData);
     expect(xml).toContain("<loc>https://kuro-group.localhost/pages/our-story</loc>");
     expect(xml).toContain("<lastmod>2026-12-30T10:00:00Z</lastmod>");
+  });
+
+  it("enforces RESERVED_PAGE_SLUGS parity, -page suffixing, inline validation, and blocks saving reserved slugs", async () => {
+    expect(isReservedPageSlug("admin")).toBe(true);
+    expect(isReservedPageSlug("catalog")).toBe(true);
+    expect(isReservedPageSlug("about-us")).toBe(false);
+
+    expect(ensureUniqueSlug("admin", [])).toBe("admin-page");
+    expect(ensureUniqueSlug("catalog", [])).toBe("catalog-page");
+    expect(
+      CustomPageSchema.safeParse({
+        id: "p1",
+        slug: "admin",
+        title: "Admin",
+        published: true,
+        sections: [],
+      }).success
+    ).toBe(false);
+
+    render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <LayoutBuilderView />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /New Custom Page/i }));
+    const slugInput = screen.getByLabelText("URL Slug");
+    fireEvent.change(slugInput, { target: { value: "admin" } });
+
+    expect(
+      screen.getByText("This slug is reserved by the platform. Choose another slug.")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Configuration" }));
+    expect(mockUpdateLayout).not.toHaveBeenCalled();
+  });
+
+  it("validates built-in paths (/admin, /products/SKU-1), flags draft custom pages and unsafe protocols", () => {
+    const pages = [
+      { ...SAMPLE_CUSTOM_PAGE_RESPONSE.page, slug: "published-page", published: true },
+      { ...SAMPLE_CUSTOM_PAGE_RESPONSE.page, id: "p-draft", slug: "draft-page", published: false },
+    ];
+
+    expect(isKnownStorefrontPath("/admin", pages)).toBe(true);
+    expect(isKnownStorefrontPath("/products/SKU-1", pages)).toBe(true);
+    expect(isKnownStorefrontPath("/blog/autumn-launch", pages)).toBe(true);
+    expect(isKnownStorefrontPath("/pages/published-page", pages)).toBe(true);
+
+    expect(isKnownStorefrontPath("/pages/draft-page", pages)).toBe(false);
+    expect(inspectNavTarget("/pages/draft-page", pages)).toBe("draft_page");
+
+    expect(isKnownStorefrontPath("javascript:alert(1)", pages)).toBe(false);
+    expect(inspectNavTarget("javascript:alert(1)", pages)).toBe("unsafe_url");
+    expect(inspectNavTarget("data:text/html,hi", pages)).toBe("unsafe_url");
+
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        ui_config: {
+          ...BASE_DASHBOARD.ui_config,
+          header_menu: [
+            { label: "Draft", href: "/pages/draft-page" },
+            { label: "Bad", href: "javascript:alert(1)" },
+          ],
+          custom_pages: pages,
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <LayoutBuilderView />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("nav-draft-warning")).toHaveTextContent(/Unpublished draft/i);
+    expect(screen.getByTestId("nav-unsafe-warning")).toHaveTextContent(/Unsafe URL protocol/i);
+    expect(screen.getAllByRole("option", { name: /\(Draft\)/i }).length).toBeGreaterThan(0);
+  });
+
+  it("buildCustomPageSeoMeta in VI prefers title_vi over English seo_title and uses localized brand_name", () => {
+    const detail: PublicCustomPage = {
+      ...SAMPLE_CUSTOM_PAGE_RESPONSE,
+      ui_config: {
+        ...SAMPLE_CUSTOM_PAGE_RESPONSE.ui_config,
+        translations: { vi: { brand_name: "Tập đoàn Kuro" } },
+      },
+      page: {
+        ...SAMPLE_CUSTOM_PAGE_RESPONSE.page,
+        seo_title: "English SEO Title",
+        seo_title_vi: "",
+        title_vi: "Tiêu đề Tiếng Việt",
+        seo_description: "English SEO Description",
+        seo_description_vi: "",
+        subtitle_vi: "Phụ đề Tiếng Việt",
+      },
+    };
+
+    const metaVi = buildCustomPageSeoMeta(detail, "vi");
+    expect(metaVi).toContainEqual({ title: "Tiêu đề Tiếng Việt — Tập đoàn Kuro" });
+    expect(metaVi).toContainEqual({ name: "description", content: "Phụ đề Tiếng Việt" });
   });
 });

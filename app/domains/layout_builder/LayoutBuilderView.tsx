@@ -22,7 +22,12 @@ import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { LayoutBrandingPanel } from "./LayoutBrandingPanel";
 import { LayoutCustomPagesPanel } from "./LayoutCustomPagesPanel";
 import { LayoutMenusPanel } from "./LayoutMenusPanel";
-import { createStarterCustomPage, deriveSlugFromPath, uniqueSlug } from "./validators";
+import {
+  createStarterCustomPage,
+  deriveSlugFromPath,
+  getCustomPageSlugError,
+  uniqueSlug,
+} from "./validators";
 
 export function LayoutBuilderView() {
   const { token } = useAuth();
@@ -200,6 +205,20 @@ export function LayoutBuilderView() {
     if (trimmedLogo && !isSafeAssetUrl(trimmedLogo)) {
       setError(t.invalidImageUrlError);
       return;
+    }
+    for (const page of customPages) {
+      const slugErr = getCustomPageSlugError(page, customPages);
+      if (slugErr) {
+        setExpandedPageId(page.id);
+        setError(
+          slugErr === "reserved"
+            ? t.customPageSlugReservedError
+            : slugErr === "duplicate"
+              ? t.customPageSlugDuplicateError
+              : t.customPageSlugInvalidError
+        );
+        return;
+      }
     }
     setSaving(true);
     setSavedMsg("");

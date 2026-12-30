@@ -14,7 +14,7 @@ import { AlertTriangle, FilePlus2, Trash2 } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CustomPage } from "~/core/schemas";
-import { isKnownStorefrontPath } from "./validators";
+import { inspectNavTarget } from "./validators";
 
 const CUSTOM_URL_SENTINEL = "__custom_url__";
 
@@ -86,7 +86,7 @@ export function NavTargetPicker({
 
   const customPageOptions = customPages.map((p) => ({
     value: `${APP_ROUTES.PAGES_BASE}/${p.slug}`,
-    label: `${p.title} (${APP_ROUTES.PAGES_BASE}/${p.slug})`,
+    label: `${p.title}${p.published ? "" : ` (${t.statusDraft})`} (${APP_ROUTES.PAGES_BASE}/${p.slug})`,
   }));
 
   const trimmedPath = path.trim();
@@ -95,8 +95,8 @@ export function NavTargetPicker({
     ...customPageOptions.map((o) => o.value),
   ]);
   const selectedTarget = allOptionValues.has(trimmedPath) ? trimmedPath : CUSTOM_URL_SENTINEL;
-  const shows404Warning =
-    trimmedPath.startsWith("/") && !isKnownStorefrontPath(trimmedPath, customPages);
+  const targetStatus = inspectNavTarget(trimmedPath, customPages);
+  const shows404Warning = trimmedPath.startsWith("/") && targetStatus === "not_found";
 
   const selectData = [
     { group: t.navGroupBuiltin, items: builtinOptions },
@@ -197,6 +197,32 @@ export function NavTargetPicker({
                 {t.navCreatePageBtn}
               </Button>
             )}
+          </Group>
+        )}
+
+        {targetStatus === "draft_page" && (
+          <Group gap="xs" data-testid="nav-draft-warning">
+            <Badge
+              color="yellow"
+              variant="light"
+              size="xs"
+              leftSection={<AlertTriangle className="h-3 w-3" aria-hidden="true" />}
+            >
+              {t.navDraftPageWarning}
+            </Badge>
+          </Group>
+        )}
+
+        {targetStatus === "unsafe_url" && (
+          <Group gap="xs" data-testid="nav-unsafe-warning">
+            <Badge
+              color="red"
+              variant="light"
+              size="xs"
+              leftSection={<AlertTriangle className="h-3 w-3" aria-hidden="true" />}
+            >
+              {t.navUnsafeUrlWarning}
+            </Badge>
           </Group>
         )}
       </Stack>

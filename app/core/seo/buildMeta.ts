@@ -157,18 +157,17 @@ export function buildBlogSeoMeta(detail: PublicBlogDetail | null, loc?: Loc): Me
 export function buildCustomPageSeoMeta(detail: PublicCustomPage | null, loc?: Loc): Meta {
   if (!detail) return notFoundMeta("Page Not Found");
   const { ui_config: ui, page: p } = detail;
+  const brand = (loc && ui.translations?.[loc]?.brand_name?.trim()) || ui.brand_name;
   const vi = loc === "vi";
-  const raw = pick(vi ? p.seo_title_vi : "", p.seo_title, vi ? p.title_vi : "", p.title);
+  const raw = pick(...(vi ? [p.seo_title_vi, p.title_vi] : []), p.seo_title, p.title);
+  const fallbackDesc = pick(ui.seo_description, ui.tagline, SEO_DEFAULTS.HUB_DESCRIPTION);
   const desc = pick(
-    vi ? p.seo_description_vi : "",
+    ...(vi ? [p.seo_description_vi, p.subtitle_vi] : []),
     p.seo_description,
-    vi ? p.subtitle_vi : "",
     p.subtitle,
-    ui.seo_description,
-    ui.tagline,
-    SEO_DEFAULTS.HUB_DESCRIPTION
+    fallbackDesc
   );
-  return tags("website", ui.brand_name, pageTitle(raw, ui.brand_name), desc, ui.accent_color, loc);
+  return tags("website", brand, pageTitle(raw, brand), desc, ui.accent_color, loc);
 }
 
 export function buildAdminSeoMeta(section: string): Meta {

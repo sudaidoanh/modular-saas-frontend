@@ -20,7 +20,13 @@ import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category, CustomPage } from "~/core/schemas";
 import { CustomPageSectionEditor } from "./CustomPageSectionEditor";
-import { createStarterCustomPage, normalizeSlug, uniqueSlug } from "./validators";
+import {
+  createStarterCustomPage,
+  getCustomPageSlugError,
+  isReservedPageSlug,
+  normalizeSlug,
+  uniqueSlug,
+} from "./validators";
 
 const MONO_STYLE = {
   input: {
@@ -119,6 +125,15 @@ export function LayoutCustomPagesPanel({
             {pages.map((page) => {
               const isExpanded = expandedPageId === page.id;
               const pagePath = `${APP_ROUTES.PAGES_BASE}/${encodeURIComponent(page.slug)}`;
+              const slugErr = getCustomPageSlugError(page, pages);
+              const slugErrorText =
+                slugErr === "reserved"
+                  ? t.customPageSlugReservedError
+                  : slugErr === "duplicate"
+                    ? t.customPageSlugDuplicateError
+                    : slugErr === "invalid"
+                      ? t.customPageSlugInvalidError
+                      : undefined;
               return (
                 <Paper
                   key={page.id}
@@ -210,6 +225,7 @@ export function LayoutCustomPagesPanel({
                             disabled={!canEdit}
                             label={t.customPageSlugLabel}
                             description={t.customPageSlugHint}
+                            error={slugErrorText}
                             value={page.slug}
                             onChange={(e) =>
                               patchPage(page.id, {
@@ -219,8 +235,10 @@ export function LayoutCustomPagesPanel({
                               })
                             }
                             onBlur={() => {
-                              const clean = uniqueSlug(normalizeSlug(page.slug), pages, page.id);
-                              if (clean !== page.slug) patchPage(page.id, { slug: clean });
+                              const normalized = normalizeSlug(page.slug);
+                              if (!normalized || isReservedPageSlug(normalized)) return;
+                              if (normalized !== page.slug)
+                                patchPage(page.id, { slug: normalized });
                             }}
                             style={{ flex: 1, minWidth: 220 }}
                             styles={MONO_STYLE}

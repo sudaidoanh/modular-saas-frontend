@@ -114,4 +114,23 @@ export const CUSTOM_PAGE_SECTION_TYPES = [
   "products",
 ] as const;
 
+export const RESERVED_PAGE_SLUGS = new Set([
+  "admin",
+  "api",
+  "platform",
+  "www",
+  "catalog",
+  "blog",
+  "lookup",
+  "login",
+  "logout",
+  "my-portal",
+  "cart",
+  "checkout",
+  "pages",
+  "products",
+  "sitemap",
+  "robots",
+]);
+
 export const LOCALE_COOKIE_NAME = "modular_saas_locale" as const;
