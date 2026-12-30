@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.6.0...modular-saas-frontend-v0.7.0) (2026-12-30)
+
+
+### Features
+
+* add curated visuals, confirm modals, idempotency/version_lock & dedicated CRUD pages ([#14](https://github.com/sudaidoanh/modular-saas-frontend/issues/14)) ([83a2fee](https://github.com/sudaidoanh/modular-saas-frontend/commit/83a2fee16e3a08e567d7da050afd8186a8f2d5f1))
+
+
+### Bug Fixes
+
+* **ui:** resolve E2E & UX/UI audit findings across mobile, storefront, admin & i18n ([#12](https://github.com/sudaidoanh/modular-saas-frontend/issues/12)) ([0a95d09](https://github.com/sudaidoanh/modular-saas-frontend/commit/0a95d097e88e933bfbb3ee1ce2bdb3c1e3df2da4))
+
 ## [0.6.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.5.0...modular-saas-frontend-v0.6.0) (2026-12-30)
 
 
