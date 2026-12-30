@@ -11,7 +11,7 @@ export function getApiBase(): string {
 export interface ApiRequestOptions<T> extends RequestInit {
   token?: string | null;
   companySlug?: string;
-  schema?: z.ZodType<T>;
+  schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
 }
 
 export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
