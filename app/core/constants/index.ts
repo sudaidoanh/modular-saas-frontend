@@ -14,6 +14,7 @@ export const APP_ROUTES = {
   PUBLIC_LOOKUP: "/lookup",
   PRODUCTS_BASE: "/products",
   BLOG_BASE: "/blog",
+  PAGES_BASE: "/pages",
   ADMIN: "/admin",
   ADMIN_BRANCHES: "/admin/branches",
   ADMIN_TEAM: "/admin/team",
@@ -51,6 +52,7 @@ export const API_ENDPOINTS = {
   PUBLIC_CATALOG: "/api/public/catalog",
   PUBLIC_PRODUCTS: "/api/public/products",
   PUBLIC_BLOG: "/api/public/blog",
+  PUBLIC_PAGES: "/api/public/pages",
   PUBLIC_SITEMAP_DATA: "/api/public/sitemap-data",
   PUBLIC_WORKSPACE_LOGO: "/api/public/workspace/logo",
   CUSTOMER_REQUEST_CODE: "/api/public/customer/request-code",
@@ -217,15 +219,6 @@ export const DEMO_ACCOUNTS = [
     scopeKey: "scopeVoltOwner",
   },
 ] as const;
-
-export const CURATED_IMAGES = {
-  PRODUCT_COAT: "/images/product-coat.svg",
-  PRODUCT_TOTE: "/images/product-tote.svg",
-  PRODUCT_KEYBOARD: "/images/product-keyboard.svg",
-  PRODUCT_DAC: "/images/product-dac.svg",
-  BLOG_RETAIL: "/images/blog-retail.svg",
-  BLOG_HARDWARE: "/images/blog-hardware.svg",
-} as const;
 
 export const SEO_DEFAULTS = {
   SITE_NAME: "Modular Enterprise SaaS",

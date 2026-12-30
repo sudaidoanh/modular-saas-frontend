@@ -5,8 +5,8 @@ import { Menu, Settings, ShoppingBag, UserCheck } from "lucide-react";
 import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TranslationDictionary } from "~/core/i18n/types";
-import type { PortalBundle } from "~/core/schemas";
+import type { Locale, TranslationDictionary } from "~/core/i18n/types";
+import type { MenuLink, PortalBundle } from "~/core/schemas";
 import { isSafeHref, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { translateEnum } from "~/core/ui/StatusBadge";
 import { ThemeToggle } from "~/core/ui/ThemeToggle";
@@ -41,9 +41,10 @@ function normalizeHeaderHref(rawHref: string, activePath: string): string {
   return trimmed;
 }
 
-function localizeHeaderLabel(label: string, t: TranslationDictionary): string {
-  const key = HEADER_LABEL_KEYS[label.trim().toLowerCase()];
-  return key ? t[key] : label;
+function localizeHeaderLabel(item: MenuLink, locale: Locale, t: TranslationDictionary): string {
+  if (locale === "vi" && item.label_vi?.trim()) return item.label_vi.trim();
+  const key = HEADER_LABEL_KEYS[item.label.trim().toLowerCase()];
+  return key ? t[key] : item.label;
 }
 
 export interface TenantPublicShellProps {
@@ -82,7 +83,7 @@ export function TenantPublicShell({
     )
     .map((item) => ({
       href: normalizeHeaderHref(item.href, activePath),
-      label: localizeHeaderLabel(item.label, t),
+      label: localizeHeaderLabel(item, locale, t),
     }));
 
   useEffect(() => {

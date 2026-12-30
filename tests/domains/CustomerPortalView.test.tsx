@@ -333,6 +333,7 @@ describe("CustomerPortalView", () => {
                 sidebar_items: [],
                 show_storefront_sidebar: true,
                 storefront_sidebar: [],
+                custom_pages: [],
                 home_featured_limit: 4,
                 home_blog_limit: 3,
                 home_lookup_limit: 3,

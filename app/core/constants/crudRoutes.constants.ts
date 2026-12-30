@@ -96,4 +96,22 @@ export const PAGINATION_LIMITS = {
   PUBLIC_CATALOG_PAGE_SIZES: [12, 24, 50, 100, 200],
 } as const;
 
+export const CURATED_IMAGES = {
+  PRODUCT_COAT: "/images/product-coat.svg",
+  PRODUCT_TOTE: "/images/product-tote.svg",
+  PRODUCT_KEYBOARD: "/images/product-keyboard.svg",
+  PRODUCT_DAC: "/images/product-dac.svg",
+  BLOG_RETAIL: "/images/blog-retail.svg",
+  BLOG_HARDWARE: "/images/blog-hardware.svg",
+} as const;
+
+export const CUSTOM_PAGE_SECTION_TYPES = [
+  "hero",
+  "rich_text",
+  "cards",
+  "cta_banner",
+  "branches",
+  "products",
+] as const;
+
 export const LOCALE_COOKIE_NAME = "modular_saas_locale" as const;

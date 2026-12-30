@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Badge,
   Button,
   Checkbox,
@@ -12,10 +11,17 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
-import { PanelLeft, Plus, Trash2 } from "lucide-react";
+import { PanelLeft, Plus } from "lucide-react";
 import { APP_ROUTES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { DashboardPanel, HomepageBlock, MenuLink, SidebarItem } from "~/core/schemas";
+import type {
+  CustomPage,
+  DashboardPanel,
+  HomepageBlock,
+  MenuLink,
+  SidebarItem,
+} from "~/core/schemas";
+import { NavTargetPicker } from "./NavTargetPicker";
 
 export interface LayoutMenusPanelProps {
   menu: MenuLink[];
@@ -24,20 +30,20 @@ export interface LayoutMenusPanelProps {
   showStorefrontSidebar: boolean;
   storefrontSidebar: SidebarItem[];
   panels: DashboardPanel[];
+  customPages: CustomPage[];
   onMenuChange: (next: MenuLink[]) => void;
   onBlocksChange: (next: HomepageBlock[]) => void;
   onSidebarChange: (next: SidebarItem[]) => void;
   onShowStorefrontSidebarChange: (next: boolean) => void;
   onStorefrontSidebarChange: (next: SidebarItem[]) => void;
   onPanelsChange: (next: DashboardPanel[]) => void;
+  onCreatePageFromPath: (
+    rawPath: string,
+    suggestedLabel: string,
+    suggestedLabelVi: string | undefined,
+    applyPath: (newPath: string) => void
+  ) => void;
 }
-
-const MONO_STYLE = {
-  input: {
-    fontFamily: "var(--mantine-font-family-monospace)",
-    fontSize: "var(--mantine-font-size-xs)",
-  },
-};
 
 const FLEX_STYLE = { flex: 1, minWidth: 0 };
 
@@ -52,12 +58,14 @@ export function LayoutMenusPanel({
   showStorefrontSidebar,
   storefrontSidebar,
   panels,
+  customPages,
   onMenuChange,
   onBlocksChange,
   onSidebarChange,
   onShowStorefrontSidebarChange,
   onStorefrontSidebarChange,
   onPanelsChange,
+  onCreatePageFromPath,
 }: LayoutMenusPanelProps) {
   const { t } = useLocale();
 
@@ -65,12 +73,25 @@ export function LayoutMenusPanel({
     const id = `nav-${storefrontSidebar.length + 1}-${Date.now().toString(36)}`;
     onStorefrontSidebarChange([
       ...storefrontSidebar,
-      { id, label: "Catalog", path: APP_ROUTES.PUBLIC_CATALOG, enabled: true },
+      {
+        id,
+        label: "Catalog",
+        label_vi: "Danh mục",
+        path: APP_ROUTES.PUBLIC_CATALOG,
+        enabled: true,
+      },
+    ]);
+  }
+
+  function addMenuItem() {
+    onMenuChange([
+      ...menu,
+      { label: "Catalog", label_vi: "Danh mục", href: APP_ROUTES.PUBLIC_CATALOG },
     ]);
   }
 
   return (
-    <Stack gap="lg">
+    <Stack gap="lg" id="builder-navigation">
       <Paper withBorder radius="md" p="lg" component="section">
         <Stack gap="sm">
           <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
@@ -105,55 +126,38 @@ export function LayoutMenusPanel({
           </Group>
 
           {storefrontSidebar.length > 0 && (
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs">
+            <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="sm">
               {storefrontSidebar.map((item, idx) => (
-                <Group key={item.id} gap="xs" wrap="nowrap">
-                  <Checkbox
-                    size="xs"
-                    aria-label={`Enable ${item.label || item.id}`}
-                    checked={item.enabled}
-                    onChange={(e) =>
-                      onStorefrontSidebarChange(
-                        patchAt(storefrontSidebar, idx, { enabled: e.currentTarget.checked })
-                      )
-                    }
-                  />
-                  <TextInput
-                    size="xs"
-                    aria-label={`Sidebar label ${idx + 1}`}
-                    value={item.label}
-                    onChange={(e) =>
-                      onStorefrontSidebarChange(
-                        patchAt(storefrontSidebar, idx, { label: e.currentTarget.value })
-                      )
-                    }
-                    style={FLEX_STYLE}
-                  />
-                  <TextInput
-                    size="xs"
-                    aria-label={`Sidebar path ${idx + 1}`}
-                    value={item.path}
-                    onChange={(e) =>
-                      onStorefrontSidebarChange(
-                        patchAt(storefrontSidebar, idx, { path: e.currentTarget.value })
-                      )
-                    }
-                    style={FLEX_STYLE}
-                    styles={MONO_STYLE}
-                  />
-                  <ActionIcon
-                    type="button"
-                    variant="subtle"
-                    color="red"
-                    size="sm"
-                    aria-label={`Remove ${item.label || item.id}`}
-                    onClick={() =>
-                      onStorefrontSidebarChange(storefrontSidebar.filter((_, i) => i !== idx))
-                    }
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </ActionIcon>
-                </Group>
+                <NavTargetPicker
+                  key={item.id}
+                  kind="sidebar"
+                  index={idx}
+                  label={item.label}
+                  labelVi={item.label_vi}
+                  path={item.path}
+                  enabled={item.enabled}
+                  customPages={customPages}
+                  onEnabledChange={(enabled) =>
+                    onStorefrontSidebarChange(patchAt(storefrontSidebar, idx, { enabled }))
+                  }
+                  onLabelChange={(label) =>
+                    onStorefrontSidebarChange(patchAt(storefrontSidebar, idx, { label }))
+                  }
+                  onLabelViChange={(label_vi) =>
+                    onStorefrontSidebarChange(patchAt(storefrontSidebar, idx, { label_vi }))
+                  }
+                  onPathChange={(path) =>
+                    onStorefrontSidebarChange(patchAt(storefrontSidebar, idx, { path }))
+                  }
+                  onRemove={() =>
+                    onStorefrontSidebarChange(storefrontSidebar.filter((_, i) => i !== idx))
+                  }
+                  onCreatePageFromPath={(rawPath, suggestedLabel, suggestedLabelVi) =>
+                    onCreatePageFromPath(rawPath, suggestedLabel, suggestedLabelVi, (nextPath) =>
+                      onStorefrontSidebarChange(patchAt(storefrontSidebar, idx, { path: nextPath }))
+                    )
+                  }
+                />
               ))}
             </SimpleGrid>
           )}
@@ -171,42 +175,31 @@ export function LayoutMenusPanel({
               variant="default"
               size="xs"
               leftSection={<Plus className="h-3 w-3" aria-hidden="true" />}
-              onClick={() => onMenuChange([...menu, { label: "New Link", href: "#catalog" }])}
+              onClick={addMenuItem}
             >
               {t.builderAddBtn}
             </Button>
           </Group>
-          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs">
+          <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="sm">
             {menu.map((m, idx) => (
-              <Group key={idx} gap="xs" wrap="nowrap">
-                <TextInput
-                  size="xs"
-                  value={m.label}
-                  onChange={(e) =>
-                    onMenuChange(patchAt(menu, idx, { label: e.currentTarget.value }))
-                  }
-                  style={FLEX_STYLE}
-                />
-                <TextInput
-                  size="xs"
-                  value={m.href}
-                  onChange={(e) =>
-                    onMenuChange(patchAt(menu, idx, { href: e.currentTarget.value }))
-                  }
-                  style={FLEX_STYLE}
-                  styles={MONO_STYLE}
-                />
-                <ActionIcon
-                  type="button"
-                  variant="subtle"
-                  color="red"
-                  size="sm"
-                  aria-label={`Remove ${m.label || idx}`}
-                  onClick={() => onMenuChange(menu.filter((_, i) => i !== idx))}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </ActionIcon>
-              </Group>
+              <NavTargetPicker
+                key={idx}
+                kind="menu"
+                index={idx}
+                label={m.label}
+                labelVi={m.label_vi}
+                path={m.href}
+                customPages={customPages}
+                onLabelChange={(label) => onMenuChange(patchAt(menu, idx, { label }))}
+                onLabelViChange={(label_vi) => onMenuChange(patchAt(menu, idx, { label_vi }))}
+                onPathChange={(href) => onMenuChange(patchAt(menu, idx, { href }))}
+                onRemove={() => onMenuChange(menu.filter((_, i) => i !== idx))}
+                onCreatePageFromPath={(rawPath, suggestedLabel, suggestedLabelVi) =>
+                  onCreatePageFromPath(rawPath, suggestedLabel, suggestedLabelVi, (nextPath) =>
+                    onMenuChange(patchAt(menu, idx, { href: nextPath }))
+                  )
+                }
+              />
             ))}
           </SimpleGrid>
         </Stack>

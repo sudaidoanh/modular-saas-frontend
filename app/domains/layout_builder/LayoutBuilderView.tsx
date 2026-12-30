@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { Alert, Badge, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { Check, Save } from "lucide-react";
+import * as domainApis from "~/core/api/domainApis";
 import { isConflictError, portalApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PERMISSIONS } from "~/core/constants";
+import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type {
+  Category,
+  CustomPage,
   DashboardPanel,
   HomepageBlock,
   MenuLink,
@@ -17,13 +20,16 @@ import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { LayoutBrandingPanel } from "./LayoutBrandingPanel";
+import { LayoutCustomPagesPanel } from "./LayoutCustomPagesPanel";
 import { LayoutMenusPanel } from "./LayoutMenusPanel";
+import { createStarterCustomPage, deriveSlugFromPath, uniqueSlug } from "./validators";
 
 export function LayoutBuilderView() {
   const { token } = useAuth();
   const { t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canEdit = dashboard.actor.permissions.includes(PERMISSIONS.LAYOUT_WRITE);
+  const hasCommerce = dashboard.company.enabled_modules.includes(MODULE_KEYS.COMMERCE);
   const ui = dashboard.ui_config;
 
   const [brandName, setBrandName] = useState(ui.brand_name);
@@ -46,6 +52,9 @@ export function LayoutBuilderView() {
   const [storefrontSidebar, setStorefrontSidebar] = useState<SidebarItem[]>(
     ui.storefront_sidebar ?? []
   );
+  const [customPages, setCustomPages] = useState<CustomPage[]>(ui.custom_pages ?? []);
+  const [expandedPageId, setExpandedPageId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [panels, setPanels] = useState<DashboardPanel[]>(ui.dashboard_panels);
   const [versionLock, setVersionLock] = useState(ui.version_lock);
   const [saving, setSaving] = useState(false);
@@ -85,9 +94,74 @@ export function LayoutBuilderView() {
     setSidebar(ui.sidebar_items);
     setShowStorefrontSidebar(ui.show_storefront_sidebar !== false);
     setStorefrontSidebar(ui.storefront_sidebar ?? []);
+    setCustomPages(ui.custom_pages ?? []);
     setPanels(ui.dashboard_panels);
     setVersionLock(ui.version_lock);
   }, [ui]);
+
+  useEffect(() => {
+    const commerce = Object.prototype.hasOwnProperty.call(domainApis, "commerceApi")
+      ? domainApis.commerceApi
+      : undefined;
+    if (!token || !hasCommerce || typeof commerce?.listCategories !== "function") return;
+    let cancelled = false;
+    commerce
+      .listCategories(token)
+      .then((list) => {
+        if (!cancelled) setCategories(list);
+      })
+      .catch(() => {
+        // Optional helper data for custom page product sections
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, hasCommerce, ui.company_id]);
+
+  function handleCreatePageFromPath(
+    rawPath: string,
+    suggestedLabel: string,
+    suggestedLabelVi: string | undefined,
+    applyPath: (newPath: string) => void
+  ) {
+    const slug = uniqueSlug(deriveSlugFromPath(rawPath), customPages);
+    const created = createStarterCustomPage(slug, suggestedLabel, suggestedLabelVi);
+    dirtyRef.current = true;
+    setCustomPages((prev) => [...prev, created]);
+    setExpandedPageId(created.id);
+    applyPath(`${APP_ROUTES.PAGES_BASE}/${slug}`);
+  }
+
+  function handleAddPageToMenu(page: CustomPage) {
+    const href = `${APP_ROUTES.PAGES_BASE}/${page.slug}`;
+    dirtyRef.current = true;
+    setMenu((prev) =>
+      prev.some((m) => m.href.trim() === href)
+        ? prev
+        : [...prev, { label: page.title || page.slug, label_vi: page.title_vi, href }]
+    );
+    setSavedMsg(t.customPageAddedToMenuNotice);
+  }
+
+  function handleAddPageToSidebar(page: CustomPage) {
+    const path = `${APP_ROUTES.PAGES_BASE}/${page.slug}`;
+    dirtyRef.current = true;
+    setStorefrontSidebar((prev) =>
+      prev.some((s) => s.path.trim() === path)
+        ? prev
+        : [
+            ...prev,
+            {
+              id: `page-${page.slug}-${Date.now().toString(36)}`,
+              label: page.title || page.slug,
+              label_vi: page.title_vi,
+              path,
+              enabled: true,
+            },
+          ]
+    );
+    setSavedMsg(t.customPageAddedToSidebarNotice);
+  }
 
   async function handleReload() {
     setReloading(true);
@@ -146,6 +220,7 @@ export function LayoutBuilderView() {
         sidebar_items: sidebar,
         show_storefront_sidebar: showStorefrontSidebar,
         storefront_sidebar: storefrontSidebar,
+        custom_pages: customPages,
         home_featured_limit: homeFeaturedLimit,
         home_blog_limit: homeBlogLimit,
         home_lookup_limit: homeLookupLimit,
@@ -156,7 +231,7 @@ export function LayoutBuilderView() {
       if (saved?.version_lock !== undefined) setVersionLock(saved.version_lock);
       dirtyRef.current = false;
       await reloadDashboard();
-      setSavedMsg("Saved! Storefront UI, SSR SEO meta tags, sidebar, and panels updated.");
+      setSavedMsg("Saved! Storefront UI, custom pages, SSR SEO meta tags, and menus updated.");
     } catch (e: unknown) {
       if (isConflictError(e)) {
         setStaleConflict(true);
@@ -205,6 +280,18 @@ export function LayoutBuilderView() {
         </Group>
       </Group>
 
+      <Group gap="xs" wrap="wrap">
+        <Button component="a" href="#builder-branding" size="compact-xs" variant="default">
+          {t.builderSectionBranding}
+        </Button>
+        <Button component="a" href="#builder-custom-pages" size="compact-xs" variant="default">
+          {t.builderSectionPages} ({customPages.length})
+        </Button>
+        <Button component="a" href="#builder-navigation" size="compact-xs" variant="default">
+          {t.builderSectionNavigation}
+        </Button>
+      </Group>
+
       {staleConflict && <StaleVersionBanner onReload={handleReload} reloading={reloading} />}
 
       {savedMsg && (
@@ -223,32 +310,45 @@ export function LayoutBuilderView() {
         </Alert>
       )}
 
-      <LayoutBrandingPanel
-        brandName={brandName}
-        tagline={tagline}
-        accentColor={accentColor}
-        logoUrl={logoUrl}
-        uploadingLogo={uploadingLogo}
+      <div id="builder-branding">
+        <LayoutBrandingPanel
+          brandName={brandName}
+          tagline={tagline}
+          accentColor={accentColor}
+          logoUrl={logoUrl}
+          uploadingLogo={uploadingLogo}
+          canEdit={canEdit}
+          seoTitle={seoTitle}
+          seoDescription={seoDescription}
+          seoKeywords={seoKeywords}
+          homeFeaturedLimit={homeFeaturedLimit}
+          homeBlogLimit={homeBlogLimit}
+          homeLookupLimit={homeLookupLimit}
+          translations={translations}
+          onBrandNameChange={editField(setBrandName)}
+          onTaglineChange={editField(setTagline)}
+          onAccentColorChange={editField(setAccentColor)}
+          onLogoUrlChange={editField(setLogoUrl)}
+          onUploadLogo={handleUploadLogo}
+          onSeoTitleChange={editField(setSeoTitle)}
+          onSeoDescriptionChange={editField(setSeoDescription)}
+          onSeoKeywordsChange={editField(setSeoKeywords)}
+          onHomeFeaturedLimitChange={editField(setHomeFeaturedLimit)}
+          onHomeBlogLimitChange={editField(setHomeBlogLimit)}
+          onHomeLookupLimitChange={editField(setHomeLookupLimit)}
+          onTranslationsChange={editField(setTranslations)}
+        />
+      </div>
+
+      <LayoutCustomPagesPanel
+        pages={customPages}
+        categories={categories}
         canEdit={canEdit}
-        seoTitle={seoTitle}
-        seoDescription={seoDescription}
-        seoKeywords={seoKeywords}
-        homeFeaturedLimit={homeFeaturedLimit}
-        homeBlogLimit={homeBlogLimit}
-        homeLookupLimit={homeLookupLimit}
-        translations={translations}
-        onBrandNameChange={editField(setBrandName)}
-        onTaglineChange={editField(setTagline)}
-        onAccentColorChange={editField(setAccentColor)}
-        onLogoUrlChange={editField(setLogoUrl)}
-        onUploadLogo={handleUploadLogo}
-        onSeoTitleChange={editField(setSeoTitle)}
-        onSeoDescriptionChange={editField(setSeoDescription)}
-        onSeoKeywordsChange={editField(setSeoKeywords)}
-        onHomeFeaturedLimitChange={editField(setHomeFeaturedLimit)}
-        onHomeBlogLimitChange={editField(setHomeBlogLimit)}
-        onHomeLookupLimitChange={editField(setHomeLookupLimit)}
-        onTranslationsChange={editField(setTranslations)}
+        expandedPageId={expandedPageId}
+        onExpandedPageIdChange={setExpandedPageId}
+        onPagesChange={editField(setCustomPages)}
+        onAddPageToMenu={handleAddPageToMenu}
+        onAddPageToSidebar={handleAddPageToSidebar}
       />
 
       <LayoutMenusPanel
@@ -258,12 +358,14 @@ export function LayoutBuilderView() {
         showStorefrontSidebar={showStorefrontSidebar}
         storefrontSidebar={storefrontSidebar}
         panels={panels}
+        customPages={customPages}
         onMenuChange={editField(setMenu)}
         onBlocksChange={editField(setBlocks)}
         onSidebarChange={editField(setSidebar)}
         onShowStorefrontSidebarChange={editField(setShowStorefrontSidebar)}
         onStorefrontSidebarChange={editField(setStorefrontSidebar)}
         onPanelsChange={editField(setPanels)}
+        onCreatePageFromPath={handleCreatePageFromPath}
       />
     </Stack>
   );

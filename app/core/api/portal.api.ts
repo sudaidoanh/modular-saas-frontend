@@ -3,6 +3,7 @@ import {
   LogoUploadResponseSchema,
   PortalBundleSchema,
   PublicBlogDetailSchema,
+  PublicCustomPageSchema,
   PublicProductDetailSchema,
   SitemapDataSchema,
   WorkspaceUiConfigSchema,
@@ -66,6 +67,13 @@ export const publicSeoApi = {
     return httpRequest(`${API_ENDPOINTS.PUBLIC_BLOG}/${encodeURIComponent(slug)}${qs}`, {
       companySlug,
       schema: PublicBlogDetailSchema,
+    });
+  },
+  getCustomPage: (slug: string, companySlug?: string, lang?: string) => {
+    const qs = buildQueryString({ lang });
+    return httpRequest(`${API_ENDPOINTS.PUBLIC_PAGES}/${encodeURIComponent(slug)}${qs}`, {
+      companySlug,
+      schema: PublicCustomPageSchema,
     });
   },
   getSitemapData: (companySlug?: string) =>

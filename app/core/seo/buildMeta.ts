@@ -1,24 +1,28 @@
 import type { MetaDescriptor } from "react-router";
 import { SEO_DEFAULTS } from "../constants";
-import type { PortalBundle, PublicBlogDetail, PublicProductDetail } from "../schemas";
+import type {
+  PortalBundle,
+  PublicBlogDetail,
+  PublicCustomPage,
+  PublicProductDetail,
+} from "../schemas";
 import type { HostMode } from "../tenant/tenantHost";
+
+type Loc = "en" | "vi";
+type Meta = MetaDescriptor[];
 
 /** Serialize a JSON-LD object safely for inline <script type="application/ld+json">. */
 export function serializeJsonLd(data: Record<string, unknown>): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-function toOgLocale(locale?: "en" | "vi"): string {
-  return locale === "vi" ? "vi_VN" : "en_US";
-}
+const ogLoc = (l?: Loc) => (l === "vi" ? "vi_VN" : "en_US");
+const pick = (...v: Array<string | null | undefined>) => v.find((s) => s?.trim())?.trim() || "";
+const isHttp = (u: string | null | undefined): u is string => /^https?:\/\//.test(u?.trim() ?? "");
+const pageTitle = (raw: string, brand: string) =>
+  raw.includes(brand) || raw.includes(" — ") ? raw : `${raw} — ${brand}`;
 
-function isSafeHttpUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
-}
-
-function notFoundMeta(label: string): MetaDescriptor[] {
+function notFoundMeta(label: string): Meta {
   return [
     { title: `${label} — ${SEO_DEFAULTS.SITE_NAME}` },
     { name: "description", content: SEO_DEFAULTS.HUB_DESCRIPTION },
@@ -26,47 +30,39 @@ function notFoundMeta(label: string): MetaDescriptor[] {
   ];
 }
 
-function resolvePageTitle(rawTitle: string, brand: string): string {
-  return rawTitle.includes(brand) || rawTitle.includes(" — ") ? rawTitle : `${rawTitle} — ${brand}`;
-}
-
-function socialTags(
+function tags(
   type: "website" | "product" | "article",
-  siteName: string,
+  site: string,
   title: string,
-  description: string,
-  accent: string | undefined,
-  locale?: "en" | "vi",
+  desc: string,
+  accent?: string,
+  loc?: Loc,
   robots = "index, follow"
-): MetaDescriptor[] {
+): Meta {
   return [
     { title },
-    { name: "description", content: description },
+    { name: "description", content: desc },
     { name: "theme-color", content: accent || SEO_DEFAULTS.DEFAULT_ACCENT },
     { name: "robots", content: robots },
     { property: "og:type", content: type },
-    { property: "og:locale", content: toOgLocale(locale) },
-    { property: "og:site_name", content: siteName },
+    { property: "og:locale", content: ogLoc(loc) },
+    { property: "og:site_name", content: site },
     { property: "og:title", content: title },
-    { property: "og:description", content: description },
+    { property: "og:description", content: desc },
   ];
 }
 
-export function buildHomeSeoMeta(
-  hostMode: HostMode,
-  portal: PortalBundle | null,
-  locale?: "en" | "vi"
-): MetaDescriptor[] {
-  if (hostMode.kind === "company" && portal) {
+export function buildHomeSeoMeta(host: HostMode, portal: PortalBundle | null, loc?: Loc): Meta {
+  if (host.kind === "company" && portal) {
     const ui = portal.ui_config;
     const title = ui.seo_title || `${ui.brand_name} — ${SEO_DEFAULTS.SITE_NAME}`;
-    const description = ui.seo_description || ui.tagline || SEO_DEFAULTS.HUB_DESCRIPTION;
+    const desc = pick(ui.seo_description, ui.tagline, SEO_DEFAULTS.HUB_DESCRIPTION);
     return [
-      ...socialTags("website", ui.brand_name, title, description, ui.accent_color, locale),
+      ...tags("website", ui.brand_name, title, desc, ui.accent_color, loc),
       { name: "keywords", content: ui.seo_keywords || portal.company.industry },
     ];
   }
-  if (hostMode.kind === "platform") {
+  if (host.kind === "platform") {
     return [
       { title: SEO_DEFAULTS.PLATFORM_TITLE },
       { name: "description", content: SEO_DEFAULTS.PLATFORM_DESCRIPTION },
@@ -77,7 +73,7 @@ export function buildHomeSeoMeta(
     { title: SEO_DEFAULTS.HUB_TITLE },
     { name: "description", content: SEO_DEFAULTS.HUB_DESCRIPTION },
     { name: "robots", content: "index, follow" },
-    { property: "og:locale", content: toOgLocale(locale) },
+    { property: "og:locale", content: ogLoc(loc) },
     { property: "og:title", content: SEO_DEFAULTS.HUB_TITLE },
     { property: "og:description", content: SEO_DEFAULTS.HUB_DESCRIPTION },
   ];
@@ -85,56 +81,46 @@ export function buildHomeSeoMeta(
 
 export function buildPublicSectionSeoMeta(
   portal: PortalBundle | null,
-  sectionTitle: string,
-  sectionDescription: string,
-  locale?: "en" | "vi"
-): MetaDescriptor[] {
-  const brand = portal?.ui_config.brand_name || SEO_DEFAULTS.SITE_NAME;
-  const title = `${sectionTitle} — ${brand}`;
-  const description =
-    sectionDescription || portal?.ui_config.seo_description || SEO_DEFAULTS.HUB_DESCRIPTION;
-  return socialTags(
-    "website",
-    brand,
-    title,
-    description,
-    portal?.ui_config.accent_color,
-    locale,
-    portal ? "index, follow" : "noindex, nofollow"
-  );
+  secTitle: string,
+  secDesc: string,
+  loc?: Loc
+): Meta {
+  const ui = portal?.ui_config;
+  const brand = ui?.brand_name || SEO_DEFAULTS.SITE_NAME;
+  const desc = pick(secDesc, ui?.seo_description, SEO_DEFAULTS.HUB_DESCRIPTION);
+  const robots = portal ? "index, follow" : "noindex, nofollow";
+  return tags("website", brand, `${secTitle} — ${brand}`, desc, ui?.accent_color, loc, robots);
 }
 
-export function buildProductSeoMeta(
-  detail: PublicProductDetail | null,
-  locale?: "en" | "vi"
-): MetaDescriptor[] {
+export function buildProductSeoMeta(detail: PublicProductDetail | null, loc?: Loc): Meta {
   if (!detail) return notFoundMeta("Product Not Found");
-  const { ui_config: ui, product, branch_stock: branchStock } = detail;
-  const title = resolvePageTitle(product.seo_title?.trim() || product.name, ui.brand_name);
-  const description =
-    product.seo_description?.trim() ||
-    product.description ||
-    ui.seo_description ||
-    ui.tagline ||
-    SEO_DEFAULTS.HUB_DESCRIPTION;
-  const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
-  const safeImageUrl = isSafeHttpUrl(product.image_url) ? product.image_url.trim() : null;
+  const { ui_config: ui, product: p, branch_stock: stock } = detail;
+  const title = pageTitle(pick(p.seo_title, p.name), ui.brand_name);
+  const desc = pick(
+    p.seo_description,
+    p.description,
+    ui.seo_description,
+    ui.tagline,
+    SEO_DEFAULTS.HUB_DESCRIPTION
+  );
+  const hasStock = p.stock_qty > 0 || stock.some((row) => row.stock_qty > 0);
+  const safeImg = isHttp(p.image_url) ? p.image_url.trim() : null;
   return [
-    ...socialTags("product", ui.brand_name, title, description, ui.accent_color, locale),
+    ...tags("product", ui.brand_name, title, desc, ui.accent_color, loc),
     {
       "script:ld+json": {
         "@context": "https://schema.org",
         "@type": "Product",
-        name: product.name,
-        sku: product.sku,
-        description,
+        name: p.name,
+        sku: p.sku,
+        description: desc,
         brand: { "@type": "Brand", name: ui.brand_name },
-        ...(product.category_name ? { category: product.category_name } : {}),
-        ...(safeImageUrl ? { image: safeImageUrl } : {}),
+        ...(p.category_name ? { category: p.category_name } : {}),
+        ...(safeImg ? { image: safeImg } : {}),
         offers: {
           "@type": "Offer",
-          price: (product.price_cents / 100).toFixed(2),
-          priceCurrency: product.currency || "USD",
+          price: (p.price_cents / 100).toFixed(2),
+          priceCurrency: p.currency || "USD",
           availability: hasStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
         },
       },
@@ -142,17 +128,18 @@ export function buildProductSeoMeta(
   ];
 }
 
-export function buildBlogSeoMeta(
-  detail: PublicBlogDetail | null,
-  locale?: "en" | "vi"
-): MetaDescriptor[] {
+export function buildBlogSeoMeta(detail: PublicBlogDetail | null, loc?: Loc): Meta {
   if (!detail) return notFoundMeta("Article Not Found");
   const { ui_config: ui, post } = detail;
-  const title = resolvePageTitle(post.seo_title?.trim() || post.title, ui.brand_name);
-  const description =
-    post.seo_description || post.excerpt || ui.seo_description || SEO_DEFAULTS.HUB_DESCRIPTION;
+  const title = pageTitle(pick(post.seo_title, post.title), ui.brand_name);
+  const desc = pick(
+    post.seo_description,
+    post.excerpt,
+    ui.seo_description,
+    SEO_DEFAULTS.HUB_DESCRIPTION
+  );
   return [
-    ...socialTags("article", ui.brand_name, title, description, ui.accent_color, locale),
+    ...tags("article", ui.brand_name, title, desc, ui.accent_color, loc),
     {
       "script:ld+json": {
         "@context": "https://schema.org",
@@ -167,7 +154,24 @@ export function buildBlogSeoMeta(
   ];
 }
 
-export function buildAdminSeoMeta(section: string): MetaDescriptor[] {
+export function buildCustomPageSeoMeta(detail: PublicCustomPage | null, loc?: Loc): Meta {
+  if (!detail) return notFoundMeta("Page Not Found");
+  const { ui_config: ui, page: p } = detail;
+  const vi = loc === "vi";
+  const raw = pick(vi ? p.seo_title_vi : "", p.seo_title, vi ? p.title_vi : "", p.title);
+  const desc = pick(
+    vi ? p.seo_description_vi : "",
+    p.seo_description,
+    vi ? p.subtitle_vi : "",
+    p.subtitle,
+    ui.seo_description,
+    ui.tagline,
+    SEO_DEFAULTS.HUB_DESCRIPTION
+  );
+  return tags("website", ui.brand_name, pageTitle(raw, ui.brand_name), desc, ui.accent_color, loc);
+}
+
+export function buildAdminSeoMeta(section: string): Meta {
   return [
     { title: `${section} — Admin · ${SEO_DEFAULTS.SITE_NAME}` },
     { name: "robots", content: "noindex, nofollow" },

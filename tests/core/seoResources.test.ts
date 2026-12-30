@@ -20,6 +20,7 @@ const MOCK_SITEMAP_DATA: SitemapData = {
     { slug: "autumn-launch", published_at: "2026-12-28T08:00:00Z" },
     { slug: "branch-guide-2026", published_at: "2026-12-29T12:00:00Z" },
   ],
+  custom_page_slugs: [],
 };
 
 afterEach(() => {
@@ -56,6 +57,7 @@ describe("SEO resource routes (sitemap.xml & robots.txt)", () => {
         updated_at: "2026-12-30<script>",
         product_skus: [{ sku: "SKU'1&2", updated_at: '2026-12-30"test"' }],
         blog_slugs: [{ slug: "post's-title", published_at: "2026-12-30&more" }],
+        custom_page_slugs: [],
       });
 
       expect(xml).toContain("&amp;");
