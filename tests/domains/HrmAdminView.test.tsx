@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { DashboardResponse, Employee } from "~/core/schemas";
+import type { DashboardResponse, Employee, PayrollRun } from "~/core/schemas";
 import { HrmAdminView } from "~/domains/hrm/HrmAdminView";
 
 const mockUseAuth = vi.fn();
@@ -12,6 +12,8 @@ const mockListEmployees = vi.fn();
 const mockCreateEmployee = vi.fn();
 const mockUpdateEmployee = vi.fn();
 const mockDeleteEmployee = vi.fn();
+const mockListPayrollRuns = vi.fn();
+const mockRunPayroll = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -31,8 +33,26 @@ vi.mock("~/core/api/domainApis", () => ({
     createEmployee: (...args: unknown[]) => mockCreateEmployee(...args),
     updateEmployee: (...args: unknown[]) => mockUpdateEmployee(...args),
     deleteEmployee: (...args: unknown[]) => mockDeleteEmployee(...args),
+    listPayrollRuns: (...args: unknown[]) => mockListPayrollRuns(...args),
+    runPayroll: (...args: unknown[]) => mockRunPayroll(...args),
   },
 }));
+
+const SAMPLE_PAYROLL_RUNS: PayrollRun[] = [
+  {
+    id: "pay-1",
+    branch_id: "branch-hq",
+    branch_name: "Saigon HQ",
+    pay_month: "2026-11",
+    employee_count: 5,
+    total_salary_cents: 1250000,
+    journal_entry_id: "je-pay-1",
+    entry_number: "JE-PAY-2026-11",
+    status: "posted",
+    run_by_email: "owner@kuro.dev",
+    created_at: "2026-11-30T10:00:00Z",
+  },
+];
 
 const SAMPLE_EMPLOYEES: Employee[] = [
   {
@@ -159,6 +179,20 @@ describe("HrmAdminView", () => {
     mockCreateEmployee.mockResolvedValue({ id: "emp-new" });
     mockUpdateEmployee.mockResolvedValue({ status: "updated" });
     mockDeleteEmployee.mockResolvedValue({ status: "deleted" });
+    mockListPayrollRuns.mockResolvedValue(SAMPLE_PAYROLL_RUNS);
+    mockRunPayroll.mockResolvedValue({
+      id: "pay-2",
+      branch_id: "branch-hn",
+      branch_name: "Hanoi Flagship",
+      pay_month: "2026-12",
+      employee_count: 3,
+      total_salary_cents: 780000,
+      journal_entry_id: "je-pay-2",
+      entry_number: "JE-PAY-2026-12",
+      status: "posted",
+      run_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T10:00:00Z",
+    });
   });
 
   it("supports inline edit and save for an employee row, and cancel without calling update", async () => {
@@ -240,6 +274,8 @@ describe("HrmAdminView", () => {
     expect(screen.queryByTestId("edit-employee-emp-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-employee-emp-1")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("EMP-099")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run Monthly Payroll" })).not.toBeInTheDocument();
+    expect(screen.getByText("JE-PAY-2026-11")).toBeInTheDocument();
   });
 
   it("shows upgrade prompt when HRM module is locked", () => {
@@ -258,5 +294,69 @@ describe("HrmAdminView", () => {
 
     expect(screen.getByText(/HTTP 402 Payment Required/i)).toBeInTheDocument();
     expect(mockListEmployees).not.toHaveBeenCalled();
+    expect(mockListPayrollRuns).not.toHaveBeenCalled();
+  });
+
+  it("renders payroll run history and submits a monthly payroll run with journal entry banner", async () => {
+    renderView();
+
+    // Existing payroll history rendered
+    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
+    expect(screen.getByText("2026-11")).toBeInTheDocument();
+    expect(screen.getByText("$12,500.00")).toBeInTheDocument();
+    expect(screen.getByText("posted")).toBeInTheDocument();
+
+    // Run monthly payroll form
+    fireEvent.change(screen.getByLabelText("Pay Month (YYYY-MM)"), {
+      target: { value: "2026-12" },
+    });
+    fireEvent.change(screen.getByLabelText("Payroll Branch"), {
+      target: { value: "branch-hn" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+
+    await waitFor(() => {
+      expect(mockRunPayroll).toHaveBeenCalledWith("test-jwt-token", {
+        pay_month: "2026-12",
+        branch_id: "branch-hn",
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockListPayrollRuns).toHaveBeenCalledTimes(2);
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+
+    expect(screen.getByTestId("payroll-notice")).toHaveTextContent("JE-PAY-2026-12");
+  });
+
+  it("displays an error banner when running payroll fails", async () => {
+    mockRunPayroll.mockRejectedValueOnce(new Error("Payroll already executed for 2026-12"));
+
+    renderView();
+
+    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+
+    expect(await screen.findByText("Payroll already executed for 2026-12")).toBeInTheDocument();
+    expect(mockReloadDashboard).not.toHaveBeenCalled();
+  });
+
+  it("defaults payrollBranchId to actor.branch_scope_id when scoped", async () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          ...BASE_DASHBOARD.actor,
+          branch_scope_id: "branch-hn",
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    renderView();
+
+    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
+    expect(screen.getByLabelText("Payroll Branch")).toHaveValue("branch-hn");
   });
 });

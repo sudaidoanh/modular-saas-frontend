@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { API_ENDPOINTS } from "../constants";
 import {
+  AccountingPeriodLockSchema,
   BlogPostSchema,
   BranchSchema,
   CategorySchema,
@@ -9,11 +10,14 @@ import {
   DashboardResponseSchema,
   DirectoryResponseSchema,
   EmployeeSchema,
+  FinancialStatementsSchema,
   IsolationProofSchema,
   JobsResponseSchema,
   LoginResponseSchema,
   LookupAdminRecordSchema,
+  OrderRefundSchema,
   OrderSchema,
+  PayrollRunSchema,
   PlatformOverviewSchema,
   PortalBundleSchema,
   ProductSchema,
@@ -23,6 +27,14 @@ import {
   WorkspaceUiConfigSchema,
 } from "../schemas";
 import { getApiBase, httpRequest } from "./httpClient";
+
+function buildAccountingQuery(params?: { branchId?: string; dateFrom?: string; dateTo?: string }) {
+  const search = new URLSearchParams();
+  if (params?.branchId) search.set("branch_id", params.branchId);
+  if (params?.dateFrom) search.set("date_from", params.dateFrom);
+  if (params?.dateTo) search.set("date_to", params.dateTo);
+  return search.toString() ? `?${search.toString()}` : "";
+}
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -77,6 +89,15 @@ export const platformApi = {
       token,
       body: JSON.stringify({ billing_month: billingMonth || null }),
     }),
+  markOverdueInvoices: (token: string, asOfDate?: string) =>
+    httpRequest<{ overdue_count: number; invoices: unknown[] }>(
+      API_ENDPOINTS.PLATFORM_MARK_OVERDUE,
+      {
+        method: "POST",
+        token,
+        body: JSON.stringify({ as_of_date: asOfDate || null }),
+      }
+    ),
 };
 
 export const billingApi = {
@@ -94,6 +115,32 @@ export const billingApi = {
       `${API_ENDPOINTS.ADMIN_BILLING_INVOICES}/${invoiceId}/pay`,
       { method: "POST", token }
     ),
+  fetchPrintableInvoiceHtml: async (
+    token: string,
+    companySlug: string,
+    invoiceId: string
+  ): Promise<string> => {
+    const res = await fetch(
+      `${getApiBase()}${API_ENDPOINTS.ADMIN_BILLING_INVOICES}/${invoiceId}/printable`,
+      {
+        headers: { Authorization: `Bearer ${token}`, "X-Company-Slug": companySlug },
+      }
+    );
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const text = await res.text();
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
+          msg = String((parsed as { detail: unknown }).detail);
+        }
+      } catch {
+        // Fallback to HTTP status when response body is not JSON
+      }
+      throw new Error(msg);
+    }
+    return res.text();
+  },
 };
 
 export const branchesApi = {
@@ -230,6 +277,21 @@ export const commerceApi = {
       token,
       body: JSON.stringify({ status }),
     }),
+  refundOrder: (
+    token: string,
+    orderId: string,
+    payload: { amount_cents: number; reason: string; restock_items: boolean }
+  ) =>
+    httpRequest<Record<string, unknown>>(`${API_ENDPOINTS.ADMIN_ORDERS}/${orderId}/refund`, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }),
+  listOrderRefunds: (token: string, orderId: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_ORDERS}/${orderId}/refunds`, {
+      token,
+      schema: z.array(OrderRefundSchema),
+    }),
 };
 
 export const paymentsApi = {
@@ -248,8 +310,39 @@ export const paymentsApi = {
 };
 
 export const accountingApi = {
-  trialBalance: (token: string) =>
-    httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_TB, { token, schema: TrialBalanceSchema }),
+  trialBalance: (
+    token: string,
+    params?: { branchId?: string; dateFrom?: string; dateTo?: string }
+  ) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_ACCOUNTING_TB}${buildAccountingQuery(params)}`, {
+      token,
+      schema: TrialBalanceSchema,
+    }),
+  financialStatements: (
+    token: string,
+    params?: { branchId?: string; dateFrom?: string; dateTo?: string }
+  ) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_ACCOUNTING_STATEMENTS}${buildAccountingQuery(params)}`, {
+      token,
+      schema: FinancialStatementsSchema,
+    }),
+  listPeriodLocks: (token: string) =>
+    httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS, {
+      token,
+      schema: z.array(AccountingPeriodLockSchema),
+    }),
+  lockPeriod: (token: string, periodMonth: string) =>
+    httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS, {
+      method: "POST",
+      token,
+      body: JSON.stringify({ period_month: periodMonth }),
+      schema: AccountingPeriodLockSchema,
+    }),
+  unlockPeriod: (token: string, periodMonth: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/${periodMonth}`, {
+      method: "DELETE",
+      token,
+    }),
   postManualJournal: (token: string, payload: Record<string, unknown>) =>
     httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_JOURNALS, {
       method: "POST",
@@ -275,6 +368,22 @@ export const hrmApi = {
     }),
   deleteEmployee: (token: string, id: string) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, { method: "DELETE", token }),
+  listPayrollRuns: (token: string, branchId?: string) => {
+    const params = new URLSearchParams();
+    if (branchId) params.set("branch_id", branchId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    return httpRequest(`${API_ENDPOINTS.ADMIN_HRM_PAYROLL}${qs}`, {
+      token,
+      schema: z.array(PayrollRunSchema),
+    });
+  },
+  runPayroll: (token: string, payload: { pay_month: string; branch_id?: string | null }) =>
+    httpRequest(API_ENDPOINTS.ADMIN_HRM_PAYROLL_RUN, {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+      schema: PayrollRunSchema,
+    }),
 };
 
 export const lookupApi = {
@@ -349,7 +458,19 @@ export const jobsApi = {
     const res = await fetch(`${getApiBase()}${API_ENDPOINTS.ADMIN_JOBS}/${jobId}/download`, {
       headers: { Authorization: `Bearer ${token}`, "X-Company-Slug": companySlug },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const text = await res.text();
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
+          msg = String((parsed as { detail: unknown }).detail);
+        }
+      } catch {
+        // Fallback to HTTP status when response body is not JSON
+      }
+      throw new Error(msg);
+    }
     return res.blob();
   },
 };

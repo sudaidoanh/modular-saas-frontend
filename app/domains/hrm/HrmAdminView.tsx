@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
-import { Lock, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Lock, Pencil, Play, Plus, Trash2, Users } from "lucide-react";
 import { hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { Employee } from "~/core/schemas";
+import type { Employee, PayrollRun } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -23,8 +23,14 @@ export function HrmAdminView() {
   const isUnlocked = dashboard.company.enabled_modules.includes(MODULE_KEYS.HRM);
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.HRM_WRITE);
 
+  const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [branchId, setBranchId] = useState(dashboard.branches[0]?.id || "");
+  const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
+  const [branchId, setBranchId] = useState(defaultBranchId);
+  const [payMonth, setPayMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [payrollBranchId, setPayrollBranchId] = useState(defaultBranchId);
+  const [payrollBusy, setPayrollBusy] = useState(false);
+  const [payrollNotice, setPayrollNotice] = useState("");
   const [employeeCode, setEmployeeCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -43,7 +49,12 @@ export function HrmAdminView() {
 
   const load = useCallback(async () => {
     if (!token || !isUnlocked) return;
-    setEmployees(await hrmApi.listEmployees(token));
+    const [emps, runs] = await Promise.all([
+      hrmApi.listEmployees(token),
+      hrmApi.listPayrollRuns(token),
+    ]);
+    setEmployees(emps);
+    setPayrollRuns(runs);
   }, [token, isUnlocked]);
 
   useEffect(() => {
@@ -136,6 +147,30 @@ export function HrmAdminView() {
       setError(err instanceof Error ? err.message : "Failed to delete employee");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function onRunPayroll(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    setPayrollBusy(true);
+    setError("");
+    setPayrollNotice("");
+    try {
+      const run = await hrmApi.runPayroll(token, {
+        pay_month: payMonth,
+        branch_id: payrollBranchId || defaultBranchId || null,
+      });
+      const entrySuffix = run.entry_number ? ` · ${run.entry_number}` : "";
+      setPayrollNotice(
+        `${t.payrollTitle}: ${run.pay_month} (${run.branch_name}) — ${formatMoney(run.total_salary_cents)}${entrySuffix}`
+      );
+      await load();
+      await reloadDashboard();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to run payroll");
+    } finally {
+      setPayrollBusy(false);
     }
   }
 
@@ -370,6 +405,128 @@ export function HrmAdminView() {
           </tbody>
         </table>
       </div>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-stone-900">{t.payrollTitle}</h2>
+          <p className="text-xs text-stone-500">{t.payrollSubtitle}</p>
+        </div>
+
+        {payrollNotice && (
+          <div
+            data-testid="payroll-notice"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
+          >
+            {payrollNotice}
+          </div>
+        )}
+
+        {canWrite && (
+          <form
+            onSubmit={onRunPayroll}
+            className="grid items-end gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-3"
+          >
+            <div>
+              <label
+                htmlFor="payroll-month"
+                className="mb-1 block text-[11px] font-medium text-stone-600"
+              >
+                {t.payrollMonthLabel}
+              </label>
+              <input
+                id="payroll-month"
+                type="month"
+                value={payMonth}
+                onChange={(e) => setPayMonth(e.target.value)}
+                required
+                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="payroll-branch"
+                className="mb-1 block text-[11px] font-medium text-stone-600"
+              >
+                {t.branchLabel}
+              </label>
+              <select
+                id="payroll-branch"
+                aria-label="Payroll Branch"
+                value={payrollBranchId}
+                onChange={(e) => setPayrollBranchId(e.target.value)}
+                className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                {dashboard.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="submit"
+              disabled={payrollBusy}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" /> {t.payrollRunBtn}
+            </button>
+          </form>
+        )}
+
+        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+          <div className="border-b border-stone-200 bg-stone-50 px-4 py-2.5 text-xs font-semibold text-stone-700">
+            {t.payrollHistoryTitle}
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-stone-200 bg-stone-50/70 text-stone-500">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Month</th>
+                <th className="px-4 py-2.5 font-medium">Branch</th>
+                <th className="px-4 py-2.5 text-right font-medium">Employees</th>
+                <th className="px-4 py-2.5 text-right font-medium">Total Salary</th>
+                <th className="px-4 py-2.5 font-medium">Journal Entry</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {payrollRuns.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-stone-500">
+                    —
+                  </td>
+                </tr>
+              ) : (
+                payrollRuns.map((run) => (
+                  <tr key={run.id}>
+                    <td className="px-4 py-3 font-mono font-semibold text-stone-900">
+                      {run.pay_month}
+                    </td>
+                    <td className="px-4 py-3 text-stone-700">{run.branch_name}</td>
+                    <td className="px-4 py-3 text-right font-mono">{run.employee_count}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold text-stone-900">
+                      {formatMoney(run.total_salary_cents)}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-teal-800">
+                      {run.entry_number || run.journal_entry_id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
+                          run.status === "posted"
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-stone-100 text-stone-700"
+                        }`}
+                      >
+                        {run.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

@@ -265,12 +265,26 @@ export const OrderSchema = z.object({
   status: z.string(),
   payment_status: z.string(),
   total_cents: z.number(),
+  refunded_cents: z.number().optional().default(0),
   commission_cents: z.number(),
   currency: z.string(),
   notes: z.string(),
   created_at: z.string(),
 });
 export type Order = z.infer<typeof OrderSchema>;
+
+export const OrderRefundSchema = z.object({
+  id: z.string(),
+  order_id: z.string(),
+  branch_id: z.string(),
+  amount_cents: z.number(),
+  commission_reversal_cents: z.number(),
+  reason: z.string(),
+  restock_items: z.boolean(),
+  refunded_by_email: z.string(),
+  created_at: z.string(),
+});
+export type OrderRefund = z.infer<typeof OrderRefundSchema>;
 
 export const TrialBalanceSchema = z.object({
   balanced: z.boolean(),
@@ -301,6 +315,49 @@ export const TrialBalanceSchema = z.object({
 });
 export type TrialBalance = z.infer<typeof TrialBalanceSchema>;
 
+export const StatementAccountLineSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  account_type: z.string(),
+  debit_cents: z.number(),
+  credit_cents: z.number(),
+  balance_cents: z.number(),
+});
+export type StatementAccountLine = z.infer<typeof StatementAccountLineSchema>;
+
+export const FinancialStatementsSchema = z.object({
+  branch_id: z.string().nullable(),
+  date_from: z.string().nullable(),
+  date_to: z.string().nullable(),
+  profit_and_loss: z.object({
+    revenue_accounts: z.array(StatementAccountLineSchema),
+    expense_accounts: z.array(StatementAccountLineSchema),
+    total_revenue_cents: z.number(),
+    total_expense_cents: z.number(),
+    net_income_cents: z.number(),
+  }),
+  balance_sheet: z.object({
+    asset_accounts: z.array(StatementAccountLineSchema),
+    liability_accounts: z.array(StatementAccountLineSchema),
+    equity_accounts: z.array(StatementAccountLineSchema),
+    total_assets_cents: z.number(),
+    total_liabilities_cents: z.number(),
+    total_equity_cents: z.number(),
+    net_income_cents: z.number(),
+    total_equity_plus_net_income_cents: z.number(),
+    balanced: z.boolean(),
+  }),
+});
+export type FinancialStatements = z.infer<typeof FinancialStatementsSchema>;
+
+export const AccountingPeriodLockSchema = z.object({
+  id: z.string(),
+  period_month: z.string(),
+  locked_by_email: z.string(),
+  locked_at: z.string(),
+});
+export type AccountingPeriodLock = z.infer<typeof AccountingPeriodLockSchema>;
+
 export const EmployeeSchema = z.object({
   id: z.string(),
   branch_id: z.string(),
@@ -315,6 +372,21 @@ export const EmployeeSchema = z.object({
   hired_at: z.string(),
 });
 export type Employee = z.infer<typeof EmployeeSchema>;
+
+export const PayrollRunSchema = z.object({
+  id: z.string(),
+  branch_id: z.string(),
+  branch_name: z.string(),
+  pay_month: z.string(),
+  employee_count: z.number(),
+  total_salary_cents: z.number(),
+  journal_entry_id: z.string(),
+  entry_number: z.string().optional().default(""),
+  status: z.string(),
+  run_by_email: z.string(),
+  created_at: z.string(),
+});
+export type PayrollRun = z.infer<typeof PayrollRunSchema>;
 
 export const JobsResponseSchema = z.object({
   cloud_provider: z.string(),

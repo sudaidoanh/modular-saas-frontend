@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  AccountingPeriodLockSchema,
   CommissionInvoiceSchema,
+  FinancialStatementsSchema,
   IsolationProofSchema,
   LookupAdminRecordSchema,
+  OrderRefundSchema,
+  OrderSchema,
+  PayrollRunSchema,
   TeamMemberSchema,
   UserInfoSchema,
 } from "~/core/schemas";
@@ -135,5 +140,155 @@ describe("Zod core contract schemas", () => {
       })
     ).toThrow();
     expect(() => LookupAdminRecordSchema.parse({ id: "lr-3" })).toThrow();
+  });
+
+  it("validates OrderSchema refunded_cents default and OrderRefundSchema", () => {
+    const orderWithoutRefund = OrderSchema.parse({
+      id: "ord-1",
+      branch_id: "b-1",
+      branch_name: "HQ",
+      order_number: "ORD-1001",
+      customer_email: "buyer@kuro.dev",
+      customer_name: "Buyer",
+      status: "paid",
+      payment_status: "succeeded",
+      total_cents: 25000,
+      commission_cents: 250,
+      currency: "USD",
+      notes: "",
+      created_at: "2026-12-30T00:00:00Z",
+    });
+    expect(orderWithoutRefund.refunded_cents).toBe(0);
+
+    const refund = OrderRefundSchema.parse({
+      id: "ref-1",
+      order_id: "ord-1",
+      branch_id: "b-1",
+      amount_cents: 10000,
+      commission_reversal_cents: 100,
+      reason: "Damaged item",
+      restock_items: true,
+      refunded_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T01:00:00Z",
+    });
+    expect(refund.amount_cents).toBe(10000);
+    expect(refund.commission_reversal_cents).toBe(100);
+    expect(refund.restock_items).toBe(true);
+
+    expect(() =>
+      OrderRefundSchema.parse({
+        id: "ref-bad",
+        order_id: "ord-1",
+        amount_cents: "10000",
+      })
+    ).toThrow();
+  });
+
+  it("validates PayrollRunSchema with default entry_number and rejects malformed payloads", () => {
+    const run = PayrollRunSchema.parse({
+      id: "pr-1",
+      branch_id: "b-1",
+      branch_name: "District 1 Flagship",
+      pay_month: "2026-12",
+      employee_count: 5,
+      total_salary_cents: 750000,
+      journal_entry_id: "je-99",
+      status: "posted",
+      run_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T02:00:00Z",
+    });
+    expect(run.entry_number).toBe("");
+    expect(run.employee_count).toBe(5);
+    expect(run.total_salary_cents).toBe(750000);
+
+    const runWithEntry = PayrollRunSchema.parse({
+      ...run,
+      entry_number: "JE-2026-0042",
+    });
+    expect(runWithEntry.entry_number).toBe("JE-2026-0042");
+
+    expect(() =>
+      PayrollRunSchema.parse({
+        id: "pr-bad",
+        pay_month: "2026-12",
+        employee_count: "five",
+      })
+    ).toThrow();
+  });
+
+  it("validates FinancialStatementsSchema for P&L and Balance Sheet", () => {
+    const statements = FinancialStatementsSchema.parse({
+      branch_id: null,
+      date_from: "2026-12-01",
+      date_to: "2026-12-31",
+      profit_and_loss: {
+        revenue_accounts: [
+          {
+            code: "4000",
+            name: "Product Sales Revenue",
+            account_type: "revenue",
+            debit_cents: 0,
+            credit_cents: 100000,
+            balance_cents: 100000,
+          },
+        ],
+        expense_accounts: [
+          {
+            code: "5000",
+            name: "Payroll Expense",
+            account_type: "expense",
+            debit_cents: 40000,
+            credit_cents: 0,
+            balance_cents: 40000,
+          },
+        ],
+        total_revenue_cents: 100000,
+        total_expense_cents: 40000,
+        net_income_cents: 60000,
+      },
+      balance_sheet: {
+        asset_accounts: [
+          {
+            code: "1000",
+            name: "Cash",
+            account_type: "asset",
+            debit_cents: 100000,
+            credit_cents: 40000,
+            balance_cents: 60000,
+          },
+        ],
+        liability_accounts: [],
+        equity_accounts: [],
+        total_assets_cents: 60000,
+        total_liabilities_cents: 0,
+        total_equity_cents: 0,
+        net_income_cents: 60000,
+        total_equity_plus_net_income_cents: 60000,
+        balanced: true,
+      },
+    });
+    expect(statements.profit_and_loss.net_income_cents).toBe(60000);
+    expect(statements.balance_sheet.balanced).toBe(true);
+    expect(statements.branch_id).toBeNull();
+
+    expect(() =>
+      FinancialStatementsSchema.parse({
+        branch_id: null,
+        profit_and_loss: {},
+      })
+    ).toThrow();
+  });
+
+  it("validates AccountingPeriodLockSchema and rejects malformed payloads", () => {
+    const lock = AccountingPeriodLockSchema.parse({
+      id: "lock-1",
+      period_month: "2026-12",
+      locked_by_email: "accountant@kuro.dev",
+      locked_at: "2026-12-31T23:59:00Z",
+    });
+    expect(lock.period_month).toBe("2026-12");
+    expect(lock.locked_by_email).toBe("accountant@kuro.dev");
+
+    expect(() => AccountingPeriodLockSchema.parse({ period_month: 202612 })).toThrow();
   });
 });
