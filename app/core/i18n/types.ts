@@ -428,4 +428,11 @@ export interface TranslationDictionary {
   viewAllLookupBtn: string;
   branchDescriptionLabel: string;
   lookupDescriptionLabel: string;
+  storefrontNavOverview: string;
+  storefrontNavAllProducts: string;
+  storefrontNavLookup: string;
+  storefrontNavBlog: string;
+  storefrontSidebarNavHeading: string;
+  storefrontSidebarBranchesHeading: string;
+  lookupEmailPlaceholder: string;
 }

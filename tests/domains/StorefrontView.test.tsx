@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { STORAGE_KEYS } from "~/core/constants";
+import { APP_ROUTES, CURATED_LOGOS, STORAGE_KEYS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { BlogPost, PortalBundle, Product } from "~/core/schemas";
+import type { BlogPost, LookupPreview, PortalBundle, Product } from "~/core/schemas";
 import { StorefrontView } from "~/domains/storefront/StorefrontView";
 
-const mockGetBundle = vi.fn();
+const mockPublicPortal = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -20,7 +20,7 @@ vi.mock("~/core/auth/AuthContext", () => ({
 
 vi.mock("~/core/api/domainApis", () => ({
   portalApi: {
-    getBundle: (...args: unknown[]) => mockGetBundle(...args),
+    publicPortal: (...args: unknown[]) => mockPublicPortal(...args),
   },
   commerceApi: {
     createOrder: vi.fn(),
@@ -36,12 +36,10 @@ vi.mock("~/core/api/domainApis", () => ({
 function makeProducts(count: number): Product[] {
   return Array.from({ length: count }, (_, idx) => {
     const num = idx + 1;
-    const isBranchA = num % 3 === 1;
-    const isBranchB = num % 3 === 2;
     return {
       id: `prod-${num}`,
-      branch_id: isBranchA ? "branch-a" : isBranchB ? "branch-b" : null,
-      branch_name: isBranchA ? "Saigon HQ" : isBranchB ? "Hanoi Studio" : null,
+      branch_id: num % 2 === 1 ? "branch-a" : "branch-b",
+      branch_name: num % 2 === 1 ? "Saigon HQ" : "Hanoi Studio",
       category_id: "cat-1",
       category_name: "Apparel",
       category_slug: "apparel",
@@ -76,7 +74,20 @@ function makeBlogPosts(count: number): BlogPost[] {
   }));
 }
 
-function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
+function makeLookups(count: number): LookupPreview[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    record_code: `CERT-00${idx + 1}`,
+    category: "warranty",
+    subject_name: `Certified Record ${idx + 1}`,
+    status_badge: "verified",
+    summary: `Summary ${idx + 1}`,
+    description: "",
+    query_fee_cents: 500,
+    translations: {},
+  }));
+}
+
+function makeBundle(productCount = 8, blogCount = 5, lookupCount = 4): PortalBundle {
   return {
     company: {
       id: "comp-1",
@@ -85,7 +96,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
       industry: "fashion",
       schema_name: "company_kuro_group",
       plan_code: "enterprise",
-      enabled_modules: ["commerce", "blog"],
+      enabled_modules: ["commerce", "blog", "lookup"],
       version_lock: 1,
     },
     cloud_provider: "local",
@@ -96,19 +107,23 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
       schema_name: "company_kuro_group",
       brand_name: "Kuro Commerce Group",
       tagline: "Enterprise Storefront",
+      logo_url: CURATED_LOGOS.LOGO_KURO,
       accent_color: "#C2410C",
       surface_theme: "warm",
       seo_title: "Kuro",
       seo_description: "Desc",
       seo_keywords: "kuro",
-      header_menu: [{ label: "Catalog", href: "#catalog" }],
+      header_menu: [
+        { label: "Catalog", href: APP_ROUTES.PUBLIC_CATALOG },
+        { label: "Anchor", href: "#catalog" },
+      ],
       homepage_blocks: [],
       sidebar_items: [],
       show_storefront_sidebar: true,
       storefront_sidebar: [],
       home_featured_limit: 4,
       home_blog_limit: 3,
-      home_lookup_limit: 3,
+      home_lookup_limit: 2,
       dashboard_panels: [],
       translations: {},
       version_lock: 1,
@@ -159,7 +174,10 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
     ],
     products: makeProducts(productCount),
     blog_posts: makeBlogPosts(blogCount),
-    lookup_records: [],
+    lookup_records: makeLookups(lookupCount),
+    total_products: 24,
+    total_blog_posts: 11,
+    total_lookup_records: 9,
   };
 }
 
@@ -173,62 +191,93 @@ function renderStorefront(bundle: PortalBundle, initialEntry = "/") {
   );
 }
 
-describe("StorefrontView", () => {
+describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
     window.localStorage.clear();
   });
 
-  it("paginates catalog (12/page) and blog posts (6/page) and supports live search + branch filtering", async () => {
-    const bundle = makeBundle(15, 8);
-    mockGetBundle.mockResolvedValue(bundle);
+  it("renders curated showcase slices, View All links, custom logo, end-user sidebar, and NO Switch Company button", () => {
+    const bundle = makeBundle(8, 5, 4);
     renderStorefront(bundle);
 
-    // Catalog page 1 shows items 1..12, not 13
+    // Custom company logo rendered & no Switch Company link anywhere
+    const logo = screen.getByTestId("tenant-brand-logo");
+    expect(logo).toHaveAttribute("src", CURATED_LOGOS.LOGO_KURO);
+    expect(screen.queryByRole("link", { name: /Switch Company/i })).not.toBeInTheDocument();
+
+    // End-user sidebar displays navigation, categories quick filter, and branches
+    const sidebar = screen.getByTestId("storefront-sidebar");
+    expect(sidebar).toHaveTextContent("Overview");
+    expect(sidebar).toHaveTextContent("All Products");
+    expect(sidebar).toHaveTextContent("Paid Lookup");
+    expect(sidebar).toHaveTextContent("Journal & Blog");
+    expect(sidebar).toHaveTextContent("Apparel");
+    expect(sidebar).toHaveTextContent("Saigon HQ");
+    expect(sidebar).toHaveTextContent("Hanoi Studio");
+
+    // Curated products slice (home_featured_limit = 4) + View All Products (24) link
     expect(screen.getByText("Kuro Item 1")).toBeInTheDocument();
-    expect(screen.getByText("Kuro Item 12")).toBeInTheDocument();
-    expect(screen.queryByText("Kuro Item 13")).not.toBeInTheDocument();
-    expect(screen.getByTestId("catalog-count")).toHaveTextContent("15");
+    expect(screen.getByText("Kuro Item 4")).toBeInTheDocument();
+    expect(screen.queryByText("Kuro Item 5")).not.toBeInTheDocument();
+    expect(screen.getByTestId("catalog-count")).toHaveTextContent("24");
+    const viewAllCatalog = screen.getByTestId("view-all-catalog-link");
+    expect(viewAllCatalog).toHaveAttribute("href", APP_ROUTES.PUBLIC_CATALOG);
+    expect(viewAllCatalog).toHaveTextContent("View All Products (24)");
 
-    // Advance catalog to page 2
-    const catalogPagination = screen.getByTestId("catalog-pagination");
-    fireEvent.click(within(catalogPagination).getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Kuro Item 13")).toBeInTheDocument();
-    expect(screen.queryByText("Kuro Item 1")).not.toBeInTheDocument();
+    // Curated blog slice (home_blog_limit = 3) + View All Articles (11) link
+    expect(screen.getByText("Editorial Article 1")).toBeInTheDocument();
+    expect(screen.getByText("Editorial Article 3")).toBeInTheDocument();
+    expect(screen.queryByText("Editorial Article 4")).not.toBeInTheDocument();
+    const viewAllBlog = screen.getByTestId("view-all-blog-link");
+    expect(viewAllBlog).toHaveAttribute("href", APP_ROUTES.PUBLIC_BLOG);
+    expect(viewAllBlog).toHaveTextContent("View All Articles (11)");
 
-    // Search resets to page 1 and filters by SKU
-    const searchInput = screen.getByRole("searchbox");
-    fireEvent.change(searchInput, { target: { value: "KURO-002" } });
-    expect(screen.getByText("Kuro Item 2")).toBeInTheDocument();
-    expect(screen.queryByText("Kuro Item 13")).not.toBeInTheDocument();
-    expect(screen.getByTestId("catalog-count")).toHaveTextContent("1");
+    // Curated lookup slice (home_lookup_limit = 2) + View All Records (9) link
+    expect(screen.getByText("Certified Record 1")).toBeInTheDocument();
+    expect(screen.getByText("Certified Record 2")).toBeInTheDocument();
+    expect(screen.queryByText("Certified Record 3")).not.toBeInTheDocument();
+    const viewAllLookup = screen.getByTestId("view-all-lookup-link");
+    expect(viewAllLookup).toHaveAttribute("href", APP_ROUTES.PUBLIC_LOOKUP);
+    expect(viewAllLookup).toHaveTextContent("View All Records (9)");
+  });
 
-    // Clear search and select Branch A -> keeps Branch A (5 items) + company-wide null (5 items) = 10 items
-    fireEvent.change(searchInput, { target: { value: "" } });
-    const branchSelect = screen.getByRole("combobox", { name: "All Branches" });
-    fireEvent.change(branchSelect, { target: { value: "branch-a" } });
+  it("reloads localized portal data from portalApi.publicPortal when toggling EN/VI", async () => {
+    const enBundle = makeBundle(2, 1, 0);
+    const viBundle: PortalBundle = {
+      ...enBundle,
+      ui_config: { ...enBundle.ui_config, brand_name: "Tập đoàn Kuro" },
+      products: [{ ...enBundle.products[0], name: "Áo khoác Kuro" }],
+    };
+    mockPublicPortal.mockResolvedValueOnce(viBundle);
+
+    renderStorefront(enBundle);
+    expect(screen.getByText("Kuro Item 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch language" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("catalog-count")).toHaveTextContent("10");
+      expect(mockPublicPortal).toHaveBeenCalledWith("kuro-group", "vi");
     });
-    expect(screen.getByText("Kuro Item 1")).toBeInTheDocument();
-    expect(screen.getByText("Kuro Item 3")).toBeInTheDocument();
-    expect(screen.queryByText("Kuro Item 2")).not.toBeInTheDocument();
+    expect(await screen.findByText("Áo khoác Kuro")).toBeInTheDocument();
+    expect(screen.getByText("Tập đoàn Kuro")).toBeInTheDocument();
+  });
 
-    // Blog page 1 shows posts 1..6, page 2 shows 7..8
-    expect(screen.getByText("Editorial Article 1")).toBeInTheDocument();
-    expect(screen.getByText("Editorial Article 6")).toBeInTheDocument();
-    expect(screen.queryByText("Editorial Article 7")).not.toBeInTheDocument();
+  it("opens and closes the mobile end-user sidebar drawer cleanly", () => {
+    const bundle = makeBundle(2, 1, 0);
+    renderStorefront(bundle);
 
-    const blogPagination = screen.getByTestId("blog-pagination");
-    fireEvent.click(within(blogPagination).getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Editorial Article 7")).toBeInTheDocument();
-    expect(screen.queryByText("Editorial Article 1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("storefront-mobile-drawer")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("storefront-mobile-menu-btn"));
+    expect(screen.getByTestId("storefront-mobile-drawer")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation" }));
+    expect(screen.queryByTestId("storefront-mobile-drawer")).not.toBeInTheDocument();
   });
 
   it("reads pending cart item from sessionStorage on mount, opens cart drawer, and has empty buyer inputs", async () => {
-    const bundle = makeBundle(3, 0);
+    const bundle = makeBundle(3, 0, 0);
     window.sessionStorage.setItem(
       STORAGE_KEYS.PENDING_CART_ITEM,
       JSON.stringify({
@@ -251,7 +300,8 @@ describe("StorefrontView", () => {
   });
 
   it("renders curated SVG imagery for catalog & blog cards and strips unsafe header_menu hrefs", () => {
-    const bundle = makeBundle(2, 1);
+    const bundle = makeBundle(2, 1, 0);
+    bundle.ui_config.logo_url = "javascript:alert(1)";
     bundle.ui_config.header_menu = [
       { label: "Catalog", href: "#catalog" },
       { label: "Malicious JS", href: "javascript:alert(1)" },
@@ -260,6 +310,10 @@ describe("StorefrontView", () => {
     ];
 
     renderStorefront(bundle);
+
+    // Unsafe logo_url falls back to accent dot
+    expect(screen.queryByTestId("tenant-brand-logo")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tenant-brand-dot")).toBeInTheDocument();
 
     expect(screen.getByRole("link", { name: "Catalog" })).toHaveAttribute("href", "#catalog");
     expect(screen.queryByRole("link", { name: "Malicious JS" })).not.toBeInTheDocument();

@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import { ArrowRight, BookOpen, Check, Database, Lock, SearchCheck } from "lucide-react";
-import { APP_ROUTES, MODULE_KEYS, PAGINATION } from "~/core/constants";
+import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { HomepageBlock, PortalBundle } from "~/core/schemas";
 import { formatMoney, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
@@ -26,29 +26,47 @@ export function StorefrontEditorialSection({
   onUnlockLookup,
 }: StorefrontEditorialSectionProps) {
   const { t } = useLocale();
-  const [blogPage, setBlogPage] = useState(1);
+  const ui = bundle.ui_config;
 
-  const blogPageSize = PAGINATION.STOREFRONT_BLOG_PAGE_SIZE;
-  const totalBlogPages = Math.max(1, Math.ceil(bundle.blog_posts.length / blogPageSize));
-  const safeBlogPage = Math.min(blogPage, totalBlogPages);
-  const paginatedPosts = useMemo(
-    () => bundle.blog_posts.slice((safeBlogPage - 1) * blogPageSize, safeBlogPage * blogPageSize),
-    [bundle.blog_posts, safeBlogPage, blogPageSize]
+  const lookupLimit = Math.max(1, ui.home_lookup_limit || 3);
+  const blogLimit = Math.max(1, ui.home_blog_limit || 3);
+
+  const previewLookups = useMemo(
+    () => bundle.lookup_records.slice(0, lookupLimit),
+    [bundle.lookup_records, lookupLimit]
   );
+  const previewPosts = useMemo(
+    () => bundle.blog_posts.slice(0, blogLimit),
+    [bundle.blog_posts, blogLimit]
+  );
+
+  const totalLookups = bundle.total_lookup_records ?? bundle.lookup_records.length;
+  const totalPosts = bundle.total_blog_posts ?? bundle.blog_posts.length;
 
   return (
     <>
-      {modules.has(MODULE_KEYS.LOOKUP) && bundle.lookup_records.length > 0 && (
+      {modules.has(MODULE_KEYS.LOOKUP) && previewLookups.length > 0 && (
         <section id="lookup" className="space-y-4">
-          <div className="flex items-center gap-2">
-            <SearchCheck className="h-5 w-5 shrink-0 text-teal-700" />
-            <div>
-              <h2 className="text-xl font-bold text-stone-900">{t.lookupPublicTitle}</h2>
-              <p className="text-xs text-stone-500">{t.lookupPublicSubtitle}</p>
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div className="flex items-center gap-2">
+              <SearchCheck className="h-5 w-5 shrink-0 text-teal-700" />
+              <div>
+                <h2 className="text-xl font-bold text-stone-900">{t.lookupPublicTitle}</h2>
+                <p className="text-xs text-stone-500">{t.lookupPublicSubtitle}</p>
+              </div>
             </div>
+            <Link
+              to={APP_ROUTES.PUBLIC_LOOKUP}
+              data-testid="view-all-lookup-link"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 sm:self-auto"
+            >
+              {t.viewAllLookupBtn} ({totalLookups})
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {bundle.lookup_records.map((rec) => {
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {previewLookups.map((rec) => {
               const unlocked = unlockedLookup[rec.record_code];
               return (
                 <div
@@ -97,17 +115,28 @@ export function StorefrontEditorialSection({
         </section>
       )}
 
-      {modules.has(MODULE_KEYS.BLOG) && bundle.blog_posts.length > 0 && (
+      {modules.has(MODULE_KEYS.BLOG) && previewPosts.length > 0 && (
         <section id="blog" className="space-y-4">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 shrink-0 text-teal-700" />
-            <div>
-              <h2 className="text-xl font-bold text-stone-900">{t.blogPublicTitle}</h2>
-              <p className="text-xs text-stone-500">{t.blogPublicSubtitle}</p>
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 shrink-0 text-teal-700" />
+              <div>
+                <h2 className="text-xl font-bold text-stone-900">{t.blogPublicTitle}</h2>
+                <p className="text-xs text-stone-500">{t.blogPublicSubtitle}</p>
+              </div>
             </div>
+            <Link
+              to={APP_ROUTES.PUBLIC_BLOG}
+              data-testid="view-all-blog-link"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 sm:self-auto"
+            >
+              {t.viewAllBlogBtn} ({totalPosts})
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {paginatedPosts.map((post) => {
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {previewPosts.map((post) => {
               const coverImg = resolveBlogCoverImage(
                 post.cover_image_url,
                 post.slug,
@@ -140,7 +169,9 @@ export function StorefrontEditorialSection({
                           {post.title}
                         </Link>
                       </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-stone-600">{post.excerpt}</p>
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-stone-600">
+                        {post.excerpt}
+                      </p>
                     </div>
                     <div className="mt-4 border-t border-stone-100 pt-3">
                       <Link
@@ -157,37 +188,6 @@ export function StorefrontEditorialSection({
               );
             })}
           </div>
-
-          {totalBlogPages > 1 && (
-            <div
-              data-testid="blog-pagination"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600"
-            >
-              <span>
-                {t.paginationPage} <strong className="text-stone-900">{safeBlogPage}</strong> /{" "}
-                {totalBlogPages} · {t.paginationTotal}:{" "}
-                <strong className="text-stone-900">{bundle.blog_posts.length}</strong>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBlogPage((prev) => Math.max(1, prev - 1))}
-                  disabled={safeBlogPage <= 1}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-                >
-                  {t.paginationPrev}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBlogPage((prev) => Math.min(totalBlogPages, prev + 1))}
-                  disabled={safeBlogPage >= totalBlogPages}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-                >
-                  {t.paginationNext}
-                </button>
-              </div>
-            </div>
-          )}
         </section>
       )}
 

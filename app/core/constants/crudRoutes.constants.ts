@@ -93,6 +93,7 @@ export const PAGINATION_LIMITS = {
   MAX_PAGE_SIZE: 200,
   DEFAULT_PAGE_SIZE: 20,
   PAGE_SIZE_OPTIONS: [10, 20, 50, 100, 200],
+  PUBLIC_CATALOG_PAGE_SIZES: [12, 24, 50, 100, 200],
 } as const;
 
 export const LOCALE_COOKIE_NAME = "modular_saas_locale" as const;

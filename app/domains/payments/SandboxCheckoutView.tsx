@@ -8,6 +8,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import { formatMoney } from "~/core/tenant/tenantHost";
 
 interface CheckoutState {
+  flowType?: "order" | "lookup";
   order?: {
     order_id: string;
     order_number: string;
@@ -22,6 +23,7 @@ export function SandboxCheckoutView() {
   const location = useLocation();
   const state = (location.state || {}) as CheckoutState;
   const order = state.order;
+  const flowType = state.flowType || "order";
   const [idemKey] = useState(() => `idem-${order?.intent_id || Date.now()}`);
   const [logs, setLogs] = useState<Array<Record<string, unknown>>>([]);
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export function SandboxCheckoutView() {
     setBusy(true);
     try {
       const res = await paymentsApi.simulateWebhook({
-        flow_type: "order",
+        flow_type: flowType,
         reference_id: order!.order_id,
         intent_id: order!.intent_id,
         event_type: eventType,

@@ -296,4 +296,62 @@ describe("CustomerPortalView", () => {
     );
     expect(paidBadges).toHaveLength(1);
   });
+
+  it("renders custom company logo from initialPortal and has no Switch Company link", () => {
+    render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <CustomerPortalView
+            initialPortal={{
+              company: {
+                id: "comp-1",
+                slug: "kuro-group",
+                name: "Kuro Commerce Group",
+                industry: "fashion",
+                schema_name: "company_kuro_group",
+                plan_code: "enterprise",
+                enabled_modules: ["commerce"],
+                version_lock: 1,
+              },
+              cloud_provider: "local",
+              ui_config: {
+                company_id: "comp-1",
+                slug: "kuro-group",
+                industry: "fashion",
+                schema_name: "company_kuro_group",
+                brand_name: "Kuro Commerce Group",
+                tagline: "Enterprise",
+                logo_url: "/images/logo-kuro.svg",
+                accent_color: "#C2410C",
+                surface_theme: "warm",
+                seo_title: "Kuro",
+                seo_description: "Desc",
+                seo_keywords: "kuro",
+                header_menu: [],
+                homepage_blocks: [],
+                sidebar_items: [],
+                show_storefront_sidebar: true,
+                storefront_sidebar: [],
+                home_featured_limit: 4,
+                home_blog_limit: 3,
+                home_lookup_limit: 3,
+                dashboard_panels: [],
+                translations: {},
+                version_lock: 1,
+                updated_at: "2026-12-30T00:00:00Z",
+              },
+              branches: [],
+              categories: [],
+              products: [],
+              blog_posts: [],
+              lookup_records: [],
+            }}
+          />
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("tenant-brand-logo")).toHaveAttribute("src", "/images/logo-kuro.svg");
+    expect(screen.queryByRole("link", { name: /Switch Company/i })).not.toBeInTheDocument();
+  });
 });

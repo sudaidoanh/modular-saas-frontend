@@ -463,4 +463,11 @@ export const vi: TranslationDictionary = {
   viewAllLookupBtn: "Xem tất cả Hồ sơ",
   branchDescriptionLabel: "Mô tả Chi nhánh",
   lookupDescriptionLabel: "Mô tả Chi tiết",
+  storefrontNavOverview: "Tổng quan",
+  storefrontNavAllProducts: "Tất cả Sản phẩm",
+  storefrontNavLookup: "Tra cứu Hồ sơ",
+  storefrontNavBlog: "Tin tức & Blog",
+  storefrontSidebarNavHeading: "Điều hướng Cửa hàng",
+  storefrontSidebarBranchesHeading: "Chi nhánh",
+  lookupEmailPlaceholder: "Email nhận biên lai & mở khóa (tùy chọn)",
 };

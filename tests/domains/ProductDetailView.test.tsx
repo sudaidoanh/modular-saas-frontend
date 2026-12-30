@@ -171,5 +171,23 @@ describe("ProductDetailView & BlogDetailView", () => {
       expect(link.textContent?.trim()).toBe("← Company Portal");
       expect(link.querySelector("svg")).toBeNull();
     }
+    expect(screen.queryByRole("link", { name: /Switch Company/i })).not.toBeInTheDocument();
+  });
+
+  it("renders custom company logo and switches localized product/blog text cleanly on EN/VI toggle", () => {
+    const prod = makeDetail("https://cdn.example.com/kuro-tee.jpg");
+    prod.ui_config.logo_url = "/images/logo-kuro.svg";
+    prod.product.translations = {
+      vi: { name: "Áo thun Kuro Cao cấp", description: "Cotton hữu cơ dày dặn" },
+    };
+
+    renderProduct(prod);
+    expect(screen.getByTestId("tenant-brand-logo")).toHaveAttribute("src", "/images/logo-kuro.svg");
+    expect(screen.queryByRole("link", { name: /Switch Company/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kuro Heavyweight Tee" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch language" }));
+    expect(screen.getByRole("heading", { name: "Áo thun Kuro Cao cấp" })).toBeInTheDocument();
+    expect(screen.getByText("Cotton hữu cơ dày dặn")).toBeInTheDocument();
   });
 });

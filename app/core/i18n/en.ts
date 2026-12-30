@@ -464,4 +464,11 @@ export const en: TranslationDictionary = {
   viewAllLookupBtn: "View All Records",
   branchDescriptionLabel: "Branch Description",
   lookupDescriptionLabel: "Detailed Description",
+  storefrontNavOverview: "Overview",
+  storefrontNavAllProducts: "All Products",
+  storefrontNavLookup: "Paid Lookup",
+  storefrontNavBlog: "Journal & Blog",
+  storefrontSidebarNavHeading: "Storefront Navigation",
+  storefrontSidebarBranchesHeading: "Our Branches",
+  lookupEmailPlaceholder: "Email for receipt & unlock (optional)",
 };

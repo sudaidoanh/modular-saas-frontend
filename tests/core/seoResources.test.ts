@@ -166,7 +166,7 @@ describe("SEO resource routes (sitemap.xml & robots.txt)", () => {
         pattern: "/products/:sku",
       });
 
-      expect(result.data).toEqual({ detail: null });
+      expect(result.data).toEqual({ detail: null, locale: "en" });
       expect(result.init?.status).toBe(404);
     });
 
@@ -184,8 +184,43 @@ describe("SEO resource routes (sitemap.xml & robots.txt)", () => {
         pattern: "/blog/:slug",
       });
 
-      expect(result.data).toEqual({ detail: null });
+      expect(result.data).toEqual({ detail: null, locale: "en" });
       expect(result.init?.status).toBe(404);
+    });
+
+    it("passes resolved SSR locale (?lang=vi) to product and blog detail APIs", async () => {
+      const prodSpy = vi
+        .spyOn(publicSeoApi, "getProduct")
+        .mockRejectedValue(new ApiError("404", 404));
+      const blogSpy = vi
+        .spyOn(publicSeoApi, "getBlogPost")
+        .mockRejectedValue(new ApiError("404", 404));
+
+      const prodReq = new Request("http://kuro-group.localhost:5173/products/KURO-1?lang=vi", {
+        headers: { host: "kuro-group.localhost:5173" },
+      });
+      const prodRes = await productLoader({
+        request: prodReq,
+        params: { sku: "KURO-1" },
+        context: {},
+        url: new URL(prodReq.url),
+        pattern: "/products/:sku",
+      });
+      expect(prodSpy).toHaveBeenCalledWith("KURO-1", "kuro-group", "vi");
+      expect(prodRes.data.locale).toBe("vi");
+
+      const blogReq = new Request("http://kuro-group.localhost:5173/blog/launch?lang=vi", {
+        headers: { host: "kuro-group.localhost:5173" },
+      });
+      const blogRes = await blogLoader({
+        request: blogReq,
+        params: { slug: "launch" },
+        context: {},
+        url: new URL(blogReq.url),
+        pattern: "/blog/:slug",
+      });
+      expect(blogSpy).toHaveBeenCalledWith("launch", "kuro-group", "vi");
+      expect(blogRes.data.locale).toBe("vi");
     });
   });
 

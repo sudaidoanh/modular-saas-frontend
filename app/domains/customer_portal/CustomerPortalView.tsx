@@ -5,7 +5,8 @@ import { customerPortalApi } from "~/core/api/domainApis";
 import { APP_ROUTES, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { CustomerOrder, CustomerUnlockedLookup } from "~/core/schemas";
+import type { CustomerOrder, CustomerUnlockedLookup, PortalBundle } from "~/core/schemas";
+import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
 import { CustomerLookupsPanel } from "./CustomerLookupsPanel";
 import { CustomerOrdersPanel } from "./CustomerOrdersPanel";
 import { CustomerOtpCard } from "./CustomerOtpCard";
@@ -13,9 +14,11 @@ import { decodeJwtEmail, getHttpErrorStatus, resolveStorageContext } from "./val
 
 type ActiveTab = "orders" | "lookups";
 
-export function CustomerPortalView() {
+export function CustomerPortalView({
+  initialPortal = null,
+}: { initialPortal?: PortalBundle | null } = {}) {
   const { t } = useLocale();
-  const [companySlug, setCompanySlug] = useState<string | undefined>(undefined);
+  const [companySlug, setCompanySlug] = useState<string | undefined>(initialPortal?.company.slug);
   const [storageKey, setStorageKey] = useState<string>(
     `${STORAGE_KEYS.CUSTOMER_TOKEN_PREFIX}default`
   );
@@ -159,14 +162,27 @@ export function CustomerPortalView() {
     void loadCustomerData(customerToken, companySlug, { storageKey, emailStorageKey });
   }
 
+  const safeLogoUrl = isSafeAssetUrl(initialPortal?.ui_config.logo_url)
+    ? initialPortal.ui_config.logo_url.trim()
+    : null;
+
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
       <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            {safeLogoUrl ? (
+              <img
+                src={safeLogoUrl}
+                alt={initialPortal?.ui_config.brand_name || t.myPortalTitle}
+                data-testid="tenant-brand-logo"
+                className="h-9 w-9 shrink-0 rounded-xl object-contain"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-base font-bold tracking-tight text-stone-900">
