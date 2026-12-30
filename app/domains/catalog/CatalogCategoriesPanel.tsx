@@ -1,49 +1,21 @@
-import React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router";
+import { Pencil, Trash2 } from "lucide-react";
+import { adminCatalogCategoryEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category } from "~/core/schemas";
-
-export interface CategoryDraft {
-  name: string;
-  slug: string;
-}
 
 interface CatalogCategoriesPanelProps {
   categories: Category[];
   canWrite: boolean;
   hasToken: boolean;
-  catName: string;
-  catSlug: string;
-  editingCatId: string | null;
-  catDraft: CategoryDraft;
-  busyId: string | null;
-  onCatNameChange: (value: string) => void;
-  onCatSlugChange: (value: string) => void;
-  onCatDraftChange: (updater: (prev: CategoryDraft) => CategoryDraft) => void;
-  onAddCategory: (e: React.FormEvent) => void;
-  onStartEditCategory: (category: Category) => void;
-  onSaveCategory: (e: React.FormEvent, id: string) => void;
-  onCancelEditCategory: () => void;
-  onDeleteCategory: (id: string) => void;
+  onRequestDeleteCategory: (category: Category) => void;
 }
 
 export function CatalogCategoriesPanel({
   categories,
   canWrite,
   hasToken,
-  catName,
-  catSlug,
-  editingCatId,
-  catDraft,
-  busyId,
-  onCatNameChange,
-  onCatSlugChange,
-  onCatDraftChange,
-  onAddCategory,
-  onStartEditCategory,
-  onSaveCategory,
-  onCancelEditCategory,
-  onDeleteCategory,
+  onRequestDeleteCategory,
 }: CatalogCategoriesPanelProps) {
   const { t } = useLocale();
 
@@ -52,120 +24,67 @@ export function CatalogCategoriesPanel({
       <h2 className="text-sm font-semibold text-stone-900">
         {t.categoriesHeading} ({categories.length})
       </h2>
-      <div className="space-y-2">
-        {categories.map((c) => {
-          const isEditing = canWrite && editingCatId === c.id;
-          const isBusy = busyId === c.id;
 
-          return (
-            <div
-              key={c.id}
-              className="rounded-lg border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
-            >
-              {isEditing ? (
-                <form onSubmit={(e) => onSaveCategory(e, c.id)} className="space-y-2">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      aria-label={`Edit name for category ${c.name}`}
-                      value={catDraft.name}
-                      onChange={(e) =>
-                        onCatDraftChange((prev) => ({ ...prev, name: e.target.value }))
-                      }
-                      required
-                      className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
-                    />
-                    <input
-                      aria-label={`Edit slug for category ${c.name}`}
-                      value={catDraft.slug}
-                      onChange={(e) =>
-                        onCatDraftChange((prev) => ({ ...prev, slug: e.target.value }))
-                      }
-                      required
-                      className="rounded border border-stone-300 bg-white px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="submit"
-                      data-testid={`save-category-${c.id}`}
-                      disabled={isBusy}
-                      className="rounded bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-stone-800 disabled:opacity-50"
-                    >
-                      {t.actionSave}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`cancel-category-${c.id}`}
-                      disabled={isBusy}
-                      onClick={onCancelEditCategory}
-                      className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                    >
-                      {t.actionCancel}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="font-semibold text-stone-900">{c.name}</span>
-                    <span className="ml-2 font-mono text-stone-500">/{c.slug}</span>
-                  </div>
-                  {canWrite && hasToken && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        data-testid={`edit-category-${c.id}`}
-                        onClick={() => onStartEditCategory(c)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 hover:text-stone-900"
-                      >
-                        <Pencil className="h-3 w-3" /> {t.actionEdit}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete category ${c.name}`}
-                        onClick={() => onDeleteCategory(c.id)}
-                        className="text-stone-400 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
+      <div className="overflow-x-auto rounded-lg border border-stone-200">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
+            <tr>
+              <th className="px-3 py-2 font-medium">Category</th>
+              <th className="px-3 py-2 font-medium">Slug</th>
+              <th className="px-3 py-2 font-medium">Ver</th>
+              {canWrite && hasToken && (
+                <th className="px-3 py-2 text-right font-medium">Actions</th>
               )}
-            </div>
-          );
-        })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {categories.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={canWrite && hasToken ? 4 : 3}
+                  className="px-3 py-6 text-center text-stone-500"
+                >
+                  No categories yet.
+                </td>
+              </tr>
+            ) : (
+              categories.map((category) => (
+                <tr key={category.id} data-testid={`category-row-${category.id}`}>
+                  <td className="px-3 py-2.5 font-semibold text-stone-900">{category.name}</td>
+                  <td className="px-3 py-2.5 font-mono text-stone-500">/{category.slug}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                      v{category.version_lock}
+                    </span>
+                  </td>
+                  {canWrite && hasToken && (
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <Link
+                          to={adminCatalogCategoryEditPath(category.id)}
+                          data-testid={`edit-category-${category.id}`}
+                          className="inline-flex items-center gap-1 rounded border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          <Pencil className="h-3 w-3" /> {t.actionEdit}
+                        </Link>
+                        <button
+                          type="button"
+                          aria-label={`Delete category ${category.name}`}
+                          data-testid={`delete-category-${category.id}`}
+                          onClick={() => onRequestDeleteCategory(category)}
+                          className="inline-flex items-center rounded border border-red-200 bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
-
-      {canWrite && (
-        <form onSubmit={onAddCategory} className="space-y-2 border-t border-stone-100 pt-3">
-          <input
-            value={catName}
-            onChange={(e) => {
-              onCatNameChange(e.target.value);
-              onCatSlugChange(
-                e.target.value
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "-")
-                  .replace(/(^-|-$)/g, "")
-              );
-            }}
-            placeholder="Category name"
-            required
-            className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
-          />
-          <input
-            value={catSlug}
-            onChange={(e) => onCatSlugChange(e.target.value)}
-            placeholder="slug"
-            required
-            className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs"
-          />
-          <button className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white">
-            <Plus className="h-3.5 w-3.5" /> {t.addCategory}
-          </button>
-        </form>
-      )}
     </div>
   );
 }

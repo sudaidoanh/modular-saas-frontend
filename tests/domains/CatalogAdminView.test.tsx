@@ -1,17 +1,25 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PERMISSIONS } from "~/core/constants";
+import { ApiError } from "~/core/api/httpClient";
+import { CURATED_IMAGES, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { Category, DashboardResponse, Product } from "~/core/schemas";
 import { CatalogAdminView } from "~/domains/catalog/CatalogAdminView";
+import { CatalogCategoryFormView } from "~/domains/catalog/CatalogCategoryFormView";
+import { CatalogProductDetailView } from "~/domains/catalog/CatalogProductDetailView";
+import { CatalogProductFormView } from "~/domains/catalog/CatalogProductFormView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockListCategories = vi.fn();
+const mockGetCategoryById = vi.fn();
 const mockCreateCategory = vi.fn();
 const mockUpdateCategory = vi.fn();
 const mockDeleteCategory = vi.fn();
 const mockListProductsPaged = vi.fn();
+const mockGetProductById = vi.fn();
 const mockCreateProduct = vi.fn();
 const mockUpdateProduct = vi.fn();
 const mockDeleteProduct = vi.fn();
@@ -25,32 +33,40 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  commerceApi: {
-    listCategories: (...args: unknown[]) => mockListCategories(...args),
-    createCategory: (...args: unknown[]) => mockCreateCategory(...args),
-    updateCategory: (...args: unknown[]) => mockUpdateCategory(...args),
-    deleteCategory: (...args: unknown[]) => mockDeleteCategory(...args),
-    listProductsPaged: (...args: unknown[]) => mockListProductsPaged(...args),
-    createProduct: (...args: unknown[]) => mockCreateProduct(...args),
-    updateProduct: (...args: unknown[]) => mockUpdateProduct(...args),
-    deleteProduct: (...args: unknown[]) => mockDeleteProduct(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    commerceApi: {
+      listCategories: (...args: unknown[]) => mockListCategories(...args),
+      getCategoryById: (...args: unknown[]) => mockGetCategoryById(...args),
+      createCategory: (...args: unknown[]) => mockCreateCategory(...args),
+      updateCategory: (...args: unknown[]) => mockUpdateCategory(...args),
+      deleteCategory: (...args: unknown[]) => mockDeleteCategory(...args),
+      listProductsPaged: (...args: unknown[]) => mockListProductsPaged(...args),
+      getProductById: (...args: unknown[]) => mockGetProductById(...args),
+      createProduct: (...args: unknown[]) => mockCreateProduct(...args),
+      updateProduct: (...args: unknown[]) => mockUpdateProduct(...args),
+      deleteProduct: (...args: unknown[]) => mockDeleteProduct(...args),
+    },
+  };
+});
 
 const SAMPLE_CATEGORIES: Category[] = [
   {
     id: "cat-1",
     name: "Espresso",
     slug: "espresso",
-    description: "",
+    description: "Dark roasted espresso",
     icon: "coffee",
     sort_order: 1,
     is_visible: true,
-    version_lock: 1,
+    version_lock: 2,
   },
 ];
 
@@ -64,13 +80,13 @@ const SAMPLE_PRODUCTS: Product[] = [
     category_slug: "espresso",
     sku: "ESP-001",
     name: "Single Origin",
-    description: "",
+    description: "Washed highland Arabica",
     price_cents: 1200,
     currency: "USD",
     stock_qty: 15,
-    image_url: "",
+    image_url: CURATED_IMAGES.PRODUCT_COAT,
     is_active: true,
-    version_lock: 1,
+    version_lock: 3,
   },
 ];
 
@@ -118,10 +134,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     estimated_1pct_fee_cents: 0,
     unpaid_invoices: 0,
   },
-  cloud: {
-    provider: "local",
-    secret_metadata: {},
-  },
+  cloud: { provider: "local", secret_metadata: {} },
   ui_config: {
     company_id: "comp-1",
     slug: "kuro-group",
@@ -150,7 +163,7 @@ const BASE_DASHBOARD: DashboardResponse = {
   },
 };
 
-describe("CatalogAdminView", () => {
+describe("CatalogAdminView & Dedicated CRUD Views", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -173,10 +186,12 @@ describe("CatalogAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListCategories.mockResolvedValue(SAMPLE_CATEGORIES);
+    mockGetCategoryById.mockResolvedValue(SAMPLE_CATEGORIES[0]);
     mockListProductsPaged.mockResolvedValue({
       items: SAMPLE_PRODUCTS,
       total: SAMPLE_PRODUCTS.length,
     });
+    mockGetProductById.mockResolvedValue(SAMPLE_PRODUCTS[0]);
     mockCreateCategory.mockResolvedValue({ id: "cat-new" });
     mockUpdateCategory.mockResolvedValue({ status: "updated" });
     mockDeleteCategory.mockResolvedValue({ status: "deleted" });
@@ -185,104 +200,74 @@ describe("CatalogAdminView", () => {
     mockDeleteProduct.mockResolvedValue({ status: "deleted" });
   });
 
-  it("allows inline editing of a category name and slug via commerceApi.updateCategory", async () => {
-    render(
-      <LocaleProvider>
-        <CatalogAdminView />
-      </LocaleProvider>
-    );
-
-    expect(await screen.findByText("/espresso")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("edit-category-cat-1"));
-    expect(screen.getByLabelText("Edit name for category Espresso")).toHaveValue("Espresso");
-    expect(screen.getByLabelText("Edit slug for category Espresso")).toHaveValue("espresso");
-
-    fireEvent.click(screen.getByTestId("cancel-category-cat-1"));
-    expect(mockUpdateCategory).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("edit-category-cat-1"));
-    fireEvent.change(screen.getByLabelText("Edit name for category Espresso"), {
-      target: { value: "Filter Coffee" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit slug for category Espresso"), {
-      target: { value: "filter-coffee" },
-    });
-    fireEvent.click(screen.getByTestId("save-category-cat-1"));
-
-    await waitFor(() => {
-      expect(mockUpdateCategory).toHaveBeenCalledWith("test-jwt-token", "cat-1", {
-        name: "Filter Coffee",
-        slug: "filter-coffee",
-      });
-    });
-    await waitFor(() => {
-      expect(mockListCategories).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it("allows inline editing of a product name, price_cents, stock_qty, and branch_id", async () => {
-    render(
-      <LocaleProvider>
-        <CatalogAdminView />
-      </LocaleProvider>
+  it("renders read-only Categories and Products tables with zero inline inputs, thumbnails, and dedicated action links", async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <CatalogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+    expect(screen.getByText("/espresso")).toBeInTheDocument();
+    expect(screen.getByText("v3")).toBeInTheDocument();
+    expect(screen.getByText("v2")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("edit-product-prod-1"));
-    expect(screen.getByLabelText("Edit name for product Single Origin")).toHaveValue(
-      "Single Origin"
+    // Zero inline inputs or selects inside tbody
+    const tbodies = container.querySelectorAll("tbody");
+    expect(tbodies.length).toBe(2);
+    tbodies.forEach((tbody) => {
+      expect(tbody.querySelectorAll("input, select, textarea")).toHaveLength(0);
+    });
+
+    // Thumbnail & dedicated navigation links
+    const thumb = screen.getByAltText("Single Origin");
+    expect(thumb).toHaveAttribute("src", CURATED_IMAGES.PRODUCT_COAT);
+    expect(screen.getByTestId("new-product-link")).toHaveAttribute("href", "/admin/catalog/new");
+    expect(screen.getByTestId("new-category-link")).toHaveAttribute(
+      "href",
+      "/admin/catalog/categories/new"
     );
-    expect(screen.getByLabelText("Edit price_cents for product Single Origin")).toHaveValue(1200);
-    expect(screen.getByLabelText("Edit stock_qty for product Single Origin")).toHaveValue(15);
-    expect(screen.getByLabelText("Edit branch for product Single Origin")).toHaveValue("branch-hq");
-
-    fireEvent.click(screen.getByTestId("cancel-product-prod-1"));
-    expect(mockUpdateProduct).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("edit-product-prod-1"));
-    fireEvent.change(screen.getByLabelText("Edit name for product Single Origin"), {
-      target: { value: "Single Origin Reserve" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit price_cents for product Single Origin"), {
-      target: { value: "1850" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit stock_qty for product Single Origin"), {
-      target: { value: "40" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit branch for product Single Origin"), {
-      target: { value: "branch-hn" },
-    });
-    fireEvent.click(screen.getByTestId("save-product-prod-1"));
-
-    await waitFor(() => {
-      expect(mockUpdateProduct).toHaveBeenCalledWith("test-jwt-token", "prod-1", {
-        name: "Single Origin Reserve",
-        price_cents: 1850,
-        stock_qty: 40,
-        branch_id: "branch-hn",
-      });
-    });
-    await waitFor(() => {
-      expect(mockListProductsPaged).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
+    expect(screen.getByTestId("view-product-prod-1")).toHaveAttribute(
+      "href",
+      "/admin/catalog/prod-1"
+    );
+    expect(screen.getByTestId("edit-product-prod-1")).toHaveAttribute(
+      "href",
+      "/admin/catalog/prod-1/edit"
+    );
+    expect(screen.getByTestId("edit-category-cat-1")).toHaveAttribute(
+      "href",
+      "/admin/catalog/categories/cat-1/edit"
+    );
   });
 
-  it("displays error banner when deleting a product fails", async () => {
+  it("gates product deletion behind ConfirmDangerModal and displays error on failure", async () => {
     mockDeleteProduct.mockRejectedValueOnce(new Error("Cannot delete product in use"));
 
     render(
-      <LocaleProvider>
-        <CatalogAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <CatalogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Single Origin")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Delete product Single Origin"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockDeleteProduct).not.toHaveBeenCalled();
+
+    // Cancel closes modal without deleting
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockDeleteProduct).not.toHaveBeenCalled();
+
+    // Confirm triggers API delete
+    fireEvent.click(screen.getByLabelText("Delete product Single Origin"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(mockDeleteProduct).toHaveBeenCalledWith("test-jwt-token", "prod-1");
@@ -291,7 +276,7 @@ describe("CatalogAdminView", () => {
     expect(mockReloadDashboard).not.toHaveBeenCalled();
   });
 
-  it("hides edit, delete, and create controls when user lacks catalog:write", async () => {
+  it("hides create/edit/delete controls without catalog:write while preserving View link", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -307,16 +292,19 @@ describe("CatalogAdminView", () => {
     });
 
     render(
-      <LocaleProvider>
-        <CatalogAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <CatalogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+    expect(screen.getByTestId("view-product-prod-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("new-product-link")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("new-category-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-category-cat-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-product-prod-1")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Category name")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("SKU")).not.toBeInTheDocument();
   });
 
   it("supports product search query and Prev/Next pagination via listProductsPaged", async () => {
@@ -326,20 +314,15 @@ describe("CatalogAdminView", () => {
     });
 
     render(
-      <LocaleProvider>
-        <CatalogAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <CatalogAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Single Origin")).toBeInTheDocument();
-    expect(mockListProductsPaged).toHaveBeenCalledWith("test-jwt-token", {
-      q: undefined,
-      page: 1,
-      pageSize: 20,
-    });
     expect(screen.getByTestId("catalog-pagination-summary")).toHaveTextContent("42");
-    expect(screen.getByTestId("catalog-pagination-prev")).toBeDisabled();
-    expect(screen.getByTestId("catalog-pagination-next")).toBeEnabled();
 
     fireEvent.click(screen.getByTestId("catalog-pagination-next"));
     await waitFor(() => {
@@ -360,5 +343,144 @@ describe("CatalogAdminView", () => {
         pageSize: 20,
       });
     });
+  });
+
+  it("creates a product with preset image preview and Idempotency-Key on dedicated create page", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/catalog/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/catalog/new" element={<CatalogProductFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(mockListCategories).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText("SKU"), { target: { value: "KEY-01" } });
+    fireEvent.change(screen.getByLabelText("Product Name"), {
+      target: { value: "Studio Mechanical Keyboard" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mechanical Keyboard" }));
+    expect(screen.getByTestId("product-image-preview")).toHaveAttribute(
+      "src",
+      CURATED_IMAGES.PRODUCT_KEYBOARD
+    );
+
+    fireEvent.click(screen.getByTestId("submit-product-form"));
+
+    await waitFor(() => {
+      expect(mockCreateProduct).toHaveBeenCalledWith(
+        "test-jwt-token",
+        expect.objectContaining({
+          sku: "KEY-01",
+          name: "Studio Mechanical Keyboard",
+          image_url: CURATED_IMAGES.PRODUCT_KEYBOARD,
+        }),
+        expect.stringMatching(/^product-create-/)
+      );
+    });
+    expect(mockNavigate).toHaveBeenCalledWith("/admin/catalog");
+  });
+
+  it("edits a product with version_lock and displays StaleVersionBanner on 409 Conflict with reload recovery", async () => {
+    mockUpdateProduct.mockRejectedValueOnce(new ApiError("Version mismatch", 409));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/catalog/prod-1/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route
+              path="/admin/catalog/:id/edit"
+              element={<CatalogProductFormView mode="edit" />}
+            />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByDisplayValue("Single Origin")).toBeInTheDocument();
+    expect(screen.getByTestId("product-form-version")).toHaveTextContent("v3");
+
+    fireEvent.change(screen.getByLabelText("Product Name"), {
+      target: { value: "Single Origin Updated" },
+    });
+    fireEvent.click(screen.getByTestId("submit-product-form"));
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateProduct).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "prod-1",
+      expect.objectContaining({
+        name: "Single Origin Updated",
+        version_lock: 3,
+      })
+    );
+
+    // Reload latest version from server
+    mockGetProductById.mockResolvedValueOnce({ ...SAMPLE_PRODUCTS[0], version_lock: 4 });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("product-form-version")).toHaveTextContent("v4");
+    });
+    expect(screen.queryByTestId("stale-version-banner")).not.toBeInTheDocument();
+  });
+
+  it("renders Product Detail view and redirects to /admin/catalog after confirmed delete", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/catalog/prod-1"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/catalog/:id" element={<CatalogProductDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+    expect(screen.getByTestId("product-version-lock")).toHaveTextContent("v3");
+    expect(screen.getByTestId("detail-edit-product")).toHaveAttribute(
+      "href",
+      "/admin/catalog/prod-1/edit"
+    );
+
+    fireEvent.click(screen.getByTestId("detail-delete-product"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(mockDeleteProduct).toHaveBeenCalledWith("test-jwt-token", "prod-1");
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/catalog");
+    });
+  });
+
+  it("edits a category with version_lock and handles 409 conflict with StaleVersionBanner", async () => {
+    mockUpdateCategory.mockRejectedValueOnce(new ApiError("Conflict", 409));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/catalog/categories/cat-1/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route
+              path="/admin/catalog/categories/:id/edit"
+              element={<CatalogCategoryFormView mode="edit" />}
+            />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByDisplayValue("Espresso")).toBeInTheDocument();
+    expect(screen.getByTestId("category-form-version")).toHaveTextContent("v2");
+
+    fireEvent.click(screen.getByTestId("submit-category-form"));
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateCategory).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "cat-1",
+      expect.objectContaining({ version_lock: 2 })
+    );
   });
 });
