@@ -31,9 +31,16 @@ export function ConfirmDangerModal({
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !loading) {
-        onCancel();
+      if (event.key !== "Escape" || loading || event.isComposing) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        (target.getAttribute("data-mantine-stop-propagation") === "true" ||
+          target.closest('[data-mantine-stop-propagation="true"]'))
+      ) {
+        return;
       }
+      onCancel();
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);

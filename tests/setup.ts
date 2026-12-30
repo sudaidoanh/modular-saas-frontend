@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
-const { getComputedStyle } = window;
-window.getComputedStyle = (elt) => getComputedStyle(elt);
+const originalGetComputedStyle = window.getComputedStyle;
+window.getComputedStyle = (elt, pseudoElt) => originalGetComputedStyle(elt, pseudoElt);
 
 window.HTMLElement.prototype.scrollIntoView = () => {};
 

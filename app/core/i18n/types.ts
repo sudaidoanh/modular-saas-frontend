@@ -659,4 +659,6 @@ export interface TranslationDictionary {
   platformChatSubtitle: string;
   themeSwitchToDark: string;
   themeSwitchToLight: string;
+  validationInvalidEmail: string;
+  validationPasswordRequired: string;
 }

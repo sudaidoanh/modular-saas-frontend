@@ -62,6 +62,8 @@ export function NotificationBell({
       withArrow
       shadow="md"
       width={360}
+      middlewares={{ flip: true, shift: { padding: 8 } }}
+      styles={{ dropdown: { maxWidth: "calc(100vw - 2rem)" } }}
     >
       <Popover.Target>
         <ActionIcon
@@ -80,7 +82,7 @@ export function NotificationBell({
           <span
             data-testid="ws-status-dot"
             title={statusText}
-            className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ring-white ${
+            className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ring-[var(--mantine-color-body)] ${
               connected ? "bg-emerald-500" : "bg-amber-400"
             }`}
           />
@@ -100,8 +102,7 @@ export function NotificationBell({
         data-testid="notification-popover"
         role="dialog"
         aria-label={t.notificationsTitle}
-        className="fixed inset-x-4 overflow-hidden sm:inset-x-auto"
-        style={{ maxWidth: "calc(100vw - 2rem)" }}
+        className="overflow-hidden"
       >
         <Group justify="space-between" gap="xs" px="sm" py="xs" style={BORDER_BOTTOM}>
           <Group gap="xs">

@@ -54,15 +54,16 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const form = useForm({
     mode: "controlled",
-    initialValues: {
-      email: "",
-      password: DEMO_PASSWORD,
-    },
+    initialValues: { email: "", password: DEMO_PASSWORD },
     validate: {
-      email: (val) => (/^\S+@\S+\.\S+$/.test(val.trim()) ? null : "Invalid email address"),
-      password: (val) => (val.trim().length > 0 ? null : "Password is required"),
+      email: (val) =>
+        /^\S+@\S+\.\S+$/.test(val.trim()) ? null : tRef.current.validationInvalidEmail,
+      password: (val) => (val.trim().length > 0 ? null : tRef.current.validationPasswordRequired),
     },
   });
 

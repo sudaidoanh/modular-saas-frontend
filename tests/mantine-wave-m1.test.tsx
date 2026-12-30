@@ -104,6 +104,18 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(2);
 
+    // IME composing Escape must be ignored
+    fireEvent.keyDown(document, { key: "Escape", isComposing: true });
+    expect(onCancel).toHaveBeenCalledTimes(2);
+
+    // data-mantine-stop-propagation="true" target must be ignored
+    const stopTarget = document.createElement("input");
+    stopTarget.setAttribute("data-mantine-stop-propagation", "true");
+    document.body.appendChild(stopTarget);
+    fireEvent.keyDown(stopTarget, { key: "Escape" });
+    document.body.removeChild(stopTarget);
+    expect(onCancel).toHaveBeenCalledTimes(2);
+
     rerender(
       <LocaleProvider>
         <ConfirmDangerModal
@@ -210,8 +222,14 @@ describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
     expect(await screen.findByText("Invalid email address")).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
 
+    // Switching to Vietnamese updates validation feedback via i18n
+    fireEvent.click(screen.getByRole("button", { name: /switch language/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Đăng nhập/i }));
+    expect(await screen.findByText("Địa chỉ email không hợp lệ")).toBeInTheDocument();
+    expect(mockLogin).not.toHaveBeenCalled();
+
     fireEvent.change(emailInput, { target: { value: "owner@kuro.dev" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(screen.getByRole("button", { name: /Đăng nhập/i }));
 
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith("owner@kuro.dev", expect.any(String));

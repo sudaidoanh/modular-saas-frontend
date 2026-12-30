@@ -80,69 +80,54 @@ function canViewSidebarItem(
 function buildSidebarItems(
   baseItems: AdminSidebarItem[],
   actorPermissions: Set<string>,
-  labels: {
-    team: string;
-    inventory: string;
-    audit: string;
-    messages: string;
-    maintenance: string;
-  }
+  labels: Record<"team" | "inventory" | "audit" | "messages" | "maintenance", string>
 ): AdminSidebarItem[] {
   const items = baseItems.filter((i) => i.enabled);
-  const ensureAfter = (
-    item: AdminSidebarItem,
-    anchorId: string,
-    anchorPath: string,
-    prependIfMissing = false
+  const ensure = (
+    id: string,
+    label: string,
+    path: string,
+    anchor?: [string, string],
+    prepend = false
   ) => {
-    if (items.some((i) => i.id === item.id || i.path === item.path)) return;
-    const idx = items.findIndex((i) => i.id === anchorId || i.path === anchorPath);
+    if (items.some((i) => i.id === id || i.path === path)) return;
+    const item: AdminSidebarItem = { id, label, path, enabled: true };
+    const idx = anchor ? items.findIndex((i) => i.id === anchor[0] || i.path === anchor[1]) : -1;
     if (idx >= 0) items.splice(idx + 1, 0, item);
-    else if (prependIfMissing) items.unshift(item);
+    else if (prepend) items.unshift(item);
     else items.push(item);
   };
 
-  ensureAfter(
-    { id: "team", label: labels.team, path: APP_ROUTES.ADMIN_TEAM, enabled: true },
-    "branches",
-    APP_ROUTES.ADMIN_BRANCHES,
-    true
-  );
-  ensureAfter(
-    { id: "inventory", label: labels.inventory, path: APP_ROUTES.ADMIN_INVENTORY, enabled: true },
+  ensure("team", labels.team, APP_ROUTES.ADMIN_TEAM, ["branches", APP_ROUTES.ADMIN_BRANCHES], true);
+  ensure("inventory", labels.inventory, APP_ROUTES.ADMIN_INVENTORY, [
     "catalog",
-    APP_ROUTES.ADMIN_CATALOG
-  );
+    APP_ROUTES.ADMIN_CATALOG,
+  ]);
   if (actorPermissions.has(PERMISSIONS.ISOLATION_INSPECT)) {
-    ensureAfter(
-      { id: "audit", label: labels.audit, path: APP_ROUTES.ADMIN_AUDIT, enabled: true },
+    ensure("audit", labels.audit, APP_ROUTES.ADMIN_AUDIT, [
       "isolation",
-      APP_ROUTES.ADMIN_ISOLATION
-    );
+      APP_ROUTES.ADMIN_ISOLATION,
+    ]);
   }
-  if (!items.some((i) => i.id === "messages" || i.path === PHASE4C_ROUTES.ADMIN_MESSAGES)) {
-    items.push({
-      id: "messages",
-      label: labels.messages,
-      path: PHASE4C_ROUTES.ADMIN_MESSAGES,
-      enabled: true,
-    });
-  }
-  const canSeeMaintenance =
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE);
+  ensure("messages", labels.messages, PHASE4C_ROUTES.ADMIN_MESSAGES);
   if (
-    canSeeMaintenance &&
-    !items.some((i) => i.id === "maintenance" || i.path === PHASE4C_ROUTES.ADMIN_MAINTENANCE)
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
+    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE)
   ) {
-    items.push({
-      id: "maintenance",
-      label: labels.maintenance,
-      path: PHASE4C_ROUTES.ADMIN_MAINTENANCE,
-      enabled: true,
-    });
+    ensure("maintenance", labels.maintenance, PHASE4C_ROUTES.ADMIN_MAINTENANCE);
   }
   return items;
+}
+
+function ShellLoader() {
+  return (
+    <Center p="xl">
+      <Loader size="sm" />
+      <Text size="sm" c="dimmed" ml="sm">
+        Loading...
+      </Text>
+    </Center>
+  );
 }
 
 export function AdminShellView() {
@@ -191,16 +176,7 @@ export function AdminShellView() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
-  if (loading) {
-    return (
-      <Center p="xl">
-        <Loader size="sm" />
-        <Text size="sm" c="dimmed" ml="sm">
-          Loading...
-        </Text>
-      </Center>
-    );
-  }
+  if (loading) return <ShellLoader />;
   if (!token || !user) return <LoginView redirectTo={location.pathname} />;
   if (isPlatformUser) {
     return (
@@ -267,16 +243,7 @@ export function AdminShellView() {
       </Center>
     );
   }
-  if (!dashboard || dashboardToken !== token) {
-    return (
-      <Center p="xl">
-        <Loader size="sm" />
-        <Text size="sm" c="dimmed" ml="sm">
-          Loading...
-        </Text>
-      </Center>
-    );
-  }
+  if (!dashboard || dashboardToken !== token) return <ShellLoader />;
 
   const ui = dashboard.ui_config;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
@@ -355,6 +322,7 @@ export function AdminShellView() {
         size={288}
         padding={0}
         withCloseButton={false}
+        aria-label={t.mobileToggleNav}
         styles={{ body: { height: "100%" } }}
       >
         <div data-testid="admin-mobile-drawer" className="flex h-full flex-col">
@@ -372,10 +340,10 @@ export function AdminShellView() {
       </Drawer>
 
       <aside
-        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-72 lg:shrink-0 lg:flex-col"
+        className="hidden border-r lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-72 lg:shrink-0 lg:flex-col"
         style={{
           backgroundColor: "var(--mantine-color-body)",
-          borderRight: "1px solid var(--mantine-color-default-border)",
+          borderColor: "var(--mantine-color-default-border)",
         }}
       >
         <AdminSidebarContent
@@ -391,7 +359,9 @@ export function AdminShellView() {
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
           <Group justify="flex-end" gap="xs" mb="sm">
-            <ThemeToggle />
+            <div className="hidden lg:inline-flex">
+              <ThemeToggle />
+            </div>
             <NotificationBell
               connected={notifSocket.connected}
               notifications={notifSocket.notifications}

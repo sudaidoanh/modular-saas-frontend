@@ -273,7 +273,8 @@ describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Tel
     fireEvent.click(bellBtn);
     const popover = screen.getByTestId("notification-popover");
     expect(popover).toBeInTheDocument();
-    expect(popover.className).toContain("fixed inset-x-4");
+    expect(popover.className).not.toContain("fixed");
+    expect(popover.style.maxWidth).toBe("calc(100vw - 2rem)");
     expect(popover).toHaveTextContent("Live");
     expect(popover).toHaveTextContent("Company Provisioned");
     expect(popover).toHaveTextContent("company.provisioned");

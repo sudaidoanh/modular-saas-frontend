@@ -713,4 +713,6 @@ export const vi: TranslationDictionary = {
   platformChatSubtitle: "Kênh phối hợp riêng giữa Quản trị viên Platform và Kỹ sư Vận hành.",
   themeSwitchToDark: "Chuyển sang giao diện tối",
   themeSwitchToLight: "Chuyển sang giao diện sáng",
+  validationInvalidEmail: "Địa chỉ email không hợp lệ",
+  validationPasswordRequired: "Vui lòng nhập mật khẩu",
 };

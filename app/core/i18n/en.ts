@@ -715,4 +715,6 @@ export const en: TranslationDictionary = {
     "Private coordination channel between Platform administrators and Ops engineers.",
   themeSwitchToDark: "Switch to dark mode",
   themeSwitchToLight: "Switch to light mode",
+  validationInvalidEmail: "Invalid email address",
+  validationPasswordRequired: "Password is required",
 };

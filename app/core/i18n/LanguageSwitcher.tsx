@@ -10,7 +10,13 @@ export function LanguageSwitcher() {
       variant="default"
       size="xs"
       radius="xl"
-      leftSection={<Globe className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />}
+      leftSection={
+        <Globe
+          className="h-3.5 w-3.5"
+          style={{ color: "var(--mantine-color-teal-text)" }}
+          aria-hidden="true"
+        />
+      }
       onClick={toggleLocale}
       aria-label="Switch language"
       className="shrink-0 font-mono"
