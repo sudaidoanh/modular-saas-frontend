@@ -1,28 +1,45 @@
 import { API_ENDPOINTS } from "../constants";
-import { LookupAdminRecordListSchema } from "../schemas";
+import { LookupAdminRecordListSchema, LookupAdminRecordSchema } from "../schemas";
 import { httpRequest } from "./httpClient";
 
 export const lookupApi = {
-  createOrder: (payload: { record_code: string; requester_email: string }) =>
+  createOrder: (
+    payload: { record_code: string; requester_email: string },
+    idempotencyKey?: string
+  ) =>
     httpRequest<{
       lookup_order_id: string;
       record_code: string;
       subject_name: string;
       fee_cents: number;
       intent_id: string;
-    }>(API_ENDPOINTS.PUBLIC_LOOKUP_ORDERS, { method: "POST", body: JSON.stringify(payload) }),
+    }>(API_ENDPOINTS.PUBLIC_LOOKUP_ORDERS, {
+      method: "POST",
+      idempotencyKey,
+      body: JSON.stringify(payload),
+    }),
   listAdminRecords: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_LOOKUP_RECORDS, {
       token,
       schema: LookupAdminRecordListSchema,
     }),
-  createRecord: (token: string, payload: Record<string, unknown>) =>
+  getRecordById: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP}/${id}`, {
+      token,
+      schema: LookupAdminRecordSchema,
+    }),
+  createRecord: (token: string, payload: Record<string, unknown>, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_LOOKUP_RECORDS, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
     }),
-  updateRecord: (token: string, id: string, payload: Record<string, unknown>) =>
+  updateRecord: (
+    token: string,
+    id: string,
+    payload: Record<string, unknown> & { version_lock?: number }
+  ) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/${id}`, {
       method: "PATCH",
       token,

@@ -37,10 +37,11 @@ export const accountingApi = {
       token,
       schema: AccountingPeriodLockListSchema,
     }),
-  lockPeriod: (token: string, periodMonth: string) =>
+  lockPeriod: (token: string, periodMonth: string, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify({ period_month: periodMonth }),
       schema: AccountingPeriodLockSchema,
     }),
@@ -52,10 +53,11 @@ export const accountingApi = {
         token,
       }
     ),
-  postManualJournal: (token: string, payload: Record<string, unknown>) =>
+  postManualJournal: (token: string, payload: Record<string, unknown>, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_ACCOUNTING_JOURNALS, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
     }),
 };

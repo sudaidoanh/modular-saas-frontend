@@ -338,4 +338,38 @@ export const en: TranslationDictionary = {
   invoiceColCommissionDue: "1% Due",
   invoiceColStatus: "Status",
   invoiceDueLabel: "due",
+  confirmAction: "Confirm",
+  cancelAction: "Cancel",
+  dangerDeleteTitle: "Delete record?",
+  dangerDeleteDesc: "This action permanently removes the selected record and cannot be undone.",
+  dangerArchiveTitle: "Archive branch?",
+  dangerArchiveDesc: "Archiving deactivates this branch for new storefront orders and operations.",
+  dangerRevokeTitle: "Revoke team membership?",
+  dangerRevokeDesc: "This user will immediately lose access to this company workspace.",
+  dangerRefundTitle: "Issue order refund?",
+  dangerRefundDesc:
+    "This posts a refund entry, reverses 1% platform commission, and updates accounting.",
+  dangerLockPeriodTitle: "Lock accounting period?",
+  dangerLockPeriodDesc:
+    "Locking this month blocks new manual journal postings until explicitly unlocked.",
+  dangerPayrollTitle: "Run monthly payroll?",
+  dangerPayrollDesc:
+    "This calculates active branch salaries and posts an irreversible payroll journal entry.",
+  dangerSuspendTitle: "Suspend company tenant?",
+  dangerSuspendDesc:
+    "Suspending blocks storefront and admin access until the company is reactivated.",
+  dangerMigrationsTitle: "Run schema migrations?",
+  dangerMigrationsDesc:
+    "This applies pending SQL migrations across the control plane and all company schemas.",
+  staleVersionTitle: "409 Conflict — Record updated elsewhere",
+  staleVersionMessage:
+    "Another session modified this record since you opened it. Reload the latest version before saving.",
+  reloadLatest: "Reload latest",
+  viewDetail: "View detail",
+  editRecord: "Edit",
+  createNew: "Create new",
+  backToList: "Back to list",
+  imageUrlLabel: "Product Image URL",
+  coverImageUrlLabel: "Cover Image URL",
+  versionLockLabel: "Version lock",
 };

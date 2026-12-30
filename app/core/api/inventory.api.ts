@@ -21,11 +21,13 @@ export const inventoryApi = {
   },
   upsertStock: (
     token: string,
-    payload: { branch_id: string; product_id: string; stock_qty: number }
+    payload: { branch_id: string; product_id: string; stock_qty: number },
+    idempotencyKey?: string
   ) =>
     httpRequest(API_ENDPOINTS.ADMIN_INVENTORY, {
       method: "PUT",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
       schema: BranchInventorySchema,
     }),
@@ -44,11 +46,13 @@ export const inventoryApi = {
       to_branch_id: string;
       quantity: number;
       notes?: string;
-    }
+    },
+    idempotencyKey?: string
   ) =>
     httpRequest(API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
       schema: StockTransferSchema,
     }),

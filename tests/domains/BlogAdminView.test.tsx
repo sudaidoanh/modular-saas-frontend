@@ -44,6 +44,7 @@ const SAMPLE_POSTS: BlogPost[] = [
     seo_description: "Highland roast notes",
     author_name: "Kuro Editorial",
     is_published: true,
+    version_lock: 1,
     published_at: "2026-05-01T00:00:00Z",
   },
   {
@@ -56,6 +57,7 @@ const SAMPLE_POSTS: BlogPost[] = [
     seo_description: "Draft tasting flight",
     author_name: "Kuro Editorial",
     is_published: false,
+    version_lock: 1,
     published_at: "2026-05-02T00:00:00Z",
   },
 ];
@@ -99,6 +101,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {

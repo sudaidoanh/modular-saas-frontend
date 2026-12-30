@@ -39,6 +39,7 @@ const SAMPLE_OVERVIEW: PlatformOverview = {
       max_branches: 5,
       included_modules: ["commerce", "accounting"],
       description: "Growth plan",
+      version_lock: 1,
     },
   ],
   companies: [],

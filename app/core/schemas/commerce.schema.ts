@@ -8,6 +8,7 @@ export const CategorySchema = z.object({
   icon: z.string(),
   sort_order: z.number(),
   is_visible: z.boolean(),
+  version_lock: z.number().int().optional().default(1),
 });
 export type Category = z.infer<typeof CategorySchema>;
 export const CategoryListSchema = z.array(CategorySchema);
@@ -25,8 +26,9 @@ export const ProductSchema = z.object({
   price_cents: z.number(),
   currency: z.string(),
   stock_qty: z.number(),
-  image_url: z.string(),
+  image_url: z.string().nullable().optional(),
   is_active: z.boolean(),
+  version_lock: z.number().int().optional().default(1),
 });
 export type Product = z.infer<typeof ProductSchema>;
 export const ProductListSchema = z.array(ProductSchema);
@@ -45,6 +47,7 @@ export const OrderSchema = z.object({
   commission_cents: z.number(),
   currency: z.string(),
   notes: z.string(),
+  version_lock: z.number().int().optional().default(1),
   created_at: z.string(),
 });
 export type Order = z.infer<typeof OrderSchema>;
@@ -63,3 +66,19 @@ export const OrderRefundSchema = z.object({
 });
 export type OrderRefund = z.infer<typeof OrderRefundSchema>;
 export const OrderRefundListSchema = z.array(OrderRefundSchema);
+
+export const OrderItemSchema = z.object({
+  id: z.string().optional(),
+  product_id: z.string().optional(),
+  sku: z.string(),
+  product_name: z.string(),
+  quantity: z.number(),
+  unit_price_cents: z.number(),
+});
+export type OrderItem = z.infer<typeof OrderItemSchema>;
+
+export const OrderDetailSchema = OrderSchema.extend({
+  items: z.array(OrderItemSchema).optional().default([]),
+  refunds: z.array(OrderRefundSchema).optional().default([]),
+});
+export type OrderDetail = z.infer<typeof OrderDetailSchema>;

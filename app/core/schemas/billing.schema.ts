@@ -8,6 +8,7 @@ export const PlanSchema = z.object({
   max_branches: z.number(),
   included_modules: z.array(z.string()),
   description: z.string(),
+  version_lock: z.number().int().optional().default(1),
 });
 export type Plan = z.infer<typeof PlanSchema>;
 

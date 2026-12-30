@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { detectHostModeFromHost, formatMoney } from "~/core/tenant/tenantHost";
+import {
+  detectHostModeFromHost,
+  formatMoney,
+  isSafeAssetUrl,
+  isSafeHref,
+  resolveBlogCoverImage,
+  resolveProductImage,
+} from "~/core/tenant/tenantHost";
 
 describe("tenantHost subdomain resolution", () => {
   it("resolves root localhost to hub", () => {
@@ -24,5 +31,43 @@ describe("tenantHost subdomain resolution", () => {
 
   it("formats cents into USD currency", () => {
     expect(formatMoney(24500)).toBe("$245.00");
+  });
+
+  it("validates safe asset URLs and rejects javascript:, data:, vbscript:, and protocol-relative URLs", () => {
+    expect(isSafeAssetUrl("/images/product-coat.svg")).toBe(true);
+    expect(isSafeAssetUrl("https://cdn.example.com/item.png")).toBe(true);
+    expect(isSafeAssetUrl("http://localhost:8000/img.jpg")).toBe(true);
+    expect(isSafeAssetUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeAssetUrl("data:image/svg+xml,<svg/>")).toBe(false);
+    expect(isSafeAssetUrl("vbscript:msgbox(1)")).toBe(false);
+    expect(isSafeAssetUrl("//evil.com/x.png")).toBe(false);
+    expect(isSafeAssetUrl("/images/../etc/passwd")).toBe(false);
+    expect(isSafeAssetUrl("")).toBe(false);
+  });
+
+  it("sanitizes navigation hrefs and selects curated local SVG fallbacks", () => {
+    expect(isSafeHref("#catalog")).toBe(true);
+    expect(isSafeHref("/products/KURO-01")).toBe(true);
+    expect(isSafeHref("https://example.com/about")).toBe(true);
+    expect(isSafeHref("javascript:alert(1)")).toBe(false);
+    expect(isSafeHref("data:text/html,<script>1</script>")).toBe(false);
+    expect(isSafeHref("//evil.example.com/phish")).toBe(false);
+
+    expect(resolveProductImage("/images/product-tote.svg", "ANY")).toBe("/images/product-tote.svg");
+    expect(resolveProductImage("", "VOLT-KB-01", "electronics")).toBe(
+      "/images/product-keyboard.svg"
+    );
+    expect(resolveProductImage(null, "VOLT-DAC-01", "audio")).toBe("/images/product-dac.svg");
+    expect(resolveProductImage(undefined, "KURO-TOTE-01", "bags")).toBe("/images/product-tote.svg");
+    expect(resolveProductImage("javascript:alert(1)", "KURO-COAT-01", "apparel")).toBe(
+      "/images/product-coat.svg"
+    );
+
+    expect(resolveBlogCoverImage("", "volt-hardware-launch", "electronics")).toBe(
+      "/images/blog-hardware.svg"
+    );
+    expect(resolveBlogCoverImage(null, "autumn-lookbook", "fashion")).toBe(
+      "/images/blog-retail.svg"
+    );
   });
 });

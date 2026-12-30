@@ -1,1 +1,1 @@
-export { ApiError } from "./httpClient";
+export { ApiError, generateIdempotencyKey, isConflictError } from "./httpClient";

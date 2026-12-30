@@ -17,6 +17,7 @@ function makeDetail(imageUrl: string, stockQty = 10): PublicProductDetail {
       schema_name: "company_kuro_group",
       plan_code: "enterprise",
       enabled_modules: ["commerce", "blog"],
+      version_lock: 1,
     },
     ui_config: {
       company_id: "comp-1",
@@ -34,6 +35,7 @@ function makeDetail(imageUrl: string, stockQty = 10): PublicProductDetail {
       homepage_blocks: [],
       sidebar_items: [],
       dashboard_panels: [],
+      version_lock: 1,
       updated_at: "2026-12-30T00:00:00Z",
     },
     product: {
@@ -50,6 +52,7 @@ function makeDetail(imageUrl: string, stockQty = 10): PublicProductDetail {
       stock_qty: stockQty,
       image_url: imageUrl,
       is_active: true,
+      version_lock: 1,
     },
     branch_stock: [
       { branch_id: "b-1", branch_name: "Saigon HQ", city: "HCMC", stock_qty: stockQty },
@@ -71,6 +74,7 @@ function makeBlogDetail(): PublicBlogDetail {
       seo_description: "Explore autumn collection.",
       author_name: "Kuro Editorial",
       is_published: true,
+      version_lock: 1,
       published_at: "2026-12-30T00:00:00Z",
     },
   };
@@ -100,10 +104,16 @@ describe("ProductDetailView & BlogDetailView", () => {
     window.localStorage.clear();
   });
 
-  it("renders product image when image_url starts with https:// or http://", () => {
+  it("renders product image when image_url starts with https:// or /images/", () => {
     renderProduct(makeDetail("https://cdn.example.com/kuro-tee.jpg"));
     const img = screen.getByRole("img", { name: "Kuro Heavyweight Tee" });
     expect(img).toHaveAttribute("src", "https://cdn.example.com/kuro-tee.jpg");
+  });
+
+  it("renders curated local /images/... product SVG paths safely", () => {
+    renderProduct(makeDetail("/images/product-coat.svg"));
+    const img = screen.getByRole("img", { name: "Kuro Heavyweight Tee" });
+    expect(img).toHaveAttribute("src", "/images/product-coat.svg");
   });
 
   it("omits img element when image_url uses a non-http(s) scheme", () => {
@@ -145,6 +155,8 @@ describe("ProductDetailView & BlogDetailView", () => {
       </MemoryRouter>
     );
     expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+    const coverImg = screen.getByRole("img", { name: "Autumn Collection Launch" });
+    expect(coverImg).toHaveAttribute("src", "/images/blog-retail.svg");
     const backLinks = screen.getAllByRole("link", { name: /Company Portal/i });
     expect(backLinks.length).toBeGreaterThan(0);
     for (const link of backLinks) {

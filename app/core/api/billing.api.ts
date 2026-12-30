@@ -5,10 +5,11 @@ import { httpRequest, httpRequestText } from "./httpClient";
 export const billingApi = {
   overview: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_BILLING, { token, schema: CompanyBillingSchema }),
-  closeMonth: (token: string, billingMonth?: string) =>
+  closeMonth: (token: string, billingMonth?: string, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_BILLING_CLOSE, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify({ billing_month: billingMonth || null }),
       schema: CommissionInvoiceSchema,
     }),

@@ -7,7 +7,7 @@ import { APP_ROUTES, MODULE_KEYS, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from 
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PortalBundle, Product } from "~/core/schemas";
-import { hubUrl } from "~/core/tenant/tenantHost";
+import { hubUrl, isSafeHref } from "~/core/tenant/tenantHost";
 import { StorefrontCartDrawer, type CartItem } from "./StorefrontCartDrawer";
 import { StorefrontCatalogSection } from "./StorefrontCatalogSection";
 import { StorefrontEditorialSection } from "./StorefrontEditorialSection";
@@ -35,6 +35,7 @@ function buildFallbackProduct(item: PendingCartItemPayload): Product {
     stock_qty: 1,
     image_url: "",
     is_active: true,
+    version_lock: 1,
   };
 }
 
@@ -238,15 +239,17 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
               </p>
             </div>
             <nav className="hidden items-center gap-4 lg:flex">
-              {ui.header_menu.map((item, idx) => (
-                <a
-                  key={`${item.label}-${idx}`}
-                  href={item.href}
-                  className="whitespace-nowrap text-sm font-medium text-stone-600 transition hover:text-stone-900"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {ui.header_menu
+                .filter((item) => isSafeHref(item.href))
+                .map((item, idx) => (
+                  <a
+                    key={`${item.label}-${idx}`}
+                    href={item.href.trim()}
+                    className="whitespace-nowrap text-sm font-medium text-stone-600 transition hover:text-stone-900"
+                  >
+                    {item.label}
+                  </a>
+                ))}
             </nav>
           </div>
 

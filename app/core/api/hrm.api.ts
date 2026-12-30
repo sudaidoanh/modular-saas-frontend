@@ -1,17 +1,29 @@
 import { API_ENDPOINTS } from "../constants";
-import { EmployeeListSchema, PayrollRunListSchema, PayrollRunSchema } from "../schemas";
+import {
+  EmployeeListSchema,
+  EmployeeSchema,
+  PayrollRunListSchema,
+  PayrollRunSchema,
+} from "../schemas";
 import { buildQueryString, httpRequest } from "./httpClient";
 
 export const hrmApi = {
   listEmployees: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_HRM_EMPLOYEES, { token, schema: EmployeeListSchema }),
-  createEmployee: (token: string, payload: Record<string, unknown>) =>
+  getEmployeeById: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, { token, schema: EmployeeSchema }),
+  createEmployee: (token: string, payload: Record<string, unknown>, idempotencyKey?: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_HRM_EMPLOYEES, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
     }),
-  updateEmployee: (token: string, id: string, payload: Record<string, unknown>) =>
+  updateEmployee: (
+    token: string,
+    id: string,
+    payload: Record<string, unknown> & { version_lock?: number }
+  ) =>
     httpRequest(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/${id}`, {
       method: "PATCH",
       token,
@@ -26,10 +38,15 @@ export const hrmApi = {
       schema: PayrollRunListSchema,
     });
   },
-  runPayroll: (token: string, payload: { pay_month: string; branch_id?: string | null }) =>
+  runPayroll: (
+    token: string,
+    payload: { pay_month: string; branch_id?: string | null },
+    idempotencyKey?: string
+  ) =>
     httpRequest(API_ENDPOINTS.ADMIN_HRM_PAYROLL_RUN, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
       schema: PayrollRunSchema,
     }),

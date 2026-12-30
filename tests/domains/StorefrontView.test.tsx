@@ -53,6 +53,7 @@ function makeProducts(count: number): Product[] {
       stock_qty: 10,
       image_url: "",
       is_active: true,
+      version_lock: 1,
     };
   });
 }
@@ -68,6 +69,7 @@ function makeBlogPosts(count: number): BlogPost[] {
     seo_description: "",
     author_name: "Editorial Team",
     is_published: true,
+    version_lock: 1,
     published_at: "2026-12-30T00:00:00Z",
   }));
 }
@@ -82,6 +84,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
       schema_name: "company_kuro_group",
       plan_code: "enterprise",
       enabled_modules: ["commerce", "blog"],
+      version_lock: 1,
     },
     cloud_provider: "local",
     ui_config: {
@@ -100,6 +103,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
       homepage_blocks: [],
       sidebar_items: [],
       dashboard_panels: [],
+      version_lock: 1,
       updated_at: "2026-12-30T00:00:00Z",
     },
     branches: [
@@ -112,6 +116,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
         manager_name: "Manager A",
         is_headquarters: true,
         is_active: true,
+        version_lock: 1,
         created_at: "2026-12-30T00:00:00Z",
       },
       {
@@ -123,6 +128,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
         manager_name: "Manager B",
         is_headquarters: false,
         is_active: true,
+        version_lock: 1,
         created_at: "2026-12-30T00:00:00Z",
       },
     ],
@@ -135,6 +141,7 @@ function makeBundle(productCount = 15, blogCount = 8): PortalBundle {
         icon: "shirt",
         sort_order: 1,
         is_visible: true,
+        version_lock: 1,
       },
     ],
     products: makeProducts(productCount),
@@ -228,5 +235,27 @@ describe("StorefrontView", () => {
     expect(screen.getByLabelText("Full Name")).toHaveValue("");
     expect(screen.getByLabelText("Email Address")).toHaveValue("");
     expect(window.sessionStorage.getItem(STORAGE_KEYS.PENDING_CART_ITEM)).toBeNull();
+  });
+
+  it("renders curated SVG imagery for catalog & blog cards and strips unsafe header_menu hrefs", () => {
+    const bundle = makeBundle(2, 1);
+    bundle.ui_config.header_menu = [
+      { label: "Catalog", href: "#catalog" },
+      { label: "Malicious JS", href: "javascript:alert(1)" },
+      { label: "Malicious Data", href: "data:text/html,<script>alert(1)</script>" },
+      { label: "Evil Proto", href: "//evil.example.com" },
+    ];
+
+    renderStorefront(bundle);
+
+    expect(screen.getByRole("link", { name: "Catalog" })).toHaveAttribute("href", "#catalog");
+    expect(screen.queryByRole("link", { name: "Malicious JS" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Malicious Data" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Evil Proto" })).not.toBeInTheDocument();
+
+    const prodImg = screen.getByRole("img", { name: "Kuro Item 1" });
+    expect(prodImg).toHaveAttribute("src", "/images/product-coat.svg");
+    const blogImg = screen.getByRole("img", { name: "Editorial Article 1" });
+    expect(blogImg).toHaveAttribute("src", "/images/blog-retail.svg");
   });
 });

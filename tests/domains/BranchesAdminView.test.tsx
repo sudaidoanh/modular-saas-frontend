@@ -43,6 +43,7 @@ const SAMPLE_BRANCHES: Branch[] = [
     manager_name: "Minh Tran",
     is_headquarters: true,
     is_active: true,
+    version_lock: 1,
     created_at: "2026-01-01T00:00:00Z",
   },
   {
@@ -54,6 +55,7 @@ const SAMPLE_BRANCHES: Branch[] = [
     manager_name: "Linh Pham",
     is_headquarters: false,
     is_active: true,
+    version_lock: 1,
     created_at: "2026-02-01T00:00:00Z",
   },
   {
@@ -65,6 +67,7 @@ const SAMPLE_BRANCHES: Branch[] = [
     manager_name: "An Vo",
     is_headquarters: false,
     is_active: false,
+    version_lock: 1,
     created_at: "2026-03-01T00:00:00Z",
   },
 ];
@@ -108,6 +111,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {

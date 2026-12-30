@@ -11,6 +11,7 @@ export const EmployeeSchema = z.object({
   job_title: z.string(),
   monthly_salary_cents: z.number(),
   status: z.string(),
+  version_lock: z.number().int().optional().default(1),
   hired_at: z.string(),
 });
 export type Employee = z.infer<typeof EmployeeSchema>;

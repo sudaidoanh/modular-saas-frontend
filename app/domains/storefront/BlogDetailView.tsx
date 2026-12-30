@@ -4,6 +4,7 @@ import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicBlogDetail } from "~/core/schemas";
+import { isSafeAssetUrl, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
 
 export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) {
   const { t } = useLocale();
@@ -30,6 +31,12 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
 
   const { company, ui_config: ui, post } = detail;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
+  const rawCoverUrl = post.cover_image_url?.trim() || "";
+  const safeCoverUrl = rawCoverUrl
+    ? isSafeAssetUrl(rawCoverUrl)
+      ? rawCoverUrl
+      : null
+    : resolveBlogCoverImage(null, post.slug, company.industry);
   const publishedDate = post.published_at ? new Date(post.published_at) : null;
   const formattedDate =
     publishedDate && !Number.isNaN(publishedDate.getTime())
@@ -114,6 +121,16 @@ export function BlogDetailView({ detail }: { detail: PublicBlogDetail | null }) 
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-stone-900 md:text-3xl">
             {post.title}
           </h1>
+
+          {safeCoverUrl && (
+            <div className="mt-6 overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
+              <img
+                src={safeCoverUrl}
+                alt={post.title}
+                className="aspect-video max-h-80 w-full object-cover"
+              />
+            </div>
+          )}
 
           {post.excerpt && (
             <p className="mt-4 border-l-2 border-stone-300 pl-4 text-sm italic text-stone-600">

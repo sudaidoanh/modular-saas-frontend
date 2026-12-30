@@ -17,6 +17,7 @@ const MOCK_BUNDLE: PortalBundle = {
     schema_name: "company_kuro_group",
     plan_code: "enterprise",
     enabled_modules: ["commerce", "accounting", "hrm", "lookup", "blog", "async_jobs"],
+    version_lock: 1,
   },
   cloud_provider: "local",
   ui_config: {
@@ -35,6 +36,7 @@ const MOCK_BUNDLE: PortalBundle = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-12-30T00:00:00Z",
   },
   branches: [],
@@ -87,6 +89,7 @@ describe("Dynamic per-company SEO meta builder", () => {
         stock_qty: 12,
         image_url: "https://example.com/tee.jpg",
         is_active: true,
+        version_lock: 1,
       },
       branch_stock: [
         { branch_id: "b-1", branch_name: "HQ Flagship", city: "Ho Chi Minh City", stock_qty: 12 },
@@ -138,6 +141,7 @@ describe("Dynamic per-company SEO meta builder", () => {
         seo_description: "Explore our new multi-branch autumn collection.",
         author_name: "Kuro Editorial",
         is_published: true,
+        version_lock: 1,
         published_at: "2026-12-30T00:00:00Z",
       },
     };

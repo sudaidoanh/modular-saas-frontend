@@ -337,4 +337,38 @@ export const vi: TranslationDictionary = {
   invoiceColCommissionDue: "Phí 1%",
   invoiceColStatus: "Trạng thái",
   invoiceDueLabel: "hạn",
+  confirmAction: "Xác nhận",
+  cancelAction: "Hủy",
+  dangerDeleteTitle: "Xóa bản ghi?",
+  dangerDeleteDesc: "Thao tác này sẽ xóa vĩnh viễn bản ghi đã chọn và không thể hoàn tác.",
+  dangerArchiveTitle: "Lưu trữ chi nhánh?",
+  dangerArchiveDesc: "Lưu trữ sẽ ngừng kích hoạt chi nhánh này cho các đơn hàng và vận hành mới.",
+  dangerRevokeTitle: "Thu hồi quyền thành viên?",
+  dangerRevokeDesc: "Người dùng này sẽ mất quyền truy cập vào không gian làm việc ngay lập tức.",
+  dangerRefundTitle: "Xác nhận hoàn tiền đơn hàng?",
+  dangerRefundDesc:
+    "Thao tác này ghi nhận hoàn tiền, hoàn lại phí nền tảng 1% và cập nhật bút toán kế toán.",
+  dangerLockPeriodTitle: "Khóa kỳ kế toán?",
+  dangerLockPeriodDesc:
+    "Khóa tháng này sẽ chặn mọi bút toán thủ công mới cho đến khi được mở khóa lại.",
+  dangerPayrollTitle: "Chạy bảng lương hàng tháng?",
+  dangerPayrollDesc:
+    "Thao tác này tính lương nhân sự chi nhánh và hạch toán bút toán chi phí lương ngay lập tức.",
+  dangerSuspendTitle: "Tạm ngừng công ty thuê bao?",
+  dangerSuspendDesc:
+    "Tạm ngừng sẽ chặn truy cập cổng bán hàng và quản trị cho đến khi được kích hoạt lại.",
+  dangerMigrationsTitle: "Chạy migration toàn bộ schema?",
+  dangerMigrationsDesc:
+    "Thao tác này áp dụng các bản migration SQL chờ xử lý cho control plane và mọi schema công ty.",
+  staleVersionTitle: "Lỗi 409 — Bản ghi đã bị thay đổi ở phiên khác",
+  staleVersionMessage:
+    "Một phiên làm việc khác đã cập nhật bản ghi này sau khi bạn mở. Hãy tải lại phiên bản mới nhất trước khi lưu.",
+  reloadLatest: "Tải bản mới nhất",
+  viewDetail: "Xem chi tiết",
+  editRecord: "Chỉnh sửa",
+  createNew: "Tạo mới",
+  backToList: "Quay lại danh sách",
+  imageUrlLabel: "Đường dẫn Ảnh sản phẩm",
+  coverImageUrlLabel: "Đường dẫn Ảnh bìa",
+  versionLockLabel: "Khóa phiên bản",
 };

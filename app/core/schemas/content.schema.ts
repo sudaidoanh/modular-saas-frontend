@@ -8,11 +8,14 @@ export const BlogPostSchema = z.object({
   content_md: z.string(),
   seo_title: z.string(),
   seo_description: z.string(),
+  cover_image_url: z.string().nullable().optional(),
   author_name: z.string(),
   is_published: z.boolean(),
+  version_lock: z.number().int().optional().default(1),
   published_at: z.string(),
 });
 export type BlogPost = z.infer<typeof BlogPostSchema>;
+export const PublicBlogPostSchema = BlogPostSchema;
 export const BlogPostListSchema = z.array(BlogPostSchema);
 
 export const LookupPreviewSchema = z.object({
@@ -34,9 +37,11 @@ export const LookupAdminRecordSchema = z.object({
   summary: z.string(),
   details: z.record(z.unknown()),
   query_fee_cents: z.number(),
+  version_lock: z.number().int().optional().default(1),
   created_at: z.string(),
 });
 export type LookupAdminRecord = z.infer<typeof LookupAdminRecordSchema>;
+export const LookupRecordSchema = LookupAdminRecordSchema;
 export const LookupAdminRecordListSchema = z.array(LookupAdminRecordSchema);
 
 export const JobsResponseSchema = z.object({

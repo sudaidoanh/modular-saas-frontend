@@ -12,12 +12,15 @@ import {
   IsolationProofSchema,
   LookupAdminRecordSchema,
   MigrationSchemaStatusSchema,
+  OrderDetailSchema,
   OrderRefundSchema,
   OrderSchema,
   OutboxEventSchema,
   OutboxRelayResponseSchema,
   PayrollRunSchema,
+  PlanSchema,
   PlatformMigrationsStatusSchema,
+  ProductSchema,
   PublicBlogDetailSchema,
   PublicProductDetailSchema,
   SitemapDataSchema,
@@ -646,5 +649,56 @@ describe("Zod core contract schemas", () => {
         schemas: "invalid",
       })
     ).toThrow();
+  });
+
+  it("defaults version_lock to 1 and validates OrderDetailSchema + nullable image URLs", () => {
+    const product = ProductSchema.parse({
+      id: "p-1",
+      branch_id: null,
+      category_id: null,
+      category_name: null,
+      category_slug: null,
+      sku: "KURO-01",
+      name: "Coat",
+      description: "Wool coat",
+      price_cents: 15000,
+      currency: "USD",
+      stock_qty: 8,
+      image_url: null,
+      is_active: true,
+    });
+    expect(product.version_lock).toBe(1);
+    expect(product.image_url).toBeNull();
+
+    const orderDetail = OrderDetailSchema.parse({
+      id: "ord-1",
+      branch_id: "b-1",
+      branch_name: "HQ",
+      order_number: "ORD-1",
+      customer_email: "buyer@kuro.dev",
+      customer_name: "Buyer",
+      status: "paid",
+      payment_status: "succeeded",
+      total_cents: 15000,
+      commission_cents: 150,
+      currency: "USD",
+      notes: "",
+      version_lock: 3,
+      created_at: "2026-12-30T00:00:00Z",
+    });
+    expect(orderDetail.version_lock).toBe(3);
+    expect(orderDetail.items).toEqual([]);
+    expect(orderDetail.refunds).toEqual([]);
+
+    const plan = PlanSchema.parse({
+      code: "pro",
+      name: "Pro",
+      monthly_price_cents: 9900,
+      commission_rate_bps: 100,
+      max_branches: 10,
+      included_modules: ["commerce"],
+      description: "Pro plan",
+    });
+    expect(plan.version_lock).toBe(1);
   });
 });

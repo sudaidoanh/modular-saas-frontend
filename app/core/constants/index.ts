@@ -64,6 +64,7 @@ export const API_ENDPOINTS = {
   ADMIN_HRM_EMPLOYEES: "/api/admin/hrm/employees",
   ADMIN_HRM_PAYROLL: "/api/admin/hrm/payroll",
   ADMIN_HRM_PAYROLL_RUN: "/api/admin/hrm/payroll/run",
+  ADMIN_LOOKUP: "/api/admin/lookup",
   ADMIN_LOOKUP_RECORDS: "/api/admin/lookup/records",
   ADMIN_BLOG: "/api/admin/blog",
   ADMIN_LAYOUT: "/api/admin/layout",
@@ -198,6 +199,15 @@ export const DEMO_ACCOUNTS = [
     scopeKey: "scopeVoltOwner",
   },
 ] as const;
+
+export const CURATED_IMAGES = {
+  PRODUCT_COAT: "/images/product-coat.svg",
+  PRODUCT_TOTE: "/images/product-tote.svg",
+  PRODUCT_KEYBOARD: "/images/product-keyboard.svg",
+  PRODUCT_DAC: "/images/product-dac.svg",
+  BLOG_RETAIL: "/images/blog-retail.svg",
+  BLOG_HARDWARE: "/images/blog-hardware.svg",
+} as const;
 
 export const SEO_DEFAULTS = {
   SITE_NAME: "Modular Enterprise SaaS",
