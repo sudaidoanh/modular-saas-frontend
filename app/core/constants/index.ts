@@ -19,6 +19,7 @@ export const APP_ROUTES = {
   ADMIN_BUILDER: "/admin/builder",
   ADMIN_JOBS: "/admin/jobs",
   ADMIN_ISOLATION: "/admin/isolation",
+  ADMIN_AUDIT: "/admin/audit",
 } as const;
 
 export const API_ENDPOINTS = {
@@ -32,6 +33,8 @@ export const API_ENDPOINTS = {
   PLATFORM_PLANS: "/api/platform/plans",
   PLATFORM_CLOSE_MONTH: "/api/platform/billing/close-month",
   PLATFORM_MARK_OVERDUE: "/api/platform/billing/mark-overdue",
+  PLATFORM_MIGRATIONS_STATUS: "/api/platform/migrations/status",
+  PLATFORM_MIGRATIONS_RUN: "/api/platform/migrations/run",
   PORTAL: "/api/portal",
   STOREFRONT_ORDERS: "/api/storefront/orders",
   PUBLIC_LOOKUP_ORDERS: "/api/public/lookup/orders",
@@ -69,6 +72,9 @@ export const API_ENDPOINTS = {
   ADMIN_JOBS_EXPORT: "/api/admin/jobs/export-orders",
   ADMIN_JOBS_PROCESS: "/api/admin/jobs/process",
   ADMIN_ISOLATION_PROOF: "/api/admin/isolation-proof",
+  ADMIN_AUDIT_LOGS: "/api/admin/audit/logs",
+  ADMIN_AUDIT_OUTBOX: "/api/admin/audit/outbox",
+  ADMIN_AUDIT_OUTBOX_RELAY: "/api/admin/audit/outbox/relay",
 } as const;
 
 export const MODULE_KEYS = {

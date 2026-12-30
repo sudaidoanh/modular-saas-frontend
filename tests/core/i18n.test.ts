@@ -17,4 +17,32 @@ describe("i18n VI/EN dictionary parity", () => {
       expect(v.trim().length, `Missing EN translation for ${k}`).toBeGreaterThan(0);
     }
   });
+
+  it("references 22 FORCE RLS tables and includes PR #4 audit and migration keys", () => {
+    expect(en.platformOnboardDesc).toContain("22 FORCE RLS");
+    expect(en.isolationSubtitle).toContain("22 FORCE RLS");
+    expect(en.layer3Rls).toContain("22 TABLES");
+    expect(vi.platformOnboardDesc).toContain("22 bảng FORCE RLS");
+    expect(vi.isolationSubtitle).toContain("22 bảng FORCE RLS");
+    expect(vi.layer3Rls).toContain("22 BẢNG");
+
+    const pr4Keys = [
+      "auditTitle",
+      "auditSubtitle",
+      "auditTabLogs",
+      "auditTabOutbox",
+      "auditRelayBtn",
+      "auditAllActions",
+      "auditNoLogs",
+      "auditNoOutbox",
+      "platformMigrationsTitle",
+      "platformRunMigrationsBtn",
+      "migrationsUpToDate",
+      "migrationsPending",
+    ] as const;
+    for (const key of pr4Keys) {
+      expect(en[key].trim().length).toBeGreaterThan(0);
+      expect(vi[key].trim().length).toBeGreaterThan(0);
+    }
+  });
 });

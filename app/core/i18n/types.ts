@@ -204,4 +204,16 @@ export interface TranslationDictionary {
   myPortalOrdersTab: string;
   myPortalLookupsTab: string;
   myPortalSignOut: string;
+  auditTitle: string;
+  auditSubtitle: string;
+  auditTabLogs: string;
+  auditTabOutbox: string;
+  auditRelayBtn: string;
+  auditAllActions: string;
+  auditNoLogs: string;
+  auditNoOutbox: string;
+  platformMigrationsTitle: string;
+  platformRunMigrationsBtn: string;
+  migrationsUpToDate: string;
+  migrationsPending: string;
 }

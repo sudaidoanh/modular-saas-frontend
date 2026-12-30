@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accountingApi,
+  auditApi,
   billingApi,
   commerceApi,
   customerPortalApi,
@@ -537,5 +538,135 @@ describe("domainApis PR #3 endpoints", () => {
     expect(fetchSpy.mock.calls[1]?.[0]).toContain(
       `${API_ENDPOINTS.ADMIN_PRODUCTS}?q=Espresso&page=1&page_size=20`
     );
+  });
+});
+
+describe("domainApis PR #4 endpoints", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("calls auditApi.listLogsPaged, auditApi.listOutbox, and auditApi.relayOutbox", async () => {
+    const sampleLog = {
+      id: "aud-1",
+      branch_id: "b-1",
+      branch_name: "HQ Flagship",
+      actor_email: "owner@kuro.dev",
+      actor_role: "company_owner",
+      action: "order.refund",
+      resource_type: "order",
+      resource_id: "ord-1",
+      metadata: { amount_cents: 5000 },
+      created_at: "2026-12-30T04:00:00Z",
+    };
+    const sampleOutbox = {
+      id: "ob-1",
+      aggregate_type: "order",
+      aggregate_id: "ord-1",
+      event_type: "order.settled",
+      payload: { order_id: "ord-1" },
+      status: "pending",
+      attempts: 0,
+      max_attempts: 3,
+      last_error: "",
+      processed_at: null,
+      created_at: "2026-12-30T05:00:00Z",
+    };
+    const relayResponse = {
+      relayed_count: 1,
+      failed_count: 0,
+      dead_lettered_count: 0,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse([sampleLog], 200, { "X-Total-Count": "27" }))
+      .mockResolvedValueOnce(mockJsonResponse([sampleOutbox], 200, { "X-Total-Count": "9" }))
+      .mockResolvedValueOnce(mockJsonResponse(relayResponse));
+
+    const logsPaged = await auditApi.listLogsPaged("tok-1", {
+      q: "ord-1",
+      action: "order.refund",
+      branchId: "b-1",
+      page: 2,
+      pageSize: 10,
+    });
+    expect(logsPaged.total).toBe(27);
+    expect(logsPaged.items).toHaveLength(1);
+    expect(logsPaged.items[0]?.action).toBe("order.refund");
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_AUDIT_LOGS}?q=ord-1&action=order.refund&branch_id=b-1&page=2&page_size=10`
+    );
+
+    const outboxPaged = await auditApi.listOutbox("tok-1", {
+      status: "pending",
+      page: 1,
+      pageSize: 20,
+    });
+    expect(outboxPaged.total).toBe(9);
+    expect(outboxPaged.items).toHaveLength(1);
+    expect(outboxPaged.items[0]?.event_type).toBe("order.settled");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_AUDIT_OUTBOX}?status=pending&page=1&page_size=20`
+    );
+
+    const relayed = await auditApi.relayOutbox("tok-1");
+    expect(relayed).toEqual(relayResponse);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(API_ENDPOINTS.ADMIN_AUDIT_OUTBOX_RELAY);
+    expect(fetchSpy.mock.calls[2]?.[1]?.method).toBe("POST");
+  });
+
+  it("falls back to items.length when X-Total-Count is absent on auditApi paged calls", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse([]))
+      .mockResolvedValueOnce(mockJsonResponse([]));
+
+    const logs = await auditApi.listLogsPaged("tok-1");
+    expect(logs.total).toBe(0);
+    expect(logs.items).toEqual([]);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(API_ENDPOINTS.ADMIN_AUDIT_LOGS);
+
+    const outbox = await auditApi.listOutbox("tok-1");
+    expect(outbox.total).toBe(0);
+    expect(outbox.items).toEqual([]);
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.ADMIN_AUDIT_OUTBOX);
+  });
+
+  it("calls platformApi.migrationsStatus and platformApi.runMigrations", async () => {
+    const statusPayload = {
+      latest_control_version: "0002_control",
+      latest_company_version: "0002_company",
+      total_control_migrations: 2,
+      total_company_migrations: 2,
+      schemas: [
+        {
+          target_schema: "company_kuro_group",
+          company_slug: "kuro-group",
+          status: "up_to_date",
+          applied_count: 2,
+          expected_count: 2,
+          latest_version: "0002_company",
+          up_to_date: true,
+          last_applied_at: "2026-12-30T00:00:00Z",
+        },
+      ],
+    };
+    const runPayload = { applied_count: 1, schemas_updated: ["company_volt_labs"] };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse(statusPayload))
+      .mockResolvedValueOnce(mockJsonResponse(runPayload));
+
+    const status = await platformApi.migrationsStatus("tok-platform");
+    expect(status.schemas).toHaveLength(1);
+    expect(status.schemas[0]?.up_to_date).toBe(true);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(API_ENDPOINTS.PLATFORM_MIGRATIONS_STATUS);
+
+    const runRes = await platformApi.runMigrations("tok-platform");
+    expect(runRes).toEqual(runPayload);
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.PLATFORM_MIGRATIONS_RUN);
+    expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("POST");
   });
 });
