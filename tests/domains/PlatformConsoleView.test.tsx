@@ -2,13 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { PlatformOverview } from "~/core/schemas";
+import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { PlatformConsoleView } from "~/domains/platform/PlatformConsoleView";
 
 const mockUseAuth = vi.fn();
 const mockOverview = vi.fn();
 const mockCloseMonthAll = vi.fn();
 const mockMarkOverdueInvoices = vi.fn();
+const mockMigrationsStatus = vi.fn();
+const mockRunMigrations = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -21,6 +23,8 @@ vi.mock("~/core/api/domainApis", () => ({
     updateCompanyStatus: vi.fn(),
     closeMonthAll: (...args: unknown[]) => mockCloseMonthAll(...args),
     markOverdueInvoices: (...args: unknown[]) => mockMarkOverdueInvoices(...args),
+    migrationsStatus: (...args: unknown[]) => mockMigrationsStatus(...args),
+    runMigrations: (...args: unknown[]) => mockRunMigrations(...args),
   },
 }));
 
@@ -81,6 +85,35 @@ const SAMPLE_OVERVIEW: PlatformOverview = {
   },
 };
 
+const SAMPLE_MIGRATIONS: PlatformMigrationsStatus = {
+  latest_control_version: "0003_control_audit_meta",
+  latest_company_version: "0005_company_audit_outbox",
+  total_control_migrations: 3,
+  total_company_migrations: 5,
+  schemas: [
+    {
+      target_schema: "public",
+      company_slug: null,
+      status: "active",
+      applied_count: 3,
+      expected_count: 3,
+      latest_version: "0003_control_audit_meta",
+      up_to_date: true,
+      last_applied_at: "2026-12-20T08:00:00Z",
+    },
+    {
+      target_schema: "company_kuro_group",
+      company_slug: "kuro-group",
+      status: "active",
+      applied_count: 4,
+      expected_count: 5,
+      latest_version: "0004_branch_inventory",
+      up_to_date: false,
+      last_applied_at: "2026-12-19T12:00:00Z",
+    },
+  ],
+};
+
 function renderView() {
   return render(
     <MemoryRouter>
@@ -109,6 +142,8 @@ describe("PlatformConsoleView", () => {
     });
     mockOverview.mockResolvedValue(SAMPLE_OVERVIEW);
     mockMarkOverdueInvoices.mockResolvedValue({ overdue_count: 1, invoices: [] });
+    mockMigrationsStatus.mockResolvedValue(SAMPLE_MIGRATIONS);
+    mockRunMigrations.mockResolvedValue({ applied_count: 1 });
   });
 
   it("styles overdue invoices with red badge and invokes markOverdueInvoices then reloads overview", async () => {
@@ -127,6 +162,37 @@ describe("PlatformConsoleView", () => {
     });
     await waitFor(() => {
       expect(mockOverview).toHaveBeenCalledTimes(2);
+      expect(mockMigrationsStatus).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("renders Tenant-Aware Schema Migrations card and triggers runMigrations then reloads", async () => {
+    renderView();
+
+    expect(await screen.findByTestId("platform-migrations-card")).toBeInTheDocument();
+    expect(screen.getByText("Schema Migrations Status")).toBeInTheDocument();
+    expect(screen.getByText("0005_company_audit_outbox")).toBeInTheDocument();
+    expect(screen.getByText("public")).toBeInTheDocument();
+    expect(screen.getByText("company_kuro_group")).toBeInTheDocument();
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    expect(screen.getByText("4 / 5")).toBeInTheDocument();
+
+    const publicBadge = screen.getByTestId("migration-status-public");
+    expect(publicBadge).toHaveTextContent("Up to Date");
+    expect(publicBadge.className).toContain("emerald");
+
+    const kuroBadge = screen.getByTestId("migration-status-company_kuro_group");
+    expect(kuroBadge).toHaveTextContent("Pending");
+    expect(kuroBadge.className).toContain("amber");
+
+    fireEvent.click(screen.getByRole("button", { name: "Run Pending Migrations" }));
+
+    await waitFor(() => {
+      expect(mockRunMigrations).toHaveBeenCalledWith("platform-jwt-token");
+    });
+    await waitFor(() => {
+      expect(mockOverview).toHaveBeenCalledTimes(2);
+      expect(mockMigrationsStatus).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -136,6 +136,20 @@ export const ORDER_STATUSES = [
   "refunded",
 ] as const;
 
+export const AUDIT_ACTIONS = [
+  "order.refund",
+  "hrm.payroll_run",
+  "accounting.period_lock",
+  "accounting.period_unlock",
+  "inventory.stock_transfer",
+  "team.invite",
+  "team.update",
+  "team.revoke",
+  "workspace.layout_updated",
+] as const;
+
+export const OUTBOX_STATUSES = ["pending", "sent", "dead_lettered"] as const;
+
 export const PAGINATION = {
   DEFAULT_PAGE_SIZE: 20,
 } as const;

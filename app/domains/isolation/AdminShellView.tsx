@@ -12,6 +12,7 @@ import {
   Palette,
   Receipt,
   Scale,
+  ScrollText,
   SearchCheck,
   ShieldCheck,
   ShoppingCart,
@@ -22,7 +23,7 @@ import {
 } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, MODULE_KEYS, SEO_DEFAULTS } from "~/core/constants";
+import { APP_ROUTES, MODULE_KEYS, PERMISSIONS, SEO_DEFAULTS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse } from "~/core/schemas";
@@ -49,6 +50,7 @@ const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
   builder: <Palette className="h-4 w-4" />,
   jobs: <FileSpreadsheet className="h-4 w-4" />,
   isolation: <ShieldCheck className="h-4 w-4" />,
+  audit: <ScrollText className="h-4 w-4" />,
 };
 
 const SIDEBAR_MODULE_GATE: Record<string, string> = {
@@ -151,6 +153,25 @@ export function AdminShellView() {
       sidebarItems.splice(catalogIdx + 1, 0, inventoryItem);
     } else {
       sidebarItems.push(inventoryItem);
+    }
+  }
+  const hasAuditItem = sidebarItems.some(
+    (i) => i.id === "audit" || i.path === APP_ROUTES.ADMIN_AUDIT
+  );
+  if (dashboard.actor.permissions.includes(PERMISSIONS.ISOLATION_INSPECT) && !hasAuditItem) {
+    const auditItem = {
+      id: "audit",
+      label: t.auditTitle,
+      path: APP_ROUTES.ADMIN_AUDIT,
+      enabled: true,
+    };
+    const isolationIdx = sidebarItems.findIndex(
+      (i) => i.id === "isolation" || i.path === APP_ROUTES.ADMIN_ISOLATION
+    );
+    if (isolationIdx >= 0) {
+      sidebarItems.splice(isolationIdx + 1, 0, auditItem);
+    } else {
+      sidebarItems.push(auditItem);
     }
   }
   const scopedBranchName = dashboard.actor.branch_scope_id

@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Building2, CalendarCheck2, Plus, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  CalendarCheck2,
+  Database,
+  Play,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
 import { platformApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, INDUSTRY_OPTIONS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { PlatformOverview } from "~/core/schemas";
+import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { companyPortalUrl, formatMoney, hubUrl } from "~/core/tenant/tenantHost";
 import { LoginView } from "~/domains/identity/LoginView";
 
@@ -13,6 +21,7 @@ export function PlatformConsoleView() {
   const { user, token, loading, logout } = useAuth();
   const { t } = useLocale();
   const [overview, setOverview] = useState<PlatformOverview | null>(null);
+  const [migrations, setMigrations] = useState<PlatformMigrationsStatus | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +36,12 @@ export function PlatformConsoleView() {
     if (!token) return;
     setError("");
     try {
-      setOverview(await platformApi.overview(token));
+      const [ov, mig] = await Promise.all([
+        platformApi.overview(token),
+        platformApi.migrationsStatus(token),
+      ]);
+      setOverview(ov);
+      setMigrations(mig);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load platform overview");
     }
@@ -119,6 +133,24 @@ export function PlatformConsoleView() {
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Overdue invoice check failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runPendingMigrations() {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    setMsg("");
+    try {
+      const res = await platformApi.runMigrations(token);
+      const appliedCount =
+        typeof res?.applied_count === "number" ? ` (${res.applied_count} applied)` : "";
+      setMsg(`${t.platformMigrationsTitle} — ${t.migrationsUpToDate}${appliedCount}`);
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to run migrations");
     } finally {
       setBusy(false);
     }
@@ -432,6 +464,98 @@ export function PlatformConsoleView() {
                 </table>
               </div>
             </section>
+
+            {migrations && (
+              <section
+                data-testid="platform-migrations-card"
+                className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                      <Database className="h-4 w-4 text-teal-700" />
+                      {t.platformMigrationsTitle}
+                    </h2>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-600">
+                      <span className="rounded bg-stone-100 px-2 py-0.5">
+                        control (public):{" "}
+                        <strong className="text-stone-900">
+                          {migrations.latest_control_version}
+                        </strong>{" "}
+                        ({migrations.total_control_migrations})
+                      </span>
+                      <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-900">
+                        company schemas: <strong>{migrations.latest_company_version}</strong> (
+                        {migrations.total_company_migrations})
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="platform-run-migrations-btn"
+                    disabled={busy}
+                    onClick={runPendingMigrations}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {t.platformRunMigrationsBtn}
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-stone-200 text-stone-500">
+                      <tr>
+                        <th className="py-2 pr-4">Schema</th>
+                        <th className="py-2 pr-4">Applied</th>
+                        <th className="py-2 pr-4">Latest Version</th>
+                        <th className="py-2 pr-4">Status</th>
+                        <th className="py-2">Last Applied</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {migrations.schemas.map((s) => (
+                        <tr key={s.target_schema}>
+                          <td className="py-2.5 pr-4">
+                            <span className="font-mono font-semibold text-stone-900">
+                              {s.target_schema}
+                            </span>
+                            {s.company_slug && (
+                              <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                                {s.company_slug}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-4 font-mono">
+                            {s.applied_count} / {s.expected_count}
+                          </td>
+                          <td className="py-2.5 pr-4 font-mono text-stone-700">
+                            {s.latest_version ?? "—"}
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            <span
+                              data-testid={`migration-status-${s.target_schema}`}
+                              className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
+                                s.up_to_date
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {s.up_to_date ? t.migrationsUpToDate : t.migrationsPending}
+                            </span>
+                          </td>
+                          <td className="py-2.5 font-mono text-[11px] text-stone-500">
+                            {s.last_applied_at
+                              ? s.last_applied_at.replace("T", " ").slice(0, 19)
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
           </>
         )}
       </main>
