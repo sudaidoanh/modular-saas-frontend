@@ -56,22 +56,15 @@ export function PublicCatalogView({
   const searchParamsKey = searchParams.toString();
   const companySlug = portal?.company.slug || initialPortal?.company.slug;
   const mountedRef = useRef(false);
-  const paramsSyncedRef = useRef(false);
+  const lastUrlCategoryRef = useRef(searchParams.get("category") || "");
   const loadedLocaleRef = useRef<string>(locale);
 
   useEffect(() => {
-    if (!paramsSyncedRef.current) {
-      paramsSyncedRef.current = true;
-      return;
-    }
     const urlCategory = new URLSearchParams(searchParamsKey).get("category") || "";
-    setActiveCategory((prev) => {
-      if (prev !== urlCategory) {
-        setPage(1);
-        return urlCategory;
-      }
-      return prev;
-    });
+    if (urlCategory === lastUrlCategoryRef.current) return;
+    lastUrlCategoryRef.current = urlCategory;
+    setActiveCategory(urlCategory);
+    setPage(1);
   }, [searchParamsKey]);
 
   useEffect(() => {
@@ -132,6 +125,7 @@ export function PublicCatalogView({
   );
 
   function selectCategory(slug: string) {
+    lastUrlCategoryRef.current = slug;
     setActiveCategory(slug);
     setPage(1);
     const next = new URLSearchParams(searchParams);

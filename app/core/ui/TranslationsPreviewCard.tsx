@@ -26,7 +26,7 @@ export function TranslationsPreviewCard({ translations, fields }: TranslationsPr
       <div className="flex items-center gap-2">
         <Languages className="h-4 w-4 text-teal-700" aria-hidden="true" />
         <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-700">
-          {t.localizedFieldsTitle} (EN / VI)
+          {t.localizedFieldsTitle}
         </h2>
       </div>
 

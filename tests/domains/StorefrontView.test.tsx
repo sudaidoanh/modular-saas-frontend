@@ -325,4 +325,72 @@ describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
     const blogImg = screen.getByRole("img", { name: "Editorial Article 1" });
     expect(blogImg).toHaveAttribute("src", "/images/blog-retail.svg");
   });
+
+  it("renders localized tagline and translates Browse Catalog, Featured Products, Add to Cart, and default sidebar items in VI while filtering dead /about links", async () => {
+    const bundle = makeBundle(2, 1, 1);
+    bundle.ui_config.tagline = "Tailored Minimalism";
+    bundle.ui_config.translations = {
+      en: { brand_name: "Kuro Commerce Group", tagline: "Tailored Minimalism" },
+      vi: { brand_name: "Tập đoàn Kuro", tagline: "Phong cách Tối giản" },
+    };
+    bundle.ui_config.header_menu = [
+      { label: "Catalog", href: APP_ROUTES.PUBLIC_CATALOG },
+      { label: "About", href: "/about" },
+    ];
+    bundle.ui_config.storefront_sidebar = [
+      { id: "home", label: "Overview", path: APP_ROUTES.HOME, enabled: true },
+      { id: "catalog", label: "All Products", path: APP_ROUTES.PUBLIC_CATALOG, enabled: true },
+      { id: "about", label: "About", path: "/about", enabled: true },
+      {
+        id: "custom",
+        label: "VIP Club",
+        label_vi: "Câu lạc bộ VIP",
+        path: APP_ROUTES.MY_PORTAL,
+        enabled: true,
+      },
+    ];
+    bundle.ui_config.homepage_blocks = [
+      {
+        id: "hero",
+        type: "hero",
+        title: "Seasonal Drop",
+        subtitle: "New arrivals",
+        cta_label: "Browse Catalog",
+        enabled: true,
+      },
+      {
+        id: "featured",
+        type: "featured_products",
+        title: "Featured Products",
+        subtitle: "",
+        cta_label: "Add to Cart",
+        enabled: true,
+      },
+    ];
+
+    mockPublicPortal.mockResolvedValueOnce(bundle);
+    renderStorefront(bundle);
+
+    expect(screen.getByTestId("tenant-brand-tagline")).toHaveTextContent("Tailored Minimalism");
+    expect(screen.queryByRole("link", { name: "About" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse Catalog" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Featured Products" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch language" }));
+
+    await waitFor(() => {
+      expect(mockPublicPortal).toHaveBeenCalledWith("kuro-group", "vi");
+    });
+
+    expect(screen.getByTestId("tenant-brand-tagline")).toHaveTextContent("Phong cách Tối giản");
+    expect(screen.getByRole("link", { name: "Khám phá Danh mục" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sản phẩm Nổi bật" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Thêm vào Giỏ hàng" }).length).toBeGreaterThan(0);
+
+    const sidebar = screen.getByTestId("storefront-sidebar");
+    expect(sidebar).toHaveTextContent("Tổng quan");
+    expect(sidebar).toHaveTextContent("Tất cả Sản phẩm");
+    expect(sidebar).toHaveTextContent("Câu lạc bộ VIP");
+    expect(sidebar).not.toHaveTextContent("About");
+  });
 });

@@ -150,6 +150,7 @@ function renderShell() {
 describe("AdminShellView & DashboardView Wave 1 fixes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockUseAuth.mockReturnValue({
       token: "test-jwt",
       user: {
@@ -213,12 +214,15 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
     expect(screen.getByRole("link", { name: "Tồn kho" })).toBeInTheDocument();
   });
 
-  it("renders uploaded company logo in AdminSidebarContent when logo_url is configured", async () => {
+  it("renders uploaded company logo and localized brand name in AdminSidebarContent and mobile sticky header", async () => {
     mockDashboard.mockResolvedValueOnce({
       ...BASE_DASHBOARD,
       ui_config: {
         ...BASE_DASHBOARD.ui_config,
         logo_url: "/api/public/workspace/logo?company=kuro-group",
+        translations: {
+          vi: { brand_name: "Tập đoàn Kuro" },
+        },
       },
     });
 
@@ -227,7 +231,17 @@ describe("AdminShellView & DashboardView Wave 1 fixes", () => {
     const logo = await screen.findByTestId("admin-sidebar-logo");
     expect(logo).toHaveAttribute(
       "src",
-      expect.stringContaining("/api/public/workspace/logo?company=kuro-group")
+      "http://localhost:8000/api/public/workspace/logo?company=kuro-group"
     );
+    const mobileLogo = screen.getByTestId("admin-mobile-header-logo");
+    expect(mobileLogo).toHaveAttribute(
+      "src",
+      "http://localhost:8000/api/public/workspace/logo?company=kuro-group"
+    );
+    expect(screen.getByTestId("admin-mobile-header-brand")).toHaveTextContent("Kuro Group");
+
+    const switchers = screen.getAllByRole("button", { name: /switch language/i });
+    fireEvent.click(switchers[0]);
+    expect(screen.getByTestId("admin-mobile-header-brand")).toHaveTextContent("Tập đoàn Kuro");
   });
 });

@@ -6,6 +6,7 @@ import type { TeamMember } from "~/core/schemas";
 
 interface TeamMembersTableProps {
   members: TeamMember[];
+  totalMembers?: number;
   branchNameById: Map<string, string>;
   currentUserId: string | undefined;
   busyUserId: string | null;
@@ -14,6 +15,7 @@ interface TeamMembersTableProps {
 
 export function TeamMembersTable({
   members,
+  totalMembers,
   branchNameById,
   currentUserId,
   busyUserId,
@@ -26,7 +28,7 @@ export function TeamMembersTable({
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
           <Users className="h-4 w-4 text-stone-500" />
-          {t.teamTitle} ({members.length})
+          {t.teamTitle} ({totalMembers ?? members.length})
         </h2>
       </div>
 

@@ -215,6 +215,15 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
   const hero = ui.homepage_blocks.find((b) => b.type === "hero" && b.enabled);
   const featured = ui.homepage_blocks.find((b) => b.type === "featured_products" && b.enabled);
   const editorial = ui.homepage_blocks.find((b) => b.type === "editorial" && b.enabled);
+  const rawHeroCta = hero?.cta_label?.trim() || "";
+  const heroCtaLabel =
+    rawHeroCta &&
+    locale === "vi" &&
+    /^(browse catalog|explore catalog|shop catalog|view catalog|browse products|explore)$/i.test(
+      rawHeroCta
+    )
+      ? t.browseCatalogBtn
+      : rawHeroCta;
 
   return (
     <TenantPublicShell
@@ -244,13 +253,13 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
               {hero.title}
             </h1>
             <p className="text-sm leading-relaxed text-stone-600 md:text-base">{hero.subtitle}</p>
-            {hero.cta_label && (
+            {heroCtaLabel && (
               <Link
                 to={APP_ROUTES.PUBLIC_CATALOG}
                 className="inline-block rounded-lg px-5 py-2.5 text-sm font-medium text-white"
                 style={{ backgroundColor: accent }}
               >
-                {hero.cta_label}
+                {heroCtaLabel}
               </Link>
             )}
           </div>

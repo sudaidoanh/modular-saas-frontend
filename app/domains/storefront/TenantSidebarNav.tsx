@@ -2,8 +2,52 @@ import { Link } from "react-router";
 import { Building2, Tag } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { Locale, TranslationDictionary } from "~/core/i18n/types";
 import type { Branch, Category, SidebarItem } from "~/core/schemas";
 import { isSafeHref } from "~/core/tenant/tenantHost";
+
+const KNOWN_SIDEBAR_LABEL_BY_ID: Record<string, keyof TranslationDictionary> = {
+  home: "storefrontNavOverview",
+  overview: "storefrontNavOverview",
+  catalog: "storefrontNavAllProducts",
+  products: "storefrontNavAllProducts",
+  lookup: "storefrontNavLookup",
+  blog: "storefrontNavBlog",
+  journal: "storefrontNavBlog",
+  "my-portal": "myPortalLink",
+  my_portal: "myPortalLink",
+  portal: "myPortalLink",
+};
+
+const KNOWN_SIDEBAR_LABEL_BY_PATH: Record<string, keyof TranslationDictionary> = {
+  [APP_ROUTES.HOME]: "storefrontNavOverview",
+  [APP_ROUTES.PUBLIC_CATALOG]: "storefrontNavAllProducts",
+  [APP_ROUTES.PUBLIC_LOOKUP]: "storefrontNavLookup",
+  [APP_ROUTES.PUBLIC_BLOG]: "storefrontNavBlog",
+  [APP_ROUTES.MY_PORTAL]: "myPortalLink",
+};
+
+function isLiveStorefrontHref(href: string): boolean {
+  if (!isSafeHref(href)) return false;
+  const normalized = href.trim().toLowerCase().replace(/\/+$/, "") || "/";
+  return normalized !== "/about";
+}
+
+function resolveSidebarItemLabel(
+  item: SidebarItem,
+  locale: Locale,
+  t: TranslationDictionary
+): string {
+  const normalizedPath = item.path.trim().replace(/\/+$/, "") || "/";
+  const knownKey =
+    KNOWN_SIDEBAR_LABEL_BY_ID[item.id.trim().toLowerCase()] ??
+    KNOWN_SIDEBAR_LABEL_BY_PATH[normalizedPath];
+  if (locale === "vi") {
+    if (item.label_vi?.trim()) return item.label_vi.trim();
+    if (knownKey) return t[knownKey];
+  }
+  return item.label.trim() || (knownKey ? t[knownKey] : item.label);
+}
 
 interface TenantSidebarNavProps {
   enabledModules: string[];
@@ -29,7 +73,7 @@ export function TenantSidebarNav({
   accent,
   onNavigate,
 }: TenantSidebarNavProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const modules = new Set(enabledModules);
   const visibleCategories = categories.filter((c) => c.is_visible);
 
@@ -61,7 +105,9 @@ export function TenantSidebarNav({
     { id: "my-portal", label: t.myPortalLink, path: APP_ROUTES.MY_PORTAL, enabled: true },
   ];
 
-  const validConfigured = configuredItems.filter((item) => item.enabled && isSafeHref(item.path));
+  const validConfigured = configuredItems.filter(
+    (item) => item.enabled && isLiveStorefrontHref(item.path)
+  );
   const navItems = validConfigured.length > 0 ? validConfigured : defaultNavItems;
 
   return (
@@ -73,6 +119,7 @@ export function TenantSidebarNav({
         <nav aria-label={t.storefrontSidebarNavHeading} className="space-y-1">
           {navItems.map((item) => {
             const target = item.path.trim();
+            const label = resolveSidebarItemLabel(item, locale, t);
             const active = isActiveNavPath(target, activePath);
             const classes = `block truncate rounded-lg px-2.5 py-2 text-xs font-medium transition ${
               active ? "text-white" : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
@@ -87,11 +134,11 @@ export function TenantSidebarNav({
                 className={classes}
                 style={style}
               >
-                {item.label}
+                {label}
               </Link>
             ) : (
               <a key={item.id} href={target} onClick={onNavigate} className={classes} style={style}>
-                {item.label}
+                {label}
               </a>
             );
           })}

@@ -470,4 +470,6 @@ export const vi: TranslationDictionary = {
   storefrontSidebarNavHeading: "Điều hướng Cửa hàng",
   storefrontSidebarBranchesHeading: "Chi nhánh",
   lookupEmailPlaceholder: "Email nhận biên lai & mở khóa (tùy chọn)",
+  featuredProductsTitle: "Sản phẩm Nổi bật",
+  browseCatalogBtn: "Khám phá Danh mục",
 };

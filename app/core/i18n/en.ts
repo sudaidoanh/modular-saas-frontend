@@ -471,4 +471,6 @@ export const en: TranslationDictionary = {
   storefrontSidebarNavHeading: "Storefront Navigation",
   storefrontSidebarBranchesHeading: "Our Branches",
   lookupEmailPlaceholder: "Email for receipt & unlock (optional)",
+  featuredProductsTitle: "Featured Products",
+  browseCatalogBtn: "Browse Catalog",
 };

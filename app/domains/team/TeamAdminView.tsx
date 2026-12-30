@@ -135,6 +135,7 @@ export function TeamAdminView() {
 
           <TeamMembersTable
             members={members}
+            totalMembers={totalMembers}
             branchNameById={branchNameById}
             currentUserId={user?.id}
             busyUserId={busyUserId}

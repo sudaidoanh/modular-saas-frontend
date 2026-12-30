@@ -243,4 +243,44 @@ describe("LayoutBuilderView", () => {
       );
     });
   });
+
+  it("preserves unsaved brandName and tagline edits across logo upload and submits updated version_lock", async () => {
+    renderView();
+
+    const brandInput = screen.getByLabelText("Company Display Name") as HTMLInputElement;
+    const taglineInput = screen.getByLabelText("Tagline") as HTMLInputElement;
+
+    fireEvent.change(brandInput, { target: { value: "Kuro Atelier Draft" } });
+    fireEvent.change(taglineInput, { target: { value: "Unsaved Seasonal Tagline" } });
+
+    const file = new File(["<svg/>"], "new-logo.svg", { type: "image/svg+xml" });
+    fireEvent.change(screen.getByTestId("builder-logo-file-input"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(mockUploadLogo).toHaveBeenCalledWith("test-jwt-token", file);
+      expect(screen.getByTestId("layout-version-lock")).toHaveTextContent("Version lock: v5");
+    });
+
+    // Logo upload must NOT reload dashboard (which would wipe unsaved drafts)
+    expect(mockReloadDashboard).not.toHaveBeenCalled();
+    expect(brandInput.value).toBe("Kuro Atelier Draft");
+    expect(taglineInput.value).toBe("Unsaved Seasonal Tagline");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Configuration" }));
+
+    await waitFor(() => {
+      expect(mockUpdateLayout).toHaveBeenCalledWith(
+        "test-jwt-token",
+        expect.objectContaining({
+          brand_name: "Kuro Atelier Draft",
+          tagline: "Unsaved Seasonal Tagline",
+          logo_url: "/api/public/workspace/logo?company=kuro-group",
+          version_lock: 5,
+        })
+      );
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+  });
 });

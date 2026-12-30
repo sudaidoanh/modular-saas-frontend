@@ -34,7 +34,11 @@ export function TenantPublicShell({
   const announcement = ui.homepage_blocks.find((b) => b.type === "announcement" && b.enabled);
   const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
-  const safeHeaderMenu = ui.header_menu.filter((item) => isSafeHref(item.href));
+  const displayTagline = ui.translations?.[locale]?.tagline?.trim() || ui.tagline?.trim() || "";
+  const safeHeaderMenu = ui.header_menu.filter(
+    (item) =>
+      isSafeHref(item.href) && item.href.trim().toLowerCase().replace(/\/+$/, "") !== "/about"
+  );
 
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
@@ -86,10 +90,19 @@ export function TenantPublicShell({
                     {company.plan_code}
                   </span>
                 </div>
-                <p className="truncate font-mono text-[11px] text-stone-500">
-                  {company.slug}
-                  {SUBDOMAINS.LOCALHOST_SUFFIX}
-                </p>
+                {displayTagline ? (
+                  <p
+                    data-testid="tenant-brand-tagline"
+                    className="truncate text-[11px] text-stone-500"
+                  >
+                    {displayTagline}
+                  </p>
+                ) : (
+                  <p className="truncate font-mono text-[11px] text-stone-500">
+                    {company.slug}
+                    {SUBDOMAINS.LOCALHOST_SUFFIX}
+                  </p>
+                )}
               </div>
             </Link>
 

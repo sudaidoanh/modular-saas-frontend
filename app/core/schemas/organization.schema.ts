@@ -34,6 +34,7 @@ export type HomepageBlock = z.infer<typeof HomepageBlockSchema>;
 export const SidebarItemSchema = z.object({
   id: z.string(),
   label: z.string(),
+  label_vi: z.string().optional(),
   path: z.string(),
   enabled: z.boolean(),
 });

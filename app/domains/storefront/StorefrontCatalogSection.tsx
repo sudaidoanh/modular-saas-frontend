@@ -19,8 +19,19 @@ export function StorefrontCatalogSection({
   accent,
   onAddToCart,
 }: StorefrontCatalogSectionProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const ui = bundle.ui_config;
+  const displayTagline = ui.translations?.[locale]?.tagline?.trim() || ui.tagline;
+  const rawFeaturedTitle = featured?.title?.trim() || "";
+  const featuredTitle =
+    !rawFeaturedTitle || (locale === "vi" && /^featured products?$/i.test(rawFeaturedTitle))
+      ? t.featuredProductsTitle
+      : rawFeaturedTitle;
+  const rawFeaturedCta = featured?.cta_label?.trim() || "";
+  const featuredCtaLabel =
+    !rawFeaturedCta || (locale === "vi" && /^add to cart$/i.test(rawFeaturedCta))
+      ? t.addToCartBtn
+      : rawFeaturedCta;
 
   const branchNameById = useMemo(
     () => new Map(bundle.branches.map((b) => [b.id, b.name])),
@@ -43,9 +54,7 @@ export function StorefrontCatalogSection({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-stone-900">
-              {featured?.title || t.catalogTitle}
-            </h2>
+            <h2 className="text-xl font-bold text-stone-900">{featuredTitle}</h2>
             <span
               data-testid="catalog-count"
               className="rounded-full bg-stone-200/80 px-2.5 py-0.5 font-mono text-xs font-medium text-stone-700"
@@ -53,7 +62,7 @@ export function StorefrontCatalogSection({
               {totalProducts}
             </span>
           </div>
-          <p className="text-xs text-stone-500">{featured?.subtitle || ui.tagline}</p>
+          <p className="text-xs text-stone-500">{featured?.subtitle || displayTagline}</p>
         </div>
 
         <Link
@@ -98,7 +107,7 @@ export function StorefrontCatalogSection({
               product={p}
               branchName={p.branch_name || (p.branch_id ? branchNameById.get(p.branch_id) : null)}
               accent={accent}
-              ctaLabel={featured?.cta_label}
+              ctaLabel={featuredCtaLabel}
               onAddToCart={onAddToCart}
             />
           ))}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   detectHostModeFromHost,
   formatMoney,
@@ -72,15 +72,37 @@ describe("tenantHost subdomain resolution", () => {
     );
   });
 
-  it("resolves uploaded /api/... logo URLs against the backend API origin and rejects unsafe URLs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("resolves uploaded /api/... logo URLs identically on SSR and client without INTERNAL_API_BASE or 127.0.0.1", () => {
     expect(resolveAssetUrl("/images/logo-kuro.svg")).toBe("/images/logo-kuro.svg");
     expect(resolveAssetUrl("https://cdn.example.com/logo.png")).toBe(
       "https://cdn.example.com/logo.png"
     );
-    expect(resolveAssetUrl("/api/public/workspace/logo?company=kuro-group")).toMatch(
-      /^http:\/\/.+\/api\/public\/workspace\/logo\?company=kuro-group$/
-    );
     expect(resolveAssetUrl("javascript:alert(1)")).toBeNull();
     expect(resolveAssetUrl("")).toBeNull();
+
+    const prevInternal = process.env.INTERNAL_API_BASE;
+    process.env.INTERNAL_API_BASE = "http://backend:8000";
+    try {
+      const clientResolved = resolveAssetUrl("/api/public/workspace/logo?company=kuro-group");
+      vi.stubGlobal("window", undefined);
+      const ssrResolved = resolveAssetUrl("/api/public/workspace/logo?company=kuro-group");
+
+      expect(clientResolved).toBe(
+        "http://localhost:8000/api/public/workspace/logo?company=kuro-group"
+      );
+      expect(ssrResolved).toBe(clientResolved);
+      expect(ssrResolved).not.toContain("backend:8000");
+      expect(ssrResolved).not.toContain("127.0.0.1");
+    } finally {
+      if (prevInternal === undefined) {
+        delete process.env.INTERNAL_API_BASE;
+      } else {
+        process.env.INTERNAL_API_BASE = prevInternal;
+      }
+    }
   });
 });

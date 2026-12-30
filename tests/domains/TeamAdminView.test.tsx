@@ -192,7 +192,12 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
     mockChangePassword.mockResolvedValue({ status: "password_changed" });
   });
 
-  it("renders a read-only team table with zero inline selects/inputs, badges, and dedicated links", async () => {
+  it("renders a read-only team table with zero inline selects/inputs, badges, totalMembers header count, and dedicated links", async () => {
+    mockTeamListPaginated.mockResolvedValueOnce({
+      items: SAMPLE_MEMBERS,
+      total: 25,
+    });
+
     const { container } = render(
       <MemoryRouter>
         <LocaleProvider>
@@ -202,6 +207,9 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
     );
 
     expect(await screen.findByText("Linh Pham")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Team Members & Branch Scope \(25\)/i })
+    ).toBeInTheDocument();
     const tbody = container.querySelector("tbody");
     expect(tbody).not.toBeNull();
     expect(tbody?.querySelectorAll("input, select, form")).toHaveLength(0);

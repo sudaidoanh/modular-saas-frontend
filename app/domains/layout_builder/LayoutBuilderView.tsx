@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { Check, Save } from "lucide-react";
 import { isConflictError, portalApi } from "~/core/api/domainApis";
@@ -53,8 +53,21 @@ export function LayoutBuilderView() {
   const [savedMsg, setSavedMsg] = useState("");
   const [error, setError] = useState("");
   const [staleConflict, setStaleConflict] = useState(false);
+  const dirtyRef = useRef(false);
+  const companyIdRef = useRef(ui.company_id);
+
+  function editField<T>(setter: (value: T) => void) {
+    return (value: T) => {
+      dirtyRef.current = true;
+      setter(value);
+    };
+  }
 
   useEffect(() => {
+    const companyChanged = ui.company_id !== companyIdRef.current;
+    if (dirtyRef.current && !companyChanged) return;
+    companyIdRef.current = ui.company_id;
+    dirtyRef.current = false;
     setBrandName(ui.brand_name);
     setTagline(ui.tagline);
     setAccentColor(ui.accent_color);
@@ -79,6 +92,7 @@ export function LayoutBuilderView() {
     setReloading(true);
     setError("");
     try {
+      dirtyRef.current = false;
       await reloadDashboard();
       setStaleConflict(false);
     } catch (e: unknown) {
@@ -97,7 +111,6 @@ export function LayoutBuilderView() {
       const res = await portalApi.uploadLogo(token, file);
       setLogoUrl(res.logo_url);
       if (res.version_lock !== undefined) setVersionLock(res.version_lock);
-      await reloadDashboard();
       setSavedMsg(t.companyLogoUploaded);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Logo upload failed");
@@ -118,7 +131,7 @@ export function LayoutBuilderView() {
     setError("");
     setStaleConflict(false);
     try {
-      await portalApi.updateLayout(token, {
+      const saved = await portalApi.updateLayout(token, {
         brand_name: brandName,
         tagline,
         logo_url: trimmedLogo || null,
@@ -139,6 +152,8 @@ export function LayoutBuilderView() {
         translations,
         version_lock: versionLock,
       });
+      if (saved?.version_lock !== undefined) setVersionLock(saved.version_lock);
+      dirtyRef.current = false;
       await reloadDashboard();
       setSavedMsg("Saved! Storefront UI, SSR SEO meta tags, sidebar, and panels updated.");
     } catch (e: unknown) {
@@ -207,18 +222,18 @@ export function LayoutBuilderView() {
         homeBlogLimit={homeBlogLimit}
         homeLookupLimit={homeLookupLimit}
         translations={translations}
-        onBrandNameChange={setBrandName}
-        onTaglineChange={setTagline}
-        onAccentColorChange={setAccentColor}
-        onLogoUrlChange={setLogoUrl}
+        onBrandNameChange={editField(setBrandName)}
+        onTaglineChange={editField(setTagline)}
+        onAccentColorChange={editField(setAccentColor)}
+        onLogoUrlChange={editField(setLogoUrl)}
         onUploadLogo={handleUploadLogo}
-        onSeoTitleChange={setSeoTitle}
-        onSeoDescriptionChange={setSeoDescription}
-        onSeoKeywordsChange={setSeoKeywords}
-        onHomeFeaturedLimitChange={setHomeFeaturedLimit}
-        onHomeBlogLimitChange={setHomeBlogLimit}
-        onHomeLookupLimitChange={setHomeLookupLimit}
-        onTranslationsChange={setTranslations}
+        onSeoTitleChange={editField(setSeoTitle)}
+        onSeoDescriptionChange={editField(setSeoDescription)}
+        onSeoKeywordsChange={editField(setSeoKeywords)}
+        onHomeFeaturedLimitChange={editField(setHomeFeaturedLimit)}
+        onHomeBlogLimitChange={editField(setHomeBlogLimit)}
+        onHomeLookupLimitChange={editField(setHomeLookupLimit)}
+        onTranslationsChange={editField(setTranslations)}
       />
 
       <LayoutMenusPanel
@@ -228,12 +243,12 @@ export function LayoutBuilderView() {
         showStorefrontSidebar={showStorefrontSidebar}
         storefrontSidebar={storefrontSidebar}
         panels={panels}
-        onMenuChange={setMenu}
-        onBlocksChange={setBlocks}
-        onSidebarChange={setSidebar}
-        onShowStorefrontSidebarChange={setShowStorefrontSidebar}
-        onStorefrontSidebarChange={setStorefrontSidebar}
-        onPanelsChange={setPanels}
+        onMenuChange={editField(setMenu)}
+        onBlocksChange={editField(setBlocks)}
+        onSidebarChange={editField(setSidebar)}
+        onShowStorefrontSidebarChange={editField(setShowStorefrontSidebar)}
+        onStorefrontSidebarChange={editField(setStorefrontSidebar)}
+        onPanelsChange={editField(setPanels)}
       />
     </div>
   );

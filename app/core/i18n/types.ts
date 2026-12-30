@@ -435,4 +435,6 @@ export interface TranslationDictionary {
   storefrontSidebarNavHeading: string;
   storefrontSidebarBranchesHeading: string;
   lookupEmailPlaceholder: string;
+  featuredProductsTitle: string;
+  browseCatalogBtn: string;
 }

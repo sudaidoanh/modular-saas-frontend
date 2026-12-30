@@ -20,9 +20,12 @@ export function ProductCard({
   ctaLabel,
   onAddToCart,
 }: ProductCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const productImg = resolveProductImage(product.image_url, product.sku, product.category_slug);
   const productHref = `${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(product.sku)}`;
+  const rawCta = ctaLabel?.trim() || "";
+  const resolvedCta =
+    !rawCta || (locale === "vi" && /^add to cart$/i.test(rawCta)) ? t.addToCartBtn : rawCta;
 
   return (
     <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
@@ -88,7 +91,7 @@ export function ProductCard({
             className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
             style={{ backgroundColor: accent }}
           >
-            {ctaLabel || t.addToCartBtn}
+            {resolvedCta}
           </button>
         </div>
       </div>

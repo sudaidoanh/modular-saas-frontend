@@ -104,16 +104,16 @@ export function isSafeAssetUrl(url: string | null | undefined): url is string {
   return isValidHttpUrl(trimmed);
 }
 
-/** Resolve safe asset URL, prefixing `/api/...` paths with the backend API origin. */
+/** Resolve safe asset URL, prefixing `/api/...` paths with the public browser-facing API origin. */
 export function resolveAssetUrl(url: string | null | undefined): string | null {
   if (!isSafeAssetUrl(url)) return null;
   const trimmed = url.trim();
   if (!trimmed.startsWith("/api/")) return trimmed;
-  const base =
-    typeof window === "undefined"
-      ? process.env.INTERNAL_API_BASE || process.env.VITE_API_BASE || "http://127.0.0.1:8000"
-      : import.meta.env.VITE_API_BASE || "http://localhost:8000";
-  return `${base.replace(/\/+$/, "")}${trimmed}`;
+  const publicBase =
+    import.meta.env.VITE_API_BASE ||
+    (typeof process !== "undefined" ? process.env.VITE_API_BASE : undefined) ||
+    "http://localhost:8000";
+  return `${publicBase.replace(/\/+$/, "")}${trimmed}`;
 }
 
 /** Allow `#anchor`, single-slash `/path`, and `http(s)://` links; block javascript:, data:, vbscript:, //evil.com. */

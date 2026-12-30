@@ -29,9 +29,10 @@ import {
   TranslationsMapSchema,
   WorkspaceUiConfigSchema,
 } from "~/core/schemas";
-import { isSafeAssetUrl, readLocaleFromRequest } from "~/core/tenant/tenantHost";
+import { isSafeAssetUrl, readLocaleFromRequest, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 
 function mockJsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
   return new Response(JSON.stringify(data), {
@@ -232,6 +233,28 @@ describe("SSR locale resolution & cookie sync", () => {
     expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?v=2`)).toBe(true);
     expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}-spoof`)).toBe(false);
     expect(isSafeAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}/../secret`)).toBe(false);
+    expect(resolveAssetUrl(`${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?v=2`)).toBe(
+      `http://localhost:8000${API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO}?v=2`
+    );
+  });
+
+  it("renders TranslationsPreviewCard without duplicate (EN / VI) suffix", () => {
+    renderWithLocale(
+      <TranslationsPreviewCard
+        translations={{
+          en: { name: "Wool Coat" },
+          vi: { name: "Áo khoác len" },
+        }}
+        fields={[{ key: "name", label: "Name" }]}
+      />
+    );
+
+    const card = screen.getByTestId("translations-preview-card");
+    const heading = card.querySelector("h2");
+    expect(heading).toHaveTextContent("Localized Content (EN / VI)");
+    expect(heading?.textContent).not.toContain("(EN / VI) (EN / VI)");
+    expect(screen.getByTestId("translations-preview-en")).toHaveTextContent("Wool Coat");
+    expect(screen.getByTestId("translations-preview-vi")).toHaveTextContent("Áo khoác len");
   });
 });
 
