@@ -190,7 +190,7 @@ describe("BillingSubscriptionView", () => {
   });
 
   it("fetches printable invoice HTML and opens a new Blob tab", async () => {
-    const createObjectUrlSpy = vi.fn(() => "blob:http://localhost/inv-1");
+    const createObjectUrlSpy = vi.fn((_obj: Blob | MediaSource) => "blob:http://localhost/inv-1");
     const revokeObjectUrlSpy = vi.fn();
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     Object.defineProperty(URL, "createObjectURL", {
@@ -215,6 +215,9 @@ describe("BillingSubscriptionView", () => {
       );
     });
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+    const blobArg = createObjectUrlSpy.mock.calls[0]?.[0] as Blob;
+    expect(blobArg).toBeInstanceOf(Blob);
+    expect(blobArg.type).toBe("text/html;charset=utf-8");
     expect(openSpy).toHaveBeenCalledWith(
       "blob:http://localhost/inv-1",
       "_blank",

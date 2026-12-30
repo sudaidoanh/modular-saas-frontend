@@ -109,6 +109,7 @@ export function AccountingLedgerView() {
 
   const loadReports = useCallback(async () => {
     if (!token) return;
+    setError("");
     const params = {
       branchId: filterBranchId || undefined,
       dateFrom: dateFrom || undefined,
@@ -146,7 +147,8 @@ export function AccountingLedgerView() {
     try {
       await accountingApi.postManualJournal(token, {
         description,
-        branch_id: filterBranchId || dashboard.branches[0]?.id || null,
+        branch_id:
+          filterBranchId || dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || null,
         lines: [
           { account_code: debitAccount, debit_cents: cents, credit_cents: 0, memo: description },
           { account_code: creditAccount, debit_cents: 0, credit_cents: cents, memo: description },

@@ -65,10 +65,17 @@ export function OrdersAdminView() {
   async function submitRefund(e: React.FormEvent, order: Order) {
     e.preventDefault();
     if (!token) return;
+    const remainingCents = order.total_cents - (order.refunded_cents || 0);
+    const amountCents = Math.round(Number(refundAmount) * 100);
+    if (!Number.isFinite(amountCents) || amountCents <= 0 || amountCents > remainingCents) {
+      setError(
+        `Refund amount must be between $0.01 and ${formatMoney(remainingCents, order.currency)}`
+      );
+      return;
+    }
     setBusyOrderId(order.id);
     setError("");
     setNotice("");
-    const amountCents = Math.round(Number(refundAmount) * 100);
     try {
       await commerceApi.refundOrder(token, order.id, {
         amount_cents: amountCents,
@@ -246,6 +253,8 @@ export function OrdersAdminView() {
                                 <input
                                   id={`refund-reason-${o.id}`}
                                   type="text"
+                                  required
+                                  minLength={3}
                                   value={refundReason}
                                   onChange={(e) => setRefundReason(e.target.value)}
                                   placeholder="Customer requested refund"

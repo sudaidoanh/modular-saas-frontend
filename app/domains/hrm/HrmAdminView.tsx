@@ -23,11 +23,12 @@ export function HrmAdminView() {
   const isUnlocked = dashboard.company.enabled_modules.includes(MODULE_KEYS.HRM);
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.HRM_WRITE);
 
+  const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
-  const [branchId, setBranchId] = useState(dashboard.branches[0]?.id || "");
+  const [branchId, setBranchId] = useState(defaultBranchId);
   const [payMonth, setPayMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [payrollBranchId, setPayrollBranchId] = useState(dashboard.branches[0]?.id || "");
+  const [payrollBranchId, setPayrollBranchId] = useState(defaultBranchId);
   const [payrollBusy, setPayrollBusy] = useState(false);
   const [payrollNotice, setPayrollNotice] = useState("");
   const [employeeCode, setEmployeeCode] = useState("");
@@ -158,7 +159,7 @@ export function HrmAdminView() {
     try {
       const run = await hrmApi.runPayroll(token, {
         pay_month: payMonth,
-        branch_id: payrollBranchId || dashboard.branches[0]?.id || null,
+        branch_id: payrollBranchId || defaultBranchId || null,
       });
       const entrySuffix = run.entry_number ? ` · ${run.entry_number}` : "";
       setPayrollNotice(

@@ -427,4 +427,42 @@ describe("AccountingLedgerView", () => {
     expect(screen.queryByRole("button", { name: "Lock Period" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("unlock-period-2026-11")).not.toBeInTheDocument();
   });
+
+  it("clears previous report error on successful reload and defaults manual journal branch_id to actor.branch_scope_id", async () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          ...BASE_DASHBOARD.actor,
+          branch_scope_id: "branch-hn",
+        },
+      },
+      reloadDashboard: vi.fn().mockResolvedValue(undefined),
+    });
+
+    mockTrialBalance
+      .mockRejectedValueOnce(new Error("Temporary ledger timeout"))
+      .mockResolvedValue(SAMPLE_TRIAL_BALANCE);
+
+    renderView();
+
+    expect(await screen.findByText("Temporary ledger timeout")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("accounting-filter-date-from"), {
+      target: { value: "2026-12-01" },
+    });
+
+    expect(await screen.findByText("JE-2026-0001")).toBeInTheDocument();
+    expect(screen.queryByText("Temporary ledger timeout")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Post/i }));
+    await waitFor(() => {
+      expect(mockPostManualJournal).toHaveBeenCalledWith(
+        "test-jwt-token",
+        expect.objectContaining({
+          branch_id: "branch-hn",
+        })
+      );
+    });
+  });
 });

@@ -104,7 +104,7 @@ export function BillingSubscriptionView() {
         dashboard.company.slug,
         invoiceId
       );
-      const blob = new Blob([html], { type: "text/html" });
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);

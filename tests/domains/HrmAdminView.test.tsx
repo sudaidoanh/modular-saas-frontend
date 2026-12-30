@@ -341,4 +341,22 @@ describe("HrmAdminView", () => {
     expect(await screen.findByText("Payroll already executed for 2026-12")).toBeInTheDocument();
     expect(mockReloadDashboard).not.toHaveBeenCalled();
   });
+
+  it("defaults payrollBranchId to actor.branch_scope_id when scoped", async () => {
+    mockUseOutletContext.mockReturnValue({
+      dashboard: {
+        ...BASE_DASHBOARD,
+        actor: {
+          ...BASE_DASHBOARD.actor,
+          branch_scope_id: "branch-hn",
+        },
+      },
+      reloadDashboard: mockReloadDashboard,
+    });
+
+    renderView();
+
+    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
+    expect(screen.getByLabelText("Payroll Branch")).toHaveValue("branch-hn");
+  });
 });

@@ -126,7 +126,19 @@ export const billingApi = {
         headers: { Authorization: `Bearer ${token}`, "X-Company-Slug": companySlug },
       }
     );
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const text = await res.text();
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
+          msg = String((parsed as { detail: unknown }).detail);
+        }
+      } catch {
+        // Fallback to HTTP status when response body is not JSON
+      }
+      throw new Error(msg);
+    }
     return res.text();
   },
 };
@@ -446,7 +458,19 @@ export const jobsApi = {
     const res = await fetch(`${getApiBase()}${API_ENDPOINTS.ADMIN_JOBS}/${jobId}/download`, {
       headers: { Authorization: `Bearer ${token}`, "X-Company-Slug": companySlug },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const text = await res.text();
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
+          msg = String((parsed as { detail: unknown }).detail);
+        }
+      } catch {
+        // Fallback to HTTP status when response body is not JSON
+      }
+      throw new Error(msg);
+    }
     return res.blob();
   },
 };

@@ -175,4 +175,18 @@ describe("domainApis PR #2 endpoints", () => {
     expect(fetchSpy.mock.calls[1]?.[0]).toContain(API_ENDPOINTS.PLATFORM_MARK_OVERDUE);
     expect(fetchSpy.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ as_of_date: "2027-01-15" }));
   });
+
+  it("parses JSON detail on billingApi.fetchPrintableInvoiceHtml errors and falls back to HTTP status", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Invoice inv-missing not found" }, 404))
+      .mockResolvedValueOnce(new Response("Bad Gateway", { status: 502 }));
+
+    await expect(
+      billingApi.fetchPrintableInvoiceHtml("tok-1", "kuro-group", "inv-missing")
+    ).rejects.toThrow("Invoice inv-missing not found");
+
+    await expect(
+      billingApi.fetchPrintableInvoiceHtml("tok-1", "kuro-group", "inv-err")
+    ).rejects.toThrow("HTTP 502");
+  });
 });

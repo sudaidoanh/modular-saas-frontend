@@ -300,4 +300,25 @@ describe("OrdersAdminView", () => {
     ).toBeInTheDocument();
     expect(mockReloadDashboard).not.toHaveBeenCalled();
   });
+
+  it("enforces required minLength on refund reason and blocks invalid refund amount in submitRefund", async () => {
+    renderView();
+
+    expect(await screen.findByText("ORD-1002")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("open-refund-ord-partial"));
+
+    const reasonInput = screen.getByLabelText("Refund Reason");
+    expect(reasonInput).toBeRequired();
+    expect(reasonInput).toHaveAttribute("minLength", "3");
+
+    fireEvent.change(reasonInput, { target: { value: "Damaged item" } });
+    fireEvent.change(screen.getByLabelText("Refund Amount"), { target: { value: "80.00" } });
+
+    const form = reasonInput.closest("form");
+    expect(form).not.toBeNull();
+    fireEvent.submit(form!);
+
+    expect(await screen.findByText(/Refund amount must be between/i)).toBeInTheDocument();
+    expect(mockRefundOrder).not.toHaveBeenCalled();
+  });
 });
