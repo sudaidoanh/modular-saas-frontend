@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.4.0...modular-saas-frontend-v0.5.0) (2026-12-30)
+
+
+### Features
+
+* multi-branch inventory UI, per-page SSR SEO/sitemap, search/pagination & OTP customer portal ([#7](https://github.com/sudaidoanh/modular-saas-frontend/issues/7)) ([58e0f4c](https://github.com/sudaidoanh/modular-saas-frontend/commit/58e0f4c755b305da18819fca3c206c382788c25f))
+
 ## [0.4.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.3.0...modular-saas-frontend-v0.4.0) (2026-12-30)
 
 
