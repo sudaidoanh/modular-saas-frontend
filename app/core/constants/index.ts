@@ -130,6 +130,10 @@ export const ORDER_STATUSES = [
   "refunded",
 ] as const;
 
+export const PAGINATION = {
+  DEFAULT_PAGE_SIZE: 20,
+} as const;
+
 export const INDUSTRY_OPTIONS = [
   { value: "fashion", labelKey: "industryFashion" },
   { value: "electronics", labelKey: "industryElectronics" },

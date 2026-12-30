@@ -14,6 +14,7 @@ export default [
     route("team", "routes/admin.team.tsx"),
     route("billing", "routes/admin.billing.tsx"),
     route("catalog", "routes/admin.catalog.tsx"),
+    route("inventory", "routes/admin.inventory.tsx"),
     route("orders", "routes/admin.orders.tsx"),
     route("accounting", "routes/admin.accounting.tsx"),
     route("hrm", "routes/admin.hrm.tsx"),

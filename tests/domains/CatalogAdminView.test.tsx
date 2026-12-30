@@ -11,7 +11,7 @@ const mockListCategories = vi.fn();
 const mockCreateCategory = vi.fn();
 const mockUpdateCategory = vi.fn();
 const mockDeleteCategory = vi.fn();
-const mockListProducts = vi.fn();
+const mockListProductsPaged = vi.fn();
 const mockCreateProduct = vi.fn();
 const mockUpdateProduct = vi.fn();
 const mockDeleteProduct = vi.fn();
@@ -34,7 +34,7 @@ vi.mock("~/core/api/domainApis", () => ({
     createCategory: (...args: unknown[]) => mockCreateCategory(...args),
     updateCategory: (...args: unknown[]) => mockUpdateCategory(...args),
     deleteCategory: (...args: unknown[]) => mockDeleteCategory(...args),
-    listProducts: (...args: unknown[]) => mockListProducts(...args),
+    listProductsPaged: (...args: unknown[]) => mockListProductsPaged(...args),
     createProduct: (...args: unknown[]) => mockCreateProduct(...args),
     updateProduct: (...args: unknown[]) => mockUpdateProduct(...args),
     deleteProduct: (...args: unknown[]) => mockDeleteProduct(...args),
@@ -168,7 +168,10 @@ describe("CatalogAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListCategories.mockResolvedValue(SAMPLE_CATEGORIES);
-    mockListProducts.mockResolvedValue(SAMPLE_PRODUCTS);
+    mockListProductsPaged.mockResolvedValue({
+      items: SAMPLE_PRODUCTS,
+      total: SAMPLE_PRODUCTS.length,
+    });
     mockCreateCategory.mockResolvedValue({ id: "cat-new" });
     mockUpdateCategory.mockResolvedValue({ status: "updated" });
     mockDeleteCategory.mockResolvedValue({ status: "deleted" });
@@ -258,7 +261,7 @@ describe("CatalogAdminView", () => {
       });
     });
     await waitFor(() => {
-      expect(mockListProducts).toHaveBeenCalledTimes(2);
+      expect(mockListProductsPaged).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
@@ -309,5 +312,48 @@ describe("CatalogAdminView", () => {
     expect(screen.queryByTestId("edit-product-prod-1")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Category name")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("SKU")).not.toBeInTheDocument();
+  });
+
+  it("supports product search query and Prev/Next pagination via listProductsPaged", async () => {
+    mockListProductsPaged.mockResolvedValue({
+      items: SAMPLE_PRODUCTS,
+      total: 42,
+    });
+
+    render(
+      <LocaleProvider>
+        <CatalogAdminView />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+    expect(mockListProductsPaged).toHaveBeenCalledWith("test-jwt-token", {
+      q: undefined,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(screen.getByTestId("catalog-pagination-summary")).toHaveTextContent("42");
+    expect(screen.getByTestId("catalog-pagination-prev")).toBeDisabled();
+    expect(screen.getByTestId("catalog-pagination-next")).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId("catalog-pagination-next"));
+    await waitFor(() => {
+      expect(mockListProductsPaged).toHaveBeenLastCalledWith("test-jwt-token", {
+        q: undefined,
+        page: 2,
+        pageSize: 20,
+      });
+    });
+
+    fireEvent.change(screen.getByTestId("catalog-products-search"), {
+      target: { value: "ESP-001" },
+    });
+    await waitFor(() => {
+      expect(mockListProductsPaged).toHaveBeenLastCalledWith("test-jwt-token", {
+        q: "ESP-001",
+        page: 1,
+        pageSize: 20,
+      });
+    });
   });
 });
