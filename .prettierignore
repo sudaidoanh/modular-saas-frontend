@@ -1,4 +1,6 @@
-build/
+﻿build/
 .react-router/
 node_modules/
 package-lock.json
+CHANGELOG.md
+.release-please-manifest.json
