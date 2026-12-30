@@ -8,9 +8,10 @@ import {
 import { httpRequest, httpRequestPaged } from "./httpClient";
 
 export const authApi = {
-  login: (email: string, password: string) =>
+  login: (email: string, password: string, realm?: "platform" | "tenant") =>
     httpRequest(API_ENDPOINTS.AUTH_LOGIN, {
       method: "POST",
+      headers: realm ? { "X-Auth-Realm": realm } : undefined,
       body: JSON.stringify({ email, password }),
       schema: LoginResponseSchema,
     }),

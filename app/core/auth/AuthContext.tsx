@@ -2,12 +2,13 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { authApi } from "../api/domainApis";
 import { STORAGE_KEYS, SUBDOMAINS } from "../constants";
 import type { UserInfo } from "../schemas";
+import { detectBrowserHostMode } from "../tenant/tenantHost";
 
 interface AuthContextValue {
   token: string | null;
   user: UserInfo | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<UserInfo>;
+  login: (email: string, password: string, realm?: "platform" | "tenant") => Promise<UserInfo>;
   logout: () => void;
 }
 
@@ -68,8 +69,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [token]);
 
-  async function login(email: string, password: string): Promise<UserInfo> {
-    const res = await authApi.login(email, password);
+  async function login(
+    email: string,
+    password: string,
+    realm?: "platform" | "tenant"
+  ): Promise<UserInfo> {
+    const mode = detectBrowserHostMode();
+    const resolvedRealm =
+      realm ??
+      (mode.kind === "platform" ? "platform" : mode.kind === "company" ? "tenant" : undefined);
+    const res = await authApi.login(email, password, resolvedRealm);
     localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, res.access_token);
     setToken(res.access_token);
     setUser(res.user);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Database, Play } from "lucide-react";
+import { Database, Info, Play } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
@@ -96,7 +96,15 @@ export function PlatformOpsPanel({
                   <strong>{migrations.latest_company_version}</strong> (
                   {migrations.total_company_migrations})
                 </span>
+                <span className="rounded bg-indigo-50 px-2 py-0.5 text-indigo-800">
+                  db_owner:{" "}
+                  <strong>{migrations.tenant_migrations_managed_by ?? "msb_owner"}</strong>
+                </span>
               </div>
+              <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
+                <span>{t.platformMigrationsOwnerNote}</span>
+              </p>
             </div>
             <button
               type="button"
@@ -117,6 +125,7 @@ export function PlatformOpsPanel({
                   <th className="py-2 pr-4">{t.migrationsColSchema}</th>
                   <th className="py-2 pr-4">{t.migrationsColApplied}</th>
                   <th className="py-2 pr-4">{t.migrationsColLatestVersion}</th>
+                  <th className="py-2 pr-4">{t.migrationsColExecutedBy}</th>
                   <th className="py-2 pr-4">{t.migrationsColStatus}</th>
                   <th className="py-2">{t.migrationsColLastApplied}</th>
                 </tr>
@@ -139,6 +148,22 @@ export function PlatformOpsPanel({
                     </td>
                     <td className="py-2.5 pr-4 font-mono text-stone-700">
                       {s.latest_version ?? "—"}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      {s.executed_by_role ? (
+                        <span
+                          data-testid={`migration-role-${s.target_schema}`}
+                          className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium ${
+                            s.executed_by_role === "msb_owner"
+                              ? "bg-teal-50 text-teal-800"
+                              : "bg-stone-100 text-stone-700"
+                          }`}
+                        >
+                          {s.executed_by_role}
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[11px] text-stone-400">—</span>
+                      )}
                     </td>
                     <td className="py-2.5 pr-4">
                       <span

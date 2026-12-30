@@ -15,19 +15,33 @@ function formatHostLabel(mode: HostMode | null): string {
   return "localhost";
 }
 
+function defaultEmailForHost(mode: HostMode): string {
+  if (mode.kind === "platform") return DEMO_ACCOUNTS[0].email;
+  if (mode.kind === "company") {
+    const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
+    const matched = DEMO_ACCOUNTS.find(
+      (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
+    );
+    return matched ? matched.email : DEMO_ACCOUNTS[1].email;
+  }
+  return DEMO_ACCOUNTS[0].email;
+}
+
 export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: string }) {
   const { login } = useAuth();
   const { t } = useLocale();
   const navigate = useNavigate();
   const [hostMode, setHostMode] = useState<HostMode | null>(null);
   const [backHref, setBackHref] = useState<string>(APP_ROUTES.HOME);
-  const [email, setEmail] = useState<string>(DEMO_ACCOUNTS[0].email);
+  const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>(DEMO_PASSWORD);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    setHostMode(detectBrowserHostMode());
+    const detected = detectBrowserHostMode();
+    setHostMode(detected);
+    setEmail(defaultEmailForHost(detected));
     setBackHref(hubUrl());
   }, []);
 
@@ -103,15 +117,18 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
           </button>
         </form>
 
-        <div className="mt-6 border-t border-stone-100 pt-5">
-          <DemoRoleButtons
-            onSelect={(selectedEmail) => {
-              setEmail(selectedEmail);
-              setPassword(DEMO_PASSWORD);
-              submit(selectedEmail, DEMO_PASSWORD);
-            }}
-          />
-        </div>
+        {hostMode !== null && (
+          <div className="mt-6 border-t border-stone-100 pt-5">
+            <DemoRoleButtons
+              hostMode={hostMode}
+              onSelect={(selectedEmail) => {
+                setEmail(selectedEmail);
+                setPassword(DEMO_PASSWORD);
+                submit(selectedEmail, DEMO_PASSWORD);
+              }}
+            />
+          </div>
+        )}
 
         <div className="mt-5 text-center">
           <a href={backHref} className="text-xs text-stone-500 underline hover:text-stone-900">

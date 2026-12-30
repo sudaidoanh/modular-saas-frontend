@@ -76,7 +76,7 @@ export function PlatformConsoleView() {
               {t.signOut}
             </button>
             <a
-              href={hubUrl(APP_ROUTES.HOME, token)}
+              href={hubUrl(APP_ROUTES.HOME)}
               className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium"
             >
               {t.platformHub}
@@ -230,7 +230,7 @@ export function PlatformConsoleView() {
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher />
             <a
-              href={hubUrl(APP_ROUTES.HOME, token)}
+              href={hubUrl(APP_ROUTES.HOME)}
               className="shrink-0 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
               {t.platformHub}
@@ -321,7 +321,6 @@ export function PlatformConsoleView() {
 
             <PlatformCompaniesPanel
               overview={overview}
-              token={token}
               busy={busy}
               slug={slug}
               name={name}

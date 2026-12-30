@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TranslationsMapSchema } from "./auth.schema";
+import { RetentionNoticeSchema } from "./billing.schema";
 
 export const BranchSchema = z.object({
   id: z.string(),
@@ -135,6 +136,7 @@ export const DashboardResponseSchema = z.object({
     schema_name: z.string(),
     plan_code: z.string(),
     max_branches: z.number(),
+    module_discount_pct: z.number().int().optional().default(0),
     enabled_modules: z.array(z.string()),
   }),
   branches: z.array(BranchSchema),
@@ -150,6 +152,7 @@ export const DashboardResponseSchema = z.object({
     secret_metadata: z.record(z.unknown()),
   }),
   ui_config: WorkspaceUiConfigSchema,
+  retention_notices: z.array(RetentionNoticeSchema).optional().default([]),
   actor: z.object({
     email: z.string(),
     full_name: z.string(),

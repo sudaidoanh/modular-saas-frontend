@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
-import { Menu } from "lucide-react";
+import { Menu, ShieldAlert } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, MODULE_KEYS, PERMISSIONS, SEO_DEFAULTS } from "~/core/constants";
+import { APP_ROUTES, PERMISSIONS, SEO_DEFAULTS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse } from "~/core/schemas";
 import { hubUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LoginView } from "~/domains/identity/LoginView";
 import { AdminSidebarContent, type AdminSidebarItem } from "./AdminSidebarContent";
+import { RetentionCountdownBanner } from "./RetentionCountdownBanner";
 
 export interface AdminOutletContext {
   dashboard: DashboardResponse;
@@ -58,11 +59,13 @@ export function AdminShellView() {
     }
   }, [token]);
 
+  const isPlatformUser = Boolean(user && (user.is_platform_admin || user.realm === "platform"));
+
   useEffect(() => {
-    if (token && user) {
+    if (token && user && !isPlatformUser) {
       reloadDashboard();
     }
-  }, [token, user, reloadDashboard]);
+  }, [token, user, isPlatformUser, reloadDashboard]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -70,6 +73,42 @@ export function AdminShellView() {
 
   if (loading) return <div className="p-8 text-sm text-stone-500">Loading...</div>;
   if (!token || !user) return <LoginView redirectTo={location.pathname} />;
+  if (isPlatformUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4 py-10">
+        <div
+          data-testid="platform-tenant-isolation-block"
+          className="w-full max-w-lg space-y-4 rounded-2xl border border-red-200 bg-white p-6 shadow-xs"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-base font-bold text-stone-900">{t.realmIsolationTitle}</h1>
+              <p className="font-mono text-xs text-red-700">{user.email} (realm=platform)</p>
+            </div>
+          </div>
+          <p className="text-xs leading-relaxed text-stone-600">
+            {t.realmIsolationPlatformBlockedDesc}
+          </p>
+          <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
+            {t.realmIsolationSignOutHint}
+          </p>
+          <div className="flex items-center justify-between pt-1">
+            <LanguageSwitcher />
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            >
+              {t.signOut}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (error) {
     return (
       <div className="mx-auto max-w-lg p-10">
@@ -84,7 +123,7 @@ export function AdminShellView() {
               {t.signOut}
             </button>
             <a
-              href={hubUrl(APP_ROUTES.HOME, token)}
+              href={hubUrl(APP_ROUTES.HOME)}
               className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium"
             >
               {t.platformHub}
@@ -125,7 +164,7 @@ export function AdminShellView() {
   const hasInventoryItem = sidebarItems.some(
     (i) => i.id === "inventory" || i.path === APP_ROUTES.ADMIN_INVENTORY
   );
-  if (enabledModules.has(MODULE_KEYS.COMMERCE) && !hasInventoryItem) {
+  if (!hasInventoryItem) {
     const inventoryItem: AdminSidebarItem = {
       id: "inventory",
       label: t.sidebarInventory,
@@ -227,8 +266,6 @@ export function AdminShellView() {
               sidebarItems={visibleSidebarItems}
               enabledModules={enabledModules}
               scopedBranchName={scopedBranchName}
-              isPlatformAdmin={user.is_platform_admin}
-              token={token}
               onLogout={logout}
               onNavigate={() => setMobileNavOpen(false)}
               onClose={() => setMobileNavOpen(false)}
@@ -244,14 +281,15 @@ export function AdminShellView() {
           sidebarItems={visibleSidebarItems}
           enabledModules={enabledModules}
           scopedBranchName={scopedBranchName}
-          isPlatformAdmin={user.is_platform_admin}
-          token={token}
           onLogout={logout}
         />
       </aside>
 
       <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-5xl">
+          {(dashboard.retention_notices?.length ?? 0) > 0 && (
+            <RetentionCountdownBanner notices={dashboard.retention_notices ?? []} />
+          )}
           <Outlet context={{ dashboard, reloadDashboard } satisfies AdminOutletContext} />
         </div>
       </main>

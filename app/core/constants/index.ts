@@ -58,6 +58,9 @@ export const API_ENDPOINTS = {
   ADMIN_BRANCHES: "/api/admin/branches",
   ADMIN_TEAM: "/api/admin/team",
   ADMIN_BILLING: "/api/admin/billing",
+  ADMIN_BILLING_MODULES: "/api/admin/billing/modules",
+  ADMIN_BILLING_PLAN_CANCEL: "/api/admin/billing/plan/cancel",
+  ADMIN_BILLING_PLAN_RESTORE: "/api/admin/billing/plan/restore",
   ADMIN_BILLING_CLOSE: "/api/admin/billing/close-month",
   ADMIN_BILLING_INVOICES: "/api/admin/billing/invoices",
   ADMIN_CATEGORIES: "/api/admin/categories",
@@ -89,6 +92,7 @@ export const API_ENDPOINTS = {
 
 export const MODULE_KEYS = {
   COMMERCE: "commerce",
+  INVENTORY: "inventory",
   ACCOUNTING: "accounting",
   HRM: "hrm",
   LOOKUP: "lookup",

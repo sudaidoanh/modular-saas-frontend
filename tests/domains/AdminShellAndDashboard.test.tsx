@@ -29,8 +29,10 @@ const BASE_DASHBOARD: DashboardResponse = {
     schema_name: "company_kuro_group",
     plan_code: "enterprise",
     max_branches: 20,
+    module_discount_pct: 30,
     enabled_modules: [
       MODULE_KEYS.COMMERCE,
+      MODULE_KEYS.INVENTORY,
       MODULE_KEYS.ACCOUNTING,
       MODULE_KEYS.HRM,
       MODULE_KEYS.LOOKUP,
@@ -117,6 +119,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
+  retention_notices: [],
   actor: {
     email: "seller@kuro.dev",
     full_name: "Kuro Seller",

@@ -12,6 +12,11 @@ const mockOverview = vi.fn();
 const mockCloseMonth = vi.fn();
 const mockPayInvoice = vi.fn();
 const mockFetchPrintableInvoiceHtml = vi.fn();
+const mockSubscribeModule = vi.fn();
+const mockCancelModule = vi.fn();
+const mockRestoreModule = vi.fn();
+const mockCancelPlan = vi.fn();
+const mockRestorePlan = vi.fn();
 const mockSimulateWebhook = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
@@ -36,6 +41,11 @@ vi.mock("~/core/api/domainApis", async () => {
       closeMonth: (...args: unknown[]) => mockCloseMonth(...args),
       payInvoice: (...args: unknown[]) => mockPayInvoice(...args),
       fetchPrintableInvoiceHtml: (...args: unknown[]) => mockFetchPrintableInvoiceHtml(...args),
+      subscribeModule: (...args: unknown[]) => mockSubscribeModule(...args),
+      cancelModule: (...args: unknown[]) => mockCancelModule(...args),
+      restoreModule: (...args: unknown[]) => mockRestoreModule(...args),
+      cancelPlan: (...args: unknown[]) => mockCancelPlan(...args),
+      restorePlan: (...args: unknown[]) => mockRestorePlan(...args),
     },
     paymentsApi: {
       simulateWebhook: (...args: unknown[]) => mockSimulateWebhook(...args),
@@ -51,7 +61,17 @@ const SAMPLE_BILLING: CompanyBilling = {
   current_month_estimated_fee_cents: 1000,
   plan_code: "enterprise",
   max_branches: 20,
+  module_discount_pct: 30,
+  registered_at: "2026-01-15T00:00:00Z",
+  billing_anchor_day: 15,
+  next_billing_at: "2027-01-15T00:00:00Z",
+  plan_status: "active",
+  plan_cancelled_at: null,
+  plan_purge_after: null,
+  plan_days_remaining: null,
   enabled_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING, MODULE_KEYS.HRM],
+  module_catalog: [],
+  retention_notices: [],
   available_plans: [
     {
       code: "growth",
@@ -59,6 +79,8 @@ const SAMPLE_BILLING: CompanyBilling = {
       monthly_price_cents: 9900,
       commission_rate_bps: 100,
       max_branches: 5,
+      module_discount_pct: 15,
+      default_modules: [MODULE_KEYS.BLOG],
       included_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING],
       description: "Growth tier",
       version_lock: 1,
@@ -69,6 +91,8 @@ const SAMPLE_BILLING: CompanyBilling = {
       monthly_price_cents: 29900,
       commission_rate_bps: 100,
       max_branches: 20,
+      module_discount_pct: 30,
+      default_modules: [MODULE_KEYS.BLOG],
       included_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING, MODULE_KEYS.HRM],
       description: "Enterprise tier",
       version_lock: 1,
@@ -86,6 +110,13 @@ const SAMPLE_BILLING: CompanyBilling = {
       net_sales_cents: 200000,
       commission_rate_bps: 100,
       commission_due_cents: 2000,
+      plan_fee_cents: 29900,
+      modules_fee_cents: 7000,
+      total_due_cents: 38900,
+      period_start: "2026-11-01",
+      period_end: "2026-12-01",
+      module_breakdown: [],
+      calculated_by_role: "msb_owner",
       status: "overdue",
       branch_breakdown: [],
       paid_at: null,
@@ -101,6 +132,13 @@ const SAMPLE_BILLING: CompanyBilling = {
       net_sales_cents: 150000,
       commission_rate_bps: 100,
       commission_due_cents: 1500,
+      plan_fee_cents: 29900,
+      modules_fee_cents: 7000,
+      total_due_cents: 38400,
+      period_start: "2026-10-01",
+      period_end: "2026-11-01",
+      module_breakdown: [],
+      calculated_by_role: "app_runtime",
       status: "paid",
       branch_breakdown: [],
       paid_at: "2026-11-01T12:00:00Z",
@@ -118,6 +156,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     schema_name: "company_kuro_group",
     plan_code: "enterprise",
     max_branches: 20,
+    module_discount_pct: 30,
     enabled_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING, MODULE_KEYS.HRM],
   },
   branches: [],
@@ -157,6 +196,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
+  retention_notices: [],
   actor: {
     email: "owner@kuro.dev",
     full_name: "Kuro Owner",
