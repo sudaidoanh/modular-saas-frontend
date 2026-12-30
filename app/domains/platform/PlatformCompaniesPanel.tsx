@@ -1,10 +1,25 @@
 import React, { useState } from "react";
+import {
+  Badge,
+  Button,
+  Grid,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Plus } from "lucide-react";
 import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DirectoryCompany, PlatformOverview } from "~/core/schemas";
 import { companyPortalUrl, formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 
 interface PlatformCompaniesPanelProps {
   overview: PlatformOverview;
@@ -50,153 +65,175 @@ export function PlatformCompaniesPanel({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-7">
-        <h2 className="text-sm font-semibold text-stone-900">{t.hubDirectoryTitle}</h2>
-        <div className="divide-y divide-stone-100">
-          {overview.companies.map((c) => (
-            <div
-              key={c.id}
-              data-testid={`platform-company-row-${c.id}`}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-            >
-              <div>
-                <p className="font-semibold text-stone-900">
-                  {c.name}{" "}
-                  <span className="ml-1 rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] uppercase text-teal-800">
-                    {c.plan_code}
-                  </span>
-                  <span
-                    className={`ml-1 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase ${
-                      c.status === "active"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-red-50 text-red-700"
-                    }`}
-                  >
-                    {c.status === "active" ? t.statusActive : t.statusSuspended}
-                  </span>
-                  <span
-                    data-testid={`company-version-${c.id}`}
-                    className="ml-1 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600"
-                  >
-                    v{c.version_lock}
-                  </span>
-                </p>
-                <p className="font-mono text-[11px] text-stone-500">
-                  {c.slug}
-                  {SUBDOMAINS.LOCALHOST_SUFFIX} · {c.schema_name} · {t.maxBranchesLabel}:{" "}
-                  {c.max_branches}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  data-testid={`toggle-company-status-${c.id}`}
-                  disabled={busy}
-                  onClick={() => {
-                    if (c.status === "active") {
-                      setSuspendTarget(c);
-                    } else {
-                      void onToggleCompanyStatus(c);
-                    }
-                  }}
-                  className={`whitespace-nowrap rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${
-                    c.status === "active"
-                      ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                  }`}
-                >
-                  {c.status === "active" ? t.companySuspendBtn : t.companyReactivateBtn}
-                </button>
-                <a
-                  href={companyPortalUrl(c.slug, APP_ROUTES.HOME)}
-                  className="whitespace-nowrap rounded border border-stone-300 px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50"
-                >
-                  {t.platformPortalLink}
-                </a>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+    <Grid gutter="lg">
+      <Grid.Col span={{ base: 12, lg: 7 }}>
+        <Paper withBorder radius="md" p="lg" component="section" h="100%">
+          <Title order={2} size="h5" mb="md">
+            {t.hubDirectoryTitle}
+          </Title>
 
-      <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 lg:col-span-5">
-        <h2 className="text-sm font-semibold text-stone-900">{t.platformOnboardTitle}</h2>
-        <p className="text-xs text-stone-500">{t.platformOnboardDesc}</p>
-        <form onSubmit={onOnboardCompany} className="space-y-3">
-          <div>
-            <label className="mb-1 block text-xs text-stone-600">{t.slugLabel}</label>
-            <input
-              value={slug}
-              onChange={(e) => onSlugChange(e.target.value.toLowerCase())}
-              placeholder="acme-corp"
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-stone-600">{t.companyNameLabel}</label>
-            <input
-              value={name}
-              onChange={(e) => onNameChange(e.target.value)}
-              placeholder="Acme Retail Group"
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-stone-600">{t.ownerEmailLabel}</label>
-            <input
-              type="email"
-              value={ownerEmail}
-              onChange={(e) => onOwnerEmailChange(e.target.value)}
-              placeholder="owner@acme.dev"
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="mb-1 block text-xs text-stone-600">{t.industryLabel}</label>
-              <select
-                value={industry}
-                onChange={(e) => onIndustryChange(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                {INDUSTRY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {t[opt.labelKey]}
-                  </option>
+          <Table.ScrollContainer minWidth={680}>
+            <Table highlightOnHover verticalSpacing="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t.invoiceColCompany}</Table.Th>
+                  <Table.Th>{t.planLabel}</Table.Th>
+                  <Table.Th>{t.colStatus}</Table.Th>
+                  <Table.Th>{t.colVersion}</Table.Th>
+                  <Table.Th>{t.colActions}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {overview.companies.map((c) => (
+                  <Table.Tr key={c.id} data-testid={`platform-company-row-${c.id}`}>
+                    <Table.Td>
+                      <Text size="xs" fw={600}>
+                        {c.name}
+                      </Text>
+                      <Text size="11px" ff="monospace" c="dimmed">
+                        {c.slug}
+                        {SUBDOMAINS.LOCALHOST_SUFFIX} · {c.schema_name} · {t.maxBranchesLabel}:{" "}
+                        {c.max_branches}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <StatusBadge value={c.plan_code} kind="plan" size="xs" />
+                    </Table.Td>
+                    <Table.Td>
+                      <StatusBadge value={c.status} size="xs" />
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        variant="light"
+                        color="gray"
+                        size="xs"
+                        ff="monospace"
+                        data-testid={`company-version-${c.id}`}
+                      >
+                        v{c.version_lock}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <Button
+                          type="button"
+                          size="compact-xs"
+                          variant="light"
+                          color={c.status === "active" ? "red" : "teal"}
+                          data-testid={`toggle-company-status-${c.id}`}
+                          disabled={busy}
+                          onClick={() => {
+                            if (c.status === "active") {
+                              setSuspendTarget(c);
+                            } else {
+                              void onToggleCompanyStatus(c);
+                            }
+                          }}
+                        >
+                          {c.status === "active" ? t.companySuspendBtn : t.companyReactivateBtn}
+                        </Button>
+                        <Button
+                          component="a"
+                          href={companyPortalUrl(c.slug, APP_ROUTES.HOME)}
+                          variant="default"
+                          size="compact-xs"
+                        >
+                          {t.platformPortalLink}
+                        </Button>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
                 ))}
-              </select>
-            </div>
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
+      </Grid.Col>
+
+      <Grid.Col span={{ base: 12, lg: 5 }}>
+        <Paper withBorder radius="md" p="lg" component="section" h="100%">
+          <Stack gap="sm">
             <div>
-              <label className="mb-1 block text-xs text-stone-600">{t.planLabel}</label>
-              <select
-                value={planCode}
-                onChange={(e) => onPlanCodeChange(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-              >
-                {overview.plans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({formatMoney(p.monthly_price_cents)}
-                    {t.perMonthSuffix}
-                    {p.module_discount_pct > 0 ? ` · -${p.module_discount_pct}%` : ""})
-                  </option>
-                ))}
-              </select>
+              <Title order={2} size="h5">
+                {t.platformOnboardTitle}
+              </Title>
+              <Text size="xs" c="dimmed" mt={4}>
+                {t.platformOnboardDesc}
+              </Text>
             </div>
-          </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {busy ? t.platformOnboarding : t.platformOnboardBtn}
-          </button>
-        </form>
-      </section>
+
+            <form onSubmit={onOnboardCompany}>
+              <Stack gap="sm">
+                <TextInput
+                  size="xs"
+                  label={t.fieldSubdomainSlug}
+                  value={slug}
+                  onChange={(e) => onSlugChange(e.currentTarget.value.toLowerCase())}
+                  placeholder="acme-corp"
+                  required
+                  styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+                />
+
+                <TextInput
+                  size="xs"
+                  label={t.companyNameLabel}
+                  value={name}
+                  onChange={(e) => onNameChange(e.currentTarget.value)}
+                  placeholder="Acme Retail Group"
+                  required
+                />
+
+                <TextInput
+                  size="xs"
+                  type="email"
+                  label={t.ownerEmailLabel}
+                  value={ownerEmail}
+                  onChange={(e) => onOwnerEmailChange(e.currentTarget.value)}
+                  placeholder="owner@acme.dev"
+                  required
+                />
+
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <NativeSelect
+                    size="xs"
+                    label={t.industryLabel}
+                    value={industry}
+                    onChange={(e) => onIndustryChange(e.currentTarget.value)}
+                    data={INDUSTRY_OPTIONS.map((opt) => ({
+                      value: opt.value,
+                      label: t[opt.labelKey],
+                    }))}
+                  />
+
+                  <NativeSelect
+                    size="xs"
+                    label={t.planLabel}
+                    value={planCode}
+                    onChange={(e) => onPlanCodeChange(e.currentTarget.value)}
+                    data={overview.plans.map((p) => ({
+                      value: p.code,
+                      label: `${p.name} (${formatMoney(p.monthly_price_cents)}${t.perMonthSuffix}${
+                        p.module_discount_pct > 0 ? ` · -${p.module_discount_pct}%` : ""
+                      })`,
+                    }))}
+                  />
+                </SimpleGrid>
+
+                <Button
+                  type="submit"
+                  fullWidth
+                  size="xs"
+                  loading={busy}
+                  disabled={busy}
+                  leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  {busy ? t.platformOnboarding : t.platformOnboardBtn}
+                </Button>
+              </Stack>
+            </form>
+          </Stack>
+        </Paper>
+      </Grid.Col>
 
       <ConfirmDangerModal
         open={suspendTarget !== null}
@@ -212,6 +249,6 @@ export function PlatformCompaniesPanel({
         onConfirm={confirmSuspend}
         onCancel={() => setSuspendTarget(null)}
       />
-    </div>
+    </Grid>
   );
 }

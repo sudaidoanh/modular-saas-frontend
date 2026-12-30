@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Button, Group, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { LifeBuoy, MessageSquare, RefreshCw } from "lucide-react";
 import { tenantMessagingApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -31,6 +32,8 @@ export function TenantMessagesView() {
   const [error, setError] = useState("");
   const lastProcessedNotifIdRef = useRef<string | null>(null);
 
+  const effectiveTab: "chat" | "support" = isTempTech ? "chat" : activeTab;
+
   const loadChat = useCallback(async () => {
     if (!token) return;
     setError("");
@@ -44,9 +47,9 @@ export function TenantMessagesView() {
       setContacts(contactList);
       setMessages(msgList);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load team messages");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     }
-  }, [token, selectedPeerId]);
+  }, [token, selectedPeerId, t.auditLoadFailed]);
 
   const loadTickets = useCallback(async () => {
     if (!token || isTempTech) return;
@@ -59,19 +62,19 @@ export function TenantMessagesView() {
         setSelectedDetail(detail);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load support tickets");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     }
-  }, [token, isTempTech, selectedTicketId]);
+  }, [token, isTempTech, selectedTicketId, t.auditLoadFailed]);
 
   useEffect(() => {
     void loadChat();
   }, [loadChat]);
 
   useEffect(() => {
-    if (!isTempTech && activeTab === "support") {
+    if (!isTempTech && effectiveTab === "support") {
       void loadTickets();
     }
-  }, [isTempTech, activeTab, loadTickets]);
+  }, [isTempTech, effectiveTab, loadTickets]);
 
   useEffect(() => {
     if (!lastNotification || lastNotification.id === lastProcessedNotifIdRef.current) return;
@@ -97,7 +100,7 @@ export function TenantMessagesView() {
       );
       await loadChat();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send message");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -125,7 +128,7 @@ export function TenantMessagesView() {
       setTickets(list);
       setSelectedDetail(detail);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit support ticket");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
@@ -139,7 +142,7 @@ export function TenantMessagesView() {
       const detail = await tenantMessagingApi.getTicketDetail(token, ticketId);
       setSelectedDetail(detail);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load ticket detail");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     }
   }
 
@@ -152,97 +155,104 @@ export function TenantMessagesView() {
       const detail = await tenantMessagingApi.getTicketDetail(token, ticketId);
       setSelectedDetail(detail);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send ticket reply");
+      setError(err instanceof Error ? err.message : t.auditLoadFailed);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="space-y-5" data-testid="tenant-messages-view">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white">
-            <MessageSquare className="h-5 w-5" />
-          </div>
+    <Stack gap="md" data-testid="tenant-messages-view">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
+        <Group align="flex-start" gap="sm" wrap="nowrap">
+          <ThemeIcon variant="light" color="teal" size="lg" radius="md">
+            <MessageSquare className="h-5 w-5" aria-hidden="true" />
+          </ThemeIcon>
           <div>
-            <h1 className="text-lg font-bold text-stone-900">{t.msgTitle}</h1>
-            <p className="mt-0.5 text-xs text-stone-600">{t.msgSubtitle}</p>
+            <Title order={1} size="h2">
+              {t.msgTitle}
+            </Title>
+            <Text size="xs" c="dimmed" mt={2}>
+              {t.msgSubtitle}
+            </Text>
           </div>
-        </div>
-        <button
+        </Group>
+        <Button
           type="button"
-          onClick={() => void (activeTab === "chat" ? loadChat() : loadTickets())}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+          variant="default"
+          size="xs"
+          leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+          onClick={() => void (effectiveTab === "chat" ? loadChat() : loadTickets())}
         >
-          <RefreshCw className="h-3.5 w-3.5" />
           {t.refresh}
-        </button>
-      </div>
+        </Button>
+      </Group>
 
-      <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("chat")}
-          data-testid="tab-tenant-chat"
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-            activeTab === "chat"
-              ? "bg-stone-900 text-white"
-              : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-          }`}
-        >
-          <MessageSquare className="h-3.5 w-3.5" />
-          {t.msgTabTeamChat}
-        </button>
-        {!isTempTech && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("support")}
-            data-testid="tab-tenant-support"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === "support"
-                ? "bg-teal-700 text-white"
-                : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-            }`}
+      <Tabs
+        keepMounted={false}
+        value={effectiveTab}
+        onChange={(next) => {
+          if (next === "chat" || (next === "support" && !isTempTech)) {
+            setActiveTab(next);
+          }
+        }}
+      >
+        <Tabs.List mb="md">
+          <Tabs.Tab
+            value="chat"
+            data-testid="tab-tenant-chat"
+            leftSection={<MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <LifeBuoy className="h-3.5 w-3.5" />
-            {t.msgTabSupportTickets}
-          </button>
+            {t.msgTabTeamChat}
+          </Tabs.Tab>
+          {!isTempTech && (
+            <Tabs.Tab
+              value="support"
+              data-testid="tab-tenant-support"
+              leftSection={<LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              {t.msgTabSupportTickets}
+            </Tabs.Tab>
+          )}
+        </Tabs.List>
+
+        {msg && (
+          <Alert color="teal" variant="light" radius="md" mb="md">
+            {msg}
+          </Alert>
         )}
-      </div>
+        {error && (
+          <Alert color="red" variant="light" radius="md" mb="md">
+            {error}
+          </Alert>
+        )}
 
-      {msg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-          {msg}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+        <Tabs.Panel value="chat">
+          <TenantChatPanel
+            contacts={contacts}
+            messages={messages}
+            selectedPeerId={selectedPeerId}
+            currentUserEmail={dashboard.actor.email}
+            sending={busy}
+            onSelectGeneral={() => setSelectedPeerId(null)}
+            onSelectPeer={(peerId) => setSelectedPeerId(peerId)}
+            onSendMessage={handleSendChat}
+          />
+        </Tabs.Panel>
 
-      {activeTab === "chat" || isTempTech ? (
-        <TenantChatPanel
-          contacts={contacts}
-          messages={messages}
-          selectedPeerId={selectedPeerId}
-          currentUserEmail={dashboard.actor.email}
-          sending={busy}
-          onSelectGeneral={() => setSelectedPeerId(null)}
-          onSelectPeer={(peerId) => setSelectedPeerId(peerId)}
-          onSendMessage={handleSendChat}
-        />
-      ) : (
-        <TenantSupportTicketsPanel
-          tickets={tickets}
-          selectedDetail={selectedDetail}
-          busy={busy}
-          onCreateTicket={handleCreateTicket}
-          onSelectTicket={(id) => void handleSelectTicket(id)}
-          onReplyTicket={handleReplyTicket}
-        />
-      )}
-    </div>
+        {!isTempTech && (
+          <Tabs.Panel value="support">
+            <TenantSupportTicketsPanel
+              tickets={tickets}
+              selectedDetail={selectedDetail}
+              busy={busy}
+              onCreateTicket={handleCreateTicket}
+              onSelectTicket={(id) => void handleSelectTicket(id)}
+              onReplyTicket={handleReplyTicket}
+            />
+          </Tabs.Panel>
+        )}
+      </Tabs>
+    </Stack>
   );
 }

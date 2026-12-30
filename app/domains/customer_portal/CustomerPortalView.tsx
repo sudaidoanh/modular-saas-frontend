@@ -1,12 +1,26 @@
 import React, { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Container,
+  Group,
+  Stack,
+  Tabs,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { Link } from "react-router";
 import { LogOut, Package, RefreshCw, SearchCheck, ShieldCheck } from "lucide-react";
 import { customerPortalApi } from "~/core/api/domainApis";
-import { APP_ROUTES, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
+import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CustomerOrder, CustomerUnlockedLookup, PortalBundle } from "~/core/schemas";
 import { resolveAssetUrl } from "~/core/tenant/tenantHost";
+import { ThemeToggle } from "~/core/ui/ThemeToggle";
 import { CustomerLookupsPanel } from "./CustomerLookupsPanel";
 import { CustomerOrdersPanel } from "./CustomerOrdersPanel";
 import { CustomerOtpCard } from "./CustomerOtpCard";
@@ -17,7 +31,7 @@ type ActiveTab = "orders" | "lookups";
 export function CustomerPortalView({
   initialPortal = null,
 }: { initialPortal?: PortalBundle | null } = {}) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [companySlug, setCompanySlug] = useState<string | undefined>(initialPortal?.company.slug);
   const [storageKey, setStorageKey] = useState<string>(
     `${STORAGE_KEYS.CUSTOMER_TOKEN_PREFIX}default`
@@ -95,6 +109,15 @@ export function CustomerPortalView({
     });
   }, [loadCustomerData]);
 
+  const brandName =
+    initialPortal?.ui_config.translations?.[locale]?.brand_name?.trim() ||
+    initialPortal?.ui_config.brand_name;
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title = brandName ? `${t.myPortalTitle} — ${brandName}` : t.myPortalTitle;
+  }, [t.myPortalTitle, brandName, locale]);
+
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
     const trimmedEmail = email.trim();
@@ -163,170 +186,176 @@ export function CustomerPortalView({
   }
 
   const safeLogoUrl = resolveAssetUrl(initialPortal?.ui_config.logo_url);
+  const accent = initialPortal?.ui_config.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {safeLogoUrl ? (
-              <img
-                src={safeLogoUrl}
-                alt={initialPortal?.ui_config.brand_name || t.myPortalTitle}
-                data-testid="tenant-brand-logo"
-                className="h-9 w-9 shrink-0 rounded-xl object-contain"
-              />
-            ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-base font-bold tracking-tight text-stone-900">
-                  {t.myPortalTitle}
-                </h1>
-                {companySlug && (
-                  <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600">
-                    {companySlug}
-                    {SUBDOMAINS.LOCALHOST_SUFFIX}
-                  </span>
+    <Box mih="100vh" className="max-w-full overflow-x-clip">
+      <Box
+        component="header"
+        pos="sticky"
+        top={0}
+        className="max-w-full overflow-x-clip"
+        style={{
+          zIndex: 20,
+          backgroundColor: "var(--mantine-color-body)",
+          borderBottom: "1px solid var(--mantine-color-default-border)",
+        }}
+      >
+        <Container size="lg" py="xs">
+          <Group justify="space-between" gap="sm" wrap="wrap">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+              {safeLogoUrl ? (
+                <img
+                  src={safeLogoUrl}
+                  alt={brandName || t.myPortalTitle}
+                  data-testid="tenant-brand-logo"
+                  className="h-9 w-9 shrink-0 rounded-xl object-contain"
+                />
+              ) : (
+                <ThemeIcon
+                  size="lg"
+                  radius="md"
+                  style={{ backgroundColor: accent, color: "#ffffff" }}
+                >
+                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                </ThemeIcon>
+              )}
+              <div className="min-w-0">
+                <Group gap="xs" wrap="wrap">
+                  <Title order={1} size="h5" className="truncate">
+                    {t.myPortalTitle}
+                  </Title>
+                  {companySlug && (
+                    <Badge variant="light" color="gray" size="xs" ff="monospace">
+                      {companySlug}
+                      {SUBDOMAINS.LOCALHOST_SUFFIX}
+                    </Badge>
+                  )}
+                </Group>
+                {customerToken && verifiedEmail && (
+                  <Text
+                    size="xs"
+                    ff="monospace"
+                    c="teal"
+                    truncate
+                    data-testid="verified-customer-email"
+                  >
+                    {verifiedEmail}
+                  </Text>
                 )}
               </div>
-              {customerToken && verifiedEmail ? (
-                <p
-                  data-testid="verified-customer-email"
-                  className="truncate font-mono text-xs text-teal-800"
-                >
-                  {verifiedEmail}
-                </p>
-              ) : (
-                <p className="text-xs text-stone-500">{t.myPortalSubtitle}</p>
+            </Group>
+
+            <Group gap={6} wrap="wrap">
+              <ThemeToggle />
+              <LanguageSwitcher />
+              <Button component={Link} to={APP_ROUTES.HOME} variant="default" size="xs">
+                {t.backToPortal}
+              </Button>
+              {customerToken && (
+                <>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="xs"
+                    onClick={handleRefresh}
+                    disabled={loadingData}
+                    leftSection={
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    {t.refresh}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="filled"
+                    color="dark"
+                    size="xs"
+                    onClick={handleSignOut}
+                    leftSection={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    {t.myPortalSignOut}
+                  </Button>
+                </>
               )}
-            </div>
-          </div>
+            </Group>
+          </Group>
+        </Container>
+      </Box>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <LanguageSwitcher />
-            <Link
-              to={APP_ROUTES.HOME}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
+      <Container component="main" size="lg" py={{ base: "md", sm: "xl" }}>
+        <Stack gap="lg">
+          {error && (
+            <Alert
+              color="red"
+              variant="light"
+              radius="md"
+              role="alert"
+              data-testid="customer-portal-error"
             >
-              {t.backToPortal}
-            </Link>
-            {customerToken && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={loadingData}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? "animate-spin" : ""}`} />
-                  {t.refresh}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  {t.myPortalSignOut}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+              <Text size="xs" fw={500}>
+                {error}
+              </Text>
+            </Alert>
+          )}
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {error && (
-          <div
-            role="alert"
-            data-testid="customer-portal-error"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
-          >
-            {error}
-          </div>
-        )}
-
-        {!customerToken ? (
-          <CustomerOtpCard
-            email={email}
-            otpCode={otpCode}
-            otpSent={otpSent}
-            sandboxHint={sandboxHint}
-            requestingOtp={requestingOtp}
-            verifyingOtp={verifyingOtp}
-            onEmailChange={setEmail}
-            onOtpCodeChange={setOtpCode}
-            onRequestOtp={handleRequestOtp}
-            onVerifyOtp={handleVerifyOtp}
-          />
-        ) : (
-          <div className="space-y-6">
-            <div
-              role="tablist"
-              aria-label={t.myPortalTitle}
-              className="flex flex-wrap gap-2 border-b border-stone-200 pb-3"
+          {!customerToken ? (
+            <CustomerOtpCard
+              email={email}
+              otpCode={otpCode}
+              otpSent={otpSent}
+              sandboxHint={sandboxHint}
+              requestingOtp={requestingOtp}
+              verifyingOtp={verifyingOtp}
+              accent={accent}
+              onEmailChange={setEmail}
+              onOtpCodeChange={setOtpCode}
+              onRequestOtp={handleRequestOtp}
+              onVerifyOtp={handleVerifyOtp}
+            />
+          ) : (
+            <Tabs
+              value={activeTab}
+              onChange={(val) => setActiveTab((val as ActiveTab) || "orders")}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "orders"}
-                onClick={() => setActiveTab("orders")}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                  activeTab === "orders"
-                    ? "bg-stone-900 text-white"
-                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-                }`}
-              >
-                <Package className="h-4 w-4" />
-                {t.myPortalOrdersTab}
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                    activeTab === "orders"
-                      ? "bg-white/20 text-white"
-                      : "bg-stone-100 text-stone-600"
-                  }`}
+              <Tabs.List aria-label={t.myPortalTitle} mb="md">
+                <Tabs.Tab
+                  value="orders"
+                  leftSection={<Package className="h-4 w-4" aria-hidden="true" />}
+                  rightSection={
+                    <Badge variant="light" color="gray" size="xs" ff="monospace">
+                      {orders.length}
+                    </Badge>
+                  }
                 >
-                  {orders.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "lookups"}
-                onClick={() => setActiveTab("lookups")}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                  activeTab === "lookups"
-                    ? "bg-stone-900 text-white"
-                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-                }`}
-              >
-                <SearchCheck className="h-4 w-4" />
-                {t.myPortalLookupsTab}
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
-                    activeTab === "lookups"
-                      ? "bg-white/20 text-white"
-                      : "bg-stone-100 text-stone-600"
-                  }`}
+                  {t.myPortalOrdersTab}
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="lookups"
+                  leftSection={<SearchCheck className="h-4 w-4" aria-hidden="true" />}
+                  rightSection={
+                    <Badge variant="light" color="gray" size="xs" ff="monospace">
+                      {lookups.length}
+                    </Badge>
+                  }
                 >
-                  {lookups.length}
-                </span>
-              </button>
-            </div>
+                  {t.myPortalLookupsTab}
+                </Tabs.Tab>
+              </Tabs.List>
 
-            {activeTab === "orders" ? (
-              <CustomerOrdersPanel orders={orders} />
-            ) : (
-              <CustomerLookupsPanel lookups={lookups} />
-            )}
-          </div>
-        )}
-      </main>
-    </div>
+              <Tabs.Panel value="orders">
+                <CustomerOrdersPanel orders={orders} />
+              </Tabs.Panel>
+              <Tabs.Panel value="lookups">
+                <CustomerLookupsPanel lookups={lookups} />
+              </Tabs.Panel>
+            </Tabs>
+          )}
+        </Stack>
+      </Container>
+    </Box>
   );
 }

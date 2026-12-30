@@ -1,132 +1,152 @@
+import { Alert, Divider, Group, Paper, Stack, Table, Text } from "@mantine/core";
 import { RotateCcw } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CustomerOrder } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
-import { formatCustomerDateTime, getCustomerBadgeStyle } from "./validators";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface CustomerOrdersPanelProps {
   orders: CustomerOrder[];
 }
 
 export function CustomerOrdersPanel({ orders }: CustomerOrdersPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   return (
-    <section role="tabpanel" className="space-y-4">
+    <Stack gap="md">
       {orders.length === 0 ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-          {t.ordersEmpty}
-        </div>
+        <Paper withBorder radius="lg" p="xl" ta="center">
+          <Text size="sm" c="dimmed">
+            {t.ordersEmpty}
+          </Text>
+        </Paper>
       ) : (
         orders.map((order) => {
           const showDistinctPaymentStatus =
             order.payment_status.toLowerCase() !== order.status.toLowerCase();
 
           return (
-            <article
+            <Paper
               key={order.id}
+              component="article"
+              withBorder
+              radius="lg"
+              p={{ base: "md", sm: "lg" }}
               data-testid={`customer-order-${order.id}`}
-              className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-100 pb-4">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="break-all font-mono text-sm font-bold text-stone-900">
-                      {order.order_number}
-                    </span>
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${getCustomerBadgeStyle(order.status)}`}
-                    >
-                      {order.status}
-                    </span>
-                    {showDistinctPaymentStatus && (
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase ${getCustomerBadgeStyle(order.payment_status)}`}
-                      >
-                        {order.payment_status}
-                      </span>
+              <Stack gap="md">
+                <Group justify="space-between" align="flex-start" gap="md" wrap="wrap">
+                  <Stack gap={4} className="min-w-0">
+                    <Group gap="xs" wrap="wrap">
+                      <Text size="sm" fw={700} ff="monospace" className="break-all">
+                        {order.order_number}
+                      </Text>
+                      <StatusBadge value={order.status} size="sm" />
+                      {showDistinctPaymentStatus && (
+                        <StatusBadge value={order.payment_status} size="sm" />
+                      )}
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                      {t.branchLabel}:{" "}
+                      <Text component="span" fw={600} c="var(--mantine-color-text)">
+                        {order.branch_name}
+                      </Text>{" "}
+                      · {formatLocalizedDateTime(order.created_at, locale)}
+                    </Text>
+                  </Stack>
+
+                  <div className="text-right">
+                    <Text size="lg" fw={700}>
+                      {formatMoney(order.total_cents, order.currency)}
+                    </Text>
+                    {order.refunded_cents > 0 && (
+                      <Text size="xs" fw={600} ff="monospace" c="orange">
+                        {t.refundedLabel}: {formatMoney(order.refunded_cents, order.currency)}
+                      </Text>
                     )}
                   </div>
-                  <p className="text-xs text-stone-500">
-                    {t.branchLabel}:{" "}
-                    <span className="font-medium text-stone-700">{order.branch_name}</span> ·{" "}
-                    {formatCustomerDateTime(order.created_at)}
-                  </p>
-                </div>
+                </Group>
 
-                <div className="text-right">
-                  <p className="text-lg font-bold text-stone-900">
-                    {formatMoney(order.total_cents, order.currency)}
-                  </p>
-                  {order.refunded_cents > 0 && (
-                    <p className="font-mono text-xs font-medium text-amber-800">
-                      {t.refundedLabel}: {formatMoney(order.refunded_cents, order.currency)}
-                    </p>
-                  )}
-                </div>
-              </div>
+                {order.items.length > 0 && (
+                  <>
+                    <Divider />
+                    <Table.ScrollContainer minWidth={480}>
+                      <Table highlightOnHover verticalSpacing="xs">
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th>{t.orderItemColSku}</Table.Th>
+                            <Table.Th>{t.orderItemColProduct}</Table.Th>
+                            <Table.Th ta="right">{t.orderItemColQty}</Table.Th>
+                            <Table.Th ta="right">{t.orderItemColUnitPrice}</Table.Th>
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {order.items.map((item, idx) => (
+                            <Table.Tr key={`${order.id}-${item.sku}-${idx}`}>
+                              <Table.Td>
+                                <Text size="xs" ff="monospace" c="dimmed">
+                                  {item.sku}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" fw={500}>
+                                  {item.product_name}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td ta="right">
+                                <Text size="xs" ff="monospace">
+                                  {item.quantity}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td ta="right">
+                                <Text size="xs" ff="monospace" fw={600}>
+                                  {formatMoney(item.unit_price_cents, order.currency)}
+                                </Text>
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  </>
+                )}
 
-              {order.items.length > 0 && (
-                <div className="mt-4 w-full overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-stone-100 text-[11px] uppercase text-stone-500">
-                        <th className="py-2 pr-3 font-medium">{t.orderItemColSku}</th>
-                        <th className="py-2 pr-3 font-medium">{t.orderItemColProduct}</th>
-                        <th className="py-2 pr-3 text-right font-medium">{t.orderItemColQty}</th>
-                        <th className="py-2 text-right font-medium">{t.orderItemColUnitPrice}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100">
-                      {order.items.map((item, idx) => (
-                        <tr key={`${order.id}-${item.sku}-${idx}`}>
-                          <td className="py-2 pr-3 font-mono text-stone-600">{item.sku}</td>
-                          <td className="py-2 pr-3 font-medium text-stone-900">
-                            {item.product_name}
-                          </td>
-                          <td className="py-2 pr-3 text-right font-mono text-stone-700">
-                            {item.quantity}
-                          </td>
-                          <td className="py-2 text-right font-mono text-stone-900">
-                            {formatMoney(item.unit_price_cents, order.currency)}
-                          </td>
-                        </tr>
+                {order.refunds.length > 0 && (
+                  <Alert
+                    color="orange"
+                    variant="light"
+                    radius="md"
+                    icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+                    title={`${t.refundedLabel} (${order.refunds.length})`}
+                  >
+                    <Stack component="ul" gap={6} className="m-0 list-none p-0">
+                      {order.refunds.map((refund, idx) => (
+                        <Group
+                          component="li"
+                          key={`${order.id}-refund-${idx}`}
+                          justify="space-between"
+                          gap="xs"
+                          wrap="wrap"
+                        >
+                          <Text size="xs">
+                            <Text component="strong" ff="monospace" fw={700}>
+                              {formatMoney(refund.amount_cents, order.currency)}
+                            </Text>{" "}
+                            — {refund.reason}
+                          </Text>
+                          <Text size="xs" ff="monospace" c="dimmed">
+                            {formatLocalizedDateTime(refund.created_at, locale)}
+                          </Text>
+                        </Group>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {order.refunds.length > 0 && (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-                  <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {t.refundedLabel} ({order.refunds.length})
-                  </p>
-                  <ul className="space-y-1.5 text-xs text-amber-950">
-                    {order.refunds.map((refund, idx) => (
-                      <li
-                        key={`${order.id}-refund-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <span>
-                          <strong className="font-mono">
-                            {formatMoney(refund.amount_cents, order.currency)}
-                          </strong>{" "}
-                          — {refund.reason}
-                        </span>
-                        <span className="font-mono text-[11px] text-amber-800">
-                          {formatCustomerDateTime(refund.created_at)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </article>
+                    </Stack>
+                  </Alert>
+                )}
+              </Stack>
+            </Paper>
           );
         })
       )}
-    </section>
+    </Stack>
   );
 }

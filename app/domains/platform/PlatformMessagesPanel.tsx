@@ -1,9 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Group,
+  NavLink,
+  Paper,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Hash, Lock, RefreshCw, Send, User } from "lucide-react";
 import { platformSupportApi } from "~/core/api/domainApis";
 import { PHASE4C_ROOMS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, ChatMessage, NotificationEvent } from "~/core/schemas";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface PlatformMessagesPanelProps {
   token: string;
@@ -11,18 +25,15 @@ interface PlatformMessagesPanelProps {
   lastNotification?: NotificationEvent | null;
 }
 
-function formatTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-}
+const BORDER_BOTTOM = { borderBottom: "1px solid var(--mantine-color-default-border)" } as const;
+const BORDER_TOP = { borderTop: "1px solid var(--mantine-color-default-border)" } as const;
 
 export function PlatformMessagesPanel({
   token,
   currentUserEmail,
   lastNotification,
 }: PlatformMessagesPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [contacts, setContacts] = useState<ChatContact[]>([]);
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -95,159 +106,194 @@ export function PlatformMessagesPanel({
   }
 
   return (
-    <div data-testid="platform-messages-panel" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white p-4">
-        <div>
-          <h2 className="text-sm font-bold text-stone-900">{t.platformChatTitle}</h2>
-          <p className="text-xs text-stone-500">{t.platformChatSubtitle}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadChat()}
-          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          {t.refresh}
-        </button>
-      </div>
+    <Stack gap="md" data-testid="platform-messages-panel">
+      <Paper withBorder radius="md" p="md">
+        <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+          <div>
+            <Title order={2} size="h5">
+              {t.platformChatTitle}
+            </Title>
+            <Text size="xs" c="dimmed">
+              {t.platformChatSubtitle}
+            </Text>
+          </div>
+          <Button
+            type="button"
+            variant="default"
+            size="xs"
+            onClick={() => void loadChat()}
+            leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            {t.refresh}
+          </Button>
+        </Group>
+      </Paper>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
+        <Alert color="red" variant="light" radius="md" py="xs">
+          <Text size="xs">{error}</Text>
+        </Alert>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-3">
-          <div className="space-y-1">
-            <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-              {t.msgChannelsHeading}
-            </p>
-            <button
-              type="button"
-              onClick={() => setSelectedPeerId(null)}
-              data-testid="room-platform-ops-general"
-              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold ${
-                selectedPeerId === null
-                  ? "bg-stone-900 text-white"
-                  : "text-stone-700 hover:bg-stone-100"
-              }`}
-            >
-              <Hash className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t.msgOpsGeneralRoom}</span>
-            </button>
-          </div>
+      <Box className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <Paper withBorder radius="md" p="sm" component="aside">
+          <Stack gap="md">
+            <Stack gap={4}>
+              <Text size="10px" fw={700} tt="uppercase" c="dimmed" px="xs">
+                {t.msgChannelsHeading}
+              </Text>
+              <NavLink
+                component="button"
+                type="button"
+                active={selectedPeerId === null}
+                color="teal"
+                variant="filled"
+                label={t.msgOpsGeneralRoom}
+                leftSection={<Hash className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => setSelectedPeerId(null)}
+                data-testid="room-platform-ops-general"
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+              />
+            </Stack>
 
-          <div className="space-y-1">
-            <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-              {t.msgDirectMessagesHeading}
-            </p>
-            {peers.map((contact) => {
-              const active = selectedPeerId === contact.user_id;
-              return (
-                <button
-                  key={contact.user_id}
-                  type="button"
-                  onClick={() => setSelectedPeerId(contact.user_id)}
-                  data-testid={`platform-contact-${contact.user_id}`}
-                  className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${
-                    active ? "bg-teal-700 text-white" : "text-stone-700 hover:bg-stone-100"
-                  }`}
-                >
-                  <User className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{contact.full_name}</span>
-                    <span
-                      className={`block truncate font-mono text-[10px] ${
-                        active ? "text-teal-100" : "text-stone-500"
-                      }`}
-                    >
-                      {contact.email}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+            <Stack gap={4}>
+              <Text size="10px" fw={700} tt="uppercase" c="dimmed" px="xs">
+                {t.msgDirectMessagesHeading}
+              </Text>
+              {peers.map((contact) => {
+                const active = selectedPeerId === contact.user_id;
+                return (
+                  <NavLink
+                    key={contact.user_id}
+                    component="button"
+                    type="button"
+                    active={active}
+                    color="teal"
+                    variant="filled"
+                    label={contact.full_name}
+                    description={contact.email}
+                    leftSection={<User className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => setSelectedPeerId(contact.user_id)}
+                    data-testid={`platform-contact-${contact.user_id}`}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                  />
+                );
+              })}
+            </Stack>
+          </Stack>
+        </Paper>
 
-        <div className="flex min-h-[420px] flex-col rounded-xl border border-stone-200 bg-white">
-          <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
-            <div>
-              <p className="text-sm font-bold text-stone-900">
+        <Paper withBorder radius="md" className="flex min-h-[420px] flex-col overflow-hidden">
+          <Group
+            justify="space-between"
+            align="center"
+            gap="xs"
+            px="md"
+            py="sm"
+            style={BORDER_BOTTOM}
+          >
+            <Box miw={0}>
+              <Text size="sm" fw={700} truncate>
                 {selectedPeer ? selectedPeer.full_name : `# ${t.msgOpsGeneralRoom}`}
-              </p>
-              <p className="font-mono text-[11px] text-stone-500">
+              </Text>
+              <Text size="11px" ff="monospace" c="dimmed" truncate>
                 {selectedPeer ? selectedPeer.email : `room: ${PHASE4C_ROOMS.PLATFORM_OPS_GENERAL}`}
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-medium text-stone-600">
-              <Lock className="h-3 w-3" />
-              Control Plane
-            </span>
-          </div>
+              </Text>
+            </Box>
+            <Badge
+              variant="light"
+              color="gray"
+              size="xs"
+              leftSection={<Lock className="h-3 w-3" aria-hidden="true" />}
+            >
+              {t.platformControlPlaneBadge}
+            </Badge>
+          </Group>
 
-          <p className="border-b border-stone-100 bg-stone-50 px-4 py-1.5 text-[11px] text-stone-500">
-            {t.msgRealmPlatformIsolatedNote}
-          </p>
+          <Box
+            px="md"
+            py={6}
+            style={{
+              ...BORDER_BOTTOM,
+              backgroundColor: "var(--mantine-color-default-hover)",
+            }}
+          >
+            <Text size="11px" c="dimmed">
+              {t.msgRealmPlatformIsolatedNote}
+            </Text>
+          </Box>
 
-          <div data-testid="platform-chat-feed" className="flex-1 space-y-3 overflow-y-auto p-4">
+          <Box data-testid="platform-chat-feed" className="flex-1 space-y-3 overflow-y-auto p-4">
             {chronologicalMessages.length === 0 ? (
-              <p className="py-10 text-center text-xs text-stone-400">{t.msgNoMessages}</p>
+              <Text size="xs" c="dimmed" ta="center" py="xl">
+                {t.msgNoMessages}
+              </Text>
             ) : (
               chronologicalMessages.map((m) => {
                 const isMine = m.sender_email === currentUserEmail;
                 return (
-                  <div
+                  <Box
                     key={m.id}
                     data-testid={`platform-msg-${m.id}`}
                     className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                   >
-                    <div
-                      className={`max-w-[85%] rounded-xl px-3.5 py-2 text-xs ${
+                    <Paper
+                      withBorder={!isMine}
+                      radius="lg"
+                      px="sm"
+                      py="xs"
+                      maw="85%"
+                      style={
                         isMine
-                          ? "bg-stone-900 text-white"
-                          : "border border-stone-200 bg-stone-50 text-stone-900"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--mantine-color-teal-filled)",
+                              color: "var(--mantine-color-white)",
+                            }
+                          : undefined
+                      }
                     >
-                      <div className="mb-0.5 flex items-center gap-2 text-[10px] opacity-80">
-                        <span className="font-semibold">
+                      <Group gap="xs" mb={2} wrap="wrap" style={{ opacity: 0.85 }}>
+                        <Text size="10px" fw={600}>
                           {m.sender_name} {isMine ? `(${t.msgYouBadge})` : ""}
-                        </span>
-                        <span className="font-mono">{formatTime(m.created_at)}</span>
-                      </div>
-                      <p className="whitespace-pre-wrap leading-relaxed">{m.body}</p>
-                    </div>
-                  </div>
+                        </Text>
+                        <Text size="10px" ff="monospace">
+                          {formatLocalizedDateTime(m.created_at, locale)}
+                        </Text>
+                      </Group>
+                      <Text size="xs" lh={1.5} className="whitespace-pre-wrap">
+                        {m.body}
+                      </Text>
+                    </Paper>
+                  </Box>
                 );
               })
             )}
-          </div>
+          </Box>
 
-          <form
-            onSubmit={handleSend}
-            className="flex items-center gap-2 border-t border-stone-200 p-3"
-          >
-            <input
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={t.msgInputPlaceholder}
-              data-testid="platform-chat-input"
-              className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={sending || !draft.trim()}
-              data-testid="platform-chat-send"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {t.msgSendBtn}
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
+          <Box component="form" onSubmit={handleSend} p="sm" style={BORDER_TOP}>
+            <Group gap="xs" wrap="nowrap">
+              <TextInput
+                flex={1}
+                size="xs"
+                value={draft}
+                onChange={(e) => setDraft(e.currentTarget.value)}
+                placeholder={t.msgInputPlaceholder}
+                data-testid="platform-chat-input"
+              />
+              <Button
+                type="submit"
+                size="xs"
+                loading={sending}
+                disabled={sending || !draft.trim()}
+                data-testid="platform-chat-send"
+                leftSection={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.msgSendBtn}
+              </Button>
+            </Group>
+          </Box>
+        </Paper>
+      </Box>
+    </Stack>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMantine as render } from "../testUtils";
@@ -525,5 +525,68 @@ describe("PublicStorefrontPages (/catalog, /blog, /lookup & TenantPublicShell)",
     expect(
       lookupRouteMeta({ data: lookupData } as Parameters<typeof lookupRouteMeta>[0])
     ).toContainEqual({ property: "og:locale", content: "en_US" });
+  });
+
+  it("normalizes subpage #anchor header links to real routes, renders ThemeToggle, and collapses >5 branches with toggle", () => {
+    const manyBranches = Array.from({ length: 7 }, (_, idx) => ({
+      id: `branch-${idx + 1}`,
+      code: `BR-${idx + 1}`,
+      name: `Branch ${idx + 1}`,
+      city: `City ${idx + 1}`,
+      address: "Main St",
+      manager_name: "Lead",
+      description: "",
+      translations: {},
+      is_headquarters: idx === 0,
+      is_active: true,
+      version_lock: 1,
+      created_at: "2026-12-30T00:00:00Z",
+    }));
+
+    const portal: PortalBundle = {
+      ...makePortal({
+        header_menu: [
+          { label: "Catalog", href: "#catalog" },
+          { label: "Paid Lookup", href: "#lookup" },
+          { label: "Journal & Blog", href: "#blog" },
+        ],
+      }),
+      branches: manyBranches,
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/catalog"]}>
+        <LocaleProvider>
+          <TenantPublicShell portal={portal} activePath={APP_ROUTES.PUBLIC_CATALOG}>
+            <div>Body</div>
+          </TenantPublicShell>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("theme-toggle-btn")).toBeInTheDocument();
+    const headerNav = within(screen.getByRole("navigation", { name: "Header navigation" }));
+    expect(headerNav.getByRole("link", { name: "Catalog" })).toHaveAttribute(
+      "href",
+      APP_ROUTES.PUBLIC_CATALOG
+    );
+    expect(headerNav.getByRole("link", { name: "Paid Lookup" })).toHaveAttribute(
+      "href",
+      APP_ROUTES.PUBLIC_LOOKUP
+    );
+    expect(headerNav.getByRole("link", { name: "Journal & Blog" })).toHaveAttribute(
+      "href",
+      APP_ROUTES.PUBLIC_BLOG
+    );
+
+    const sidebar = screen.getByTestId("storefront-sidebar");
+    expect(sidebar).toHaveTextContent("Branch 5");
+    expect(sidebar).not.toHaveTextContent("Branch 6");
+
+    fireEvent.click(screen.getByTestId("toggle-branches-btn"));
+    expect(sidebar).toHaveTextContent("Branch 7");
+
+    fireEvent.click(screen.getByTestId("toggle-branches-btn"));
+    expect(sidebar).not.toHaveTextContent("Branch 7");
   });
 });

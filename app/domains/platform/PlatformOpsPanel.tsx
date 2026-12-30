@@ -1,4 +1,16 @@
 import { useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from "@mantine/core";
 import { Activity, Database, Info, Layers, Play } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type {
@@ -8,6 +20,7 @@ import type {
 } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface PlatformOpsPanelProps {
   overview: PlatformOverview;
@@ -24,7 +37,7 @@ export function PlatformOpsPanel({
   busy,
   onRunPendingMigrations,
 }: PlatformOpsPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [migrationsConfirmOpen, setMigrationsConfirmOpen] = useState(false);
 
   async function confirmRunMigrations() {
@@ -32,237 +45,256 @@ export function PlatformOpsPanel({
     setMigrationsConfirmOpen(false);
   }
 
+  const outboxStats = outboxQueues
+    ? [
+        {
+          label: t.outboxQueueActiveQueues,
+          value: `${outboxQueues.active_queues} / ${outboxQueues.max_queues}`,
+        },
+        { label: t.outboxQueueDepth, value: String(outboxQueues.total_depth), color: "orange" },
+        { label: t.outboxQueueRelayed, value: String(outboxQueues.total_relayed), color: "teal" },
+        {
+          label: t.outboxQueueScaling,
+          value: `+${outboxQueues.scale_up_count} / -${outboxQueues.scale_down_count}`,
+          color: "teal",
+        },
+        { label: t.outboxQueueAvgLatency, value: `${outboxQueues.avg_latency_ms.toFixed(1)} ms` },
+      ]
+    : [];
+
   return (
-    <>
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="mb-3 text-sm font-semibold text-stone-900">{t.platformInvoicesTitle}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 text-stone-500">
-              <tr>
-                <th className="py-2 pr-4">{t.invoiceColNumber}</th>
-                <th className="py-2 pr-4">{t.invoiceColCompany}</th>
-                <th className="py-2 pr-4">{t.invoiceColMonthDue}</th>
-                <th className="py-2 pr-4">{t.invoiceColNetSales}</th>
-                <th className="py-2 pr-4">{t.invoiceColCommissionDue}</th>
-                <th className="py-2">{t.invoiceColStatus}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
+    <Stack gap="lg">
+      <Paper withBorder radius="md" p="lg" component="section">
+        <Title order={2} size="h5" mb="md">
+          {t.platformInvoicesTitle}
+        </Title>
+        <Table.ScrollContainer minWidth={680}>
+          <Table highlightOnHover verticalSpacing="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t.invoiceColNumber}</Table.Th>
+                <Table.Th>{t.invoiceColCompany}</Table.Th>
+                <Table.Th>{t.invoiceColMonthDue}</Table.Th>
+                <Table.Th>{t.invoiceColNetSales}</Table.Th>
+                <Table.Th>{t.invoiceColCommissionDue}</Table.Th>
+                <Table.Th>{t.invoiceColStatus}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
               {overview.revenue.invoices.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="py-2.5 pr-4 font-mono font-semibold">{inv.invoice_number}</td>
-                  <td className="py-2.5 pr-4">{inv.company_name || inv.company_slug}</td>
-                  <td className="py-2.5 pr-4 font-mono">
+                <Table.Tr key={inv.id}>
+                  <Table.Td ff="monospace" fw={600} className="whitespace-nowrap">
+                    {inv.invoice_number}
+                  </Table.Td>
+                  <Table.Td>{inv.company_name || inv.company_slug}</Table.Td>
+                  <Table.Td ff="monospace" className="whitespace-nowrap">
                     {inv.billing_month} ({t.invoiceDueLabel} {inv.due_date})
-                  </td>
-                  <td className="py-2.5 pr-4">{formatMoney(inv.net_sales_cents)}</td>
-                  <td className="py-2.5 pr-4 font-semibold text-teal-800">
+                  </Table.Td>
+                  <Table.Td className="whitespace-nowrap">
+                    {formatMoney(inv.net_sales_cents)}
+                  </Table.Td>
+                  <Table.Td fw={600} c="teal" className="whitespace-nowrap">
                     {formatMoney(inv.commission_due_cents)}
-                  </td>
-                  <td className="py-2.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                        inv.status === "paid"
-                          ? "bg-emerald-50 text-emerald-800"
-                          : inv.status === "overdue"
-                            ? "bg-red-50 text-red-700"
-                            : "bg-amber-50 text-amber-800"
-                      }`}
-                    >
-                      {inv.status}
-                    </span>
-                  </td>
-                </tr>
+                  </Table.Td>
+                  <Table.Td>
+                    <StatusBadge value={inv.status} size="xs" />
+                  </Table.Td>
+                </Table.Tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       {outboxQueues && (
-        <section
+        <Paper
+          withBorder
+          radius="md"
+          p="lg"
+          component="section"
           data-testid="platform-outbox-queues-card"
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                <Layers className="h-4 w-4 text-teal-700" />
-                {t.platformOutboxQueuesTitle}
-              </h2>
-              <p className="mt-0.5 text-xs text-stone-500">{t.platformOutboxQueuesSubtitle}</p>
-            </div>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
-                outboxQueues.running && outboxQueues.auto_dispatch_enabled
-                  ? "bg-emerald-50 text-emerald-800"
-                  : "bg-amber-50 text-amber-800"
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5" />
-              {outboxQueues.auto_dispatch_enabled
-                ? t.outboxQueueAutoDispatchOn
-                : t.outboxQueueAutoDispatchOff}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-              <p className="text-[11px] text-stone-500">{t.outboxQueueActiveQueues}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
-                {outboxQueues.active_queues} / {outboxQueues.max_queues}
-              </p>
-            </div>
-            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-              <p className="text-[11px] text-stone-500">{t.outboxQueueDepth}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-amber-700">
-                {outboxQueues.total_depth}
-              </p>
-            </div>
-            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-              <p className="text-[11px] text-stone-500">{t.outboxQueueRelayed}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
-                {outboxQueues.total_relayed}
-              </p>
-            </div>
-            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-              <p className="text-[11px] text-stone-500">{t.outboxQueueScaling}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-teal-800">
-                +{outboxQueues.scale_up_count} / -{outboxQueues.scale_down_count}
-              </p>
-            </div>
-            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-              <p className="text-[11px] text-stone-500">{t.outboxQueueAvgLatency}</p>
-              <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
-                {outboxQueues.avg_latency_ms.toFixed(1)} ms
-              </p>
-            </div>
-            {outboxQueues.connections && (
-              <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-                <p className="text-[11px] text-stone-500">{t.outboxQueueWsConnections}</p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-stone-800">
-                  {t.outboxQueuePlatformWsLabel}: {outboxQueues.connections.platform_connections} ·{" "}
-                  {t.outboxQueueTenantWsLabel}: {outboxQueues.connections.tenant_connections}
-                </p>
+          <Stack gap="md">
+            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+              <div>
+                <Group gap="xs">
+                  <Layers className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                  <Title order={2} size="h5">
+                    {t.platformOutboxQueuesTitle}
+                  </Title>
+                </Group>
+                <Text size="xs" c="dimmed" mt={2}>
+                  {t.platformOutboxQueuesSubtitle}
+                </Text>
               </div>
-            )}
-          </div>
-        </section>
+              <Badge
+                variant="light"
+                color={
+                  outboxQueues.running && outboxQueues.auto_dispatch_enabled ? "teal" : "yellow"
+                }
+                size="sm"
+                ff="monospace"
+                leftSection={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {outboxQueues.auto_dispatch_enabled
+                  ? t.outboxQueueAutoDispatchOn
+                  : t.outboxQueueAutoDispatchOff}
+              </Badge>
+            </Group>
+
+            <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="sm">
+              {outboxStats.map((stat) => (
+                <Paper key={stat.label} withBorder radius="sm" px="sm" py="xs">
+                  <Text size="11px" c="dimmed">
+                    {stat.label}
+                  </Text>
+                  <Text ff="monospace" size="sm" fw={700} c={stat.color} mt={2}>
+                    {stat.value}
+                  </Text>
+                </Paper>
+              ))}
+              {outboxQueues.connections && (
+                <Paper withBorder radius="sm" px="sm" py="xs">
+                  <Text size="11px" c="dimmed">
+                    {t.outboxQueueWsConnections}
+                  </Text>
+                  <Text ff="monospace" size="xs" fw={600} mt={2}>
+                    {t.outboxQueuePlatformWsLabel}: {outboxQueues.connections.platform_connections}{" "}
+                    · {t.outboxQueueTenantWsLabel}: {outboxQueues.connections.tenant_connections}
+                  </Text>
+                </Paper>
+              )}
+            </SimpleGrid>
+          </Stack>
+        </Paper>
       )}
 
       {migrations && (
-        <section
+        <Paper
+          withBorder
+          radius="md"
+          p="lg"
+          component="section"
           data-testid="platform-migrations-card"
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                <Database className="h-4 w-4 text-teal-700" />
-                {t.platformMigrationsTitle}
-              </h2>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-stone-600">
-                <span className="rounded bg-stone-100 px-2 py-0.5">
-                  {t.migrationsControlLabel}:{" "}
-                  <strong className="text-stone-900">{migrations.latest_control_version}</strong> (
-                  {migrations.total_control_migrations})
-                </span>
-                <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-900">
-                  {t.migrationsCompanySchemasLabel}:{" "}
-                  <strong>{migrations.latest_company_version}</strong> (
-                  {migrations.total_company_migrations})
-                </span>
-                <span className="rounded bg-indigo-50 px-2 py-0.5 text-indigo-800">
-                  db_owner:{" "}
-                  <strong>{migrations.tenant_migrations_managed_by ?? "msb_owner"}</strong>
-                </span>
-              </div>
-              <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
-                <span>{t.platformMigrationsOwnerNote}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              data-testid="platform-run-migrations-btn"
-              disabled={busy}
-              onClick={() => setMigrationsConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {t.platformRunMigrationsBtn}
-            </button>
-          </div>
+          <Stack gap="md">
+            <Group justify="space-between" align="flex-start" gap="md" wrap="wrap">
+              <Stack gap="xs" style={{ flex: 1, minWidth: 260 }}>
+                <Group gap="xs">
+                  <Database className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                  <Title order={2} size="h5">
+                    {t.platformMigrationsTitle}
+                  </Title>
+                </Group>
+                <Group gap="xs" wrap="wrap">
+                  <Badge variant="light" color="gray" size="sm" ff="monospace">
+                    {t.migrationsControlLabel}: <strong>{migrations.latest_control_version}</strong>{" "}
+                    ({migrations.total_control_migrations})
+                  </Badge>
+                  <Badge variant="light" color="teal" size="sm" ff="monospace">
+                    {t.migrationsCompanySchemasLabel}:{" "}
+                    <strong>{migrations.latest_company_version}</strong> (
+                    {migrations.total_company_migrations})
+                  </Badge>
+                  <Badge variant="light" color="indigo" size="sm" ff="monospace">
+                    db_owner:{" "}
+                    <strong>{migrations.tenant_migrations_managed_by ?? "msb_owner"}</strong>
+                  </Badge>
+                </Group>
+                <Alert
+                  variant="light"
+                  color="teal"
+                  radius="md"
+                  py="xs"
+                  icon={<Info className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  <Text size="xs">{t.platformMigrationsOwnerNote}</Text>
+                </Alert>
+              </Stack>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-stone-200 text-stone-500">
-                <tr>
-                  <th className="py-2 pr-4">{t.migrationsColSchema}</th>
-                  <th className="py-2 pr-4">{t.migrationsColApplied}</th>
-                  <th className="py-2 pr-4">{t.migrationsColLatestVersion}</th>
-                  <th className="py-2 pr-4">{t.migrationsColExecutedBy}</th>
-                  <th className="py-2 pr-4">{t.migrationsColStatus}</th>
-                  <th className="py-2">{t.migrationsColLastApplied}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {migrations.schemas.map((s) => (
-                  <tr key={s.target_schema}>
-                    <td className="py-2.5 pr-4">
-                      <span className="font-mono font-semibold text-stone-900">
-                        {s.target_schema}
-                      </span>
-                      {s.company_slug && (
-                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
-                          {s.company_slug}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 font-mono">
-                      {s.applied_count} / {s.expected_count}
-                    </td>
-                    <td className="py-2.5 pr-4 font-mono text-stone-700">
-                      {s.latest_version ?? "—"}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      {s.executed_by_role ? (
-                        <span
-                          data-testid={`migration-role-${s.target_schema}`}
-                          className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium ${
-                            s.executed_by_role === "msb_owner"
-                              ? "bg-teal-50 text-teal-800"
-                              : "bg-stone-100 text-stone-700"
-                          }`}
+              <Button
+                type="button"
+                data-testid="platform-run-migrations-btn"
+                size="xs"
+                disabled={busy}
+                onClick={() => setMigrationsConfirmOpen(true)}
+                leftSection={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.platformRunMigrationsBtn}
+              </Button>
+            </Group>
+
+            <Table.ScrollContainer minWidth={680}>
+              <Table highlightOnHover verticalSpacing="sm">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t.migrationsColSchema}</Table.Th>
+                    <Table.Th>{t.migrationsColApplied}</Table.Th>
+                    <Table.Th>{t.migrationsColLatestVersion}</Table.Th>
+                    <Table.Th>{t.migrationsColExecutedBy}</Table.Th>
+                    <Table.Th>{t.migrationsColStatus}</Table.Th>
+                    <Table.Th>{t.migrationsColLastApplied}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {migrations.schemas.map((s) => (
+                    <Table.Tr key={s.target_schema}>
+                      <Table.Td>
+                        <Group gap="xs" wrap="nowrap">
+                          <Text size="xs" ff="monospace" fw={600}>
+                            {s.target_schema}
+                          </Text>
+                          {s.company_slug && (
+                            <Badge variant="light" color="gray" size="xs" ff="monospace">
+                              {s.company_slug}
+                            </Badge>
+                          )}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td ff="monospace" className="whitespace-nowrap">
+                        {s.applied_count} / {s.expected_count}
+                      </Table.Td>
+                      <Table.Td ff="monospace">{s.latest_version ?? "—"}</Table.Td>
+                      <Table.Td>
+                        {s.executed_by_role ? (
+                          <Badge
+                            data-testid={`migration-role-${s.target_schema}`}
+                            variant="light"
+                            color={s.executed_by_role === "msb_owner" ? "teal" : "gray"}
+                            size="xs"
+                            ff="monospace"
+                          >
+                            {s.executed_by_role}
+                          </Badge>
+                        ) : (
+                          <Text size="xs" ff="monospace" c="dimmed">
+                            —
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          data-testid={`migration-status-${s.target_schema}`}
+                          variant="light"
+                          color={s.up_to_date ? "teal" : "yellow"}
+                          size="xs"
+                          radius="sm"
                         >
-                          {s.executed_by_role}
-                        </span>
-                      ) : (
-                        <span className="font-mono text-[11px] text-stone-400">—</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <span
-                        data-testid={`migration-status-${s.target_schema}`}
-                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                          s.up_to_date
-                            ? "bg-emerald-50 text-emerald-800"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {s.up_to_date ? t.migrationsUpToDate : t.migrationsPending}
-                      </span>
-                    </td>
-                    <td className="py-2.5 font-mono text-[11px] text-stone-500">
-                      {s.last_applied_at ? s.last_applied_at.replace("T", " ").slice(0, 19) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                          {s.up_to_date ? t.migrationsUpToDate : t.migrationsPending}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td ff="monospace" className="whitespace-nowrap">
+                        <Text size="xs" c="dimmed">
+                          {formatLocalizedDateTime(s.last_applied_at, locale)}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          </Stack>
+        </Paper>
       )}
 
       <ConfirmDangerModal
@@ -275,6 +307,6 @@ export function PlatformOpsPanel({
         onConfirm={confirmRunMigrations}
         onCancel={() => setMigrationsConfirmOpen(false)}
       />
-    </>
+    </Stack>
   );
 }

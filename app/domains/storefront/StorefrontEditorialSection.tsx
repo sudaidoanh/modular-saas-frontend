@@ -1,10 +1,25 @@
 import { useMemo } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Code,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { Link } from "react-router";
-import { ArrowRight, BookOpen, Check, Database, Lock, SearchCheck } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Cloud, Lock, SearchCheck } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { HomepageBlock, PortalBundle } from "~/core/schemas";
 import { formatMoney, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 
 interface StorefrontEditorialSectionProps {
   bundle: PortalBundle;
@@ -46,96 +61,126 @@ export function StorefrontEditorialSection({
   return (
     <>
       {modules.has(MODULE_KEYS.LOOKUP) && previewLookups.length > 0 && (
-        <section id="lookup" className="space-y-4">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div className="flex items-center gap-2">
-              <SearchCheck className="h-5 w-5 shrink-0 text-teal-700" />
+        <Stack component="section" id="lookup" gap="md">
+          <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+            <Group gap="xs" wrap="nowrap">
+              <SearchCheck
+                className="h-5 w-5 shrink-0"
+                style={{ color: accent }}
+                aria-hidden="true"
+              />
               <div>
-                <h2 className="text-xl font-bold text-stone-900">{t.lookupPublicTitle}</h2>
-                <p className="text-xs text-stone-500">{t.lookupPublicSubtitle}</p>
+                <Title order={2} size="h3">
+                  {t.lookupPublicTitle}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {t.lookupPublicSubtitle}
+                </Text>
               </div>
-            </div>
-            <Link
+            </Group>
+            <Button
+              component={Link}
               to={APP_ROUTES.PUBLIC_LOOKUP}
+              variant="default"
+              size="xs"
               data-testid="view-all-lookup-link"
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 sm:self-auto"
+              rightSection={<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             >
               {t.viewAllLookupBtn} ({totalLookups})
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            </Link>
-          </div>
+            </Button>
+          </Group>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="md">
             {previewLookups.map((rec) => {
               const unlocked = unlockedLookup[rec.record_code];
               return (
-                <div
-                  key={rec.record_code}
-                  className="min-w-0 rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-teal-800">
-                      {rec.record_code}
-                    </span>
-                    <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-700">
-                      {rec.category} · {rec.status_badge}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-sm font-semibold text-stone-900">{rec.subject_name}</h3>
-                  <p className="mt-1 text-xs text-stone-600">{rec.summary}</p>
-                  {unlocked ? (
-                    <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                      <p className="mb-1 text-[11px] font-semibold text-emerald-900">
-                        {t.lookupUnlockedBadge}
-                      </p>
-                      <pre className="overflow-x-auto font-mono text-[11px] text-emerald-950">
-                        {JSON.stringify(unlocked, null, 2)}
-                      </pre>
-                    </div>
-                  ) : (
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-                      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-stone-800">
-                        <Lock className="h-3.5 w-3.5 text-stone-400" />
-                        {formatMoney(rec.query_fee_cents)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onUnlockLookup(rec.record_code)}
-                        disabled={lookupBusy === rec.record_code}
-                        className="whitespace-nowrap rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-                      >
-                        {t.lookupUnlockBtn}
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <Card key={rec.record_code} withBorder radius="md" padding="md">
+                  <Stack justify="space-between" gap="sm" h="100%">
+                    <Stack gap={6}>
+                      <Group justify="space-between" gap="xs" wrap="wrap">
+                        <Text size="xs" fw={600} ff="monospace" c="teal">
+                          {rec.record_code}
+                        </Text>
+                        <Group gap={4} wrap="nowrap">
+                          <Badge variant="light" color="gray" size="xs" ff="monospace">
+                            {rec.category}
+                          </Badge>
+                          <StatusBadge value={rec.status_badge} size="xs" />
+                        </Group>
+                      </Group>
+                      <Title order={3} size="h5">
+                        {rec.subject_name}
+                      </Title>
+                      <Text size="xs" c="dimmed">
+                        {rec.summary}
+                      </Text>
+                    </Stack>
+
+                    {unlocked ? (
+                      <Alert color="teal" variant="light" p="xs" title={t.lookupUnlockedBadge}>
+                        <Code block>{JSON.stringify(unlocked, null, 2)}</Code>
+                      </Alert>
+                    ) : (
+                      <div>
+                        <Divider mb="sm" />
+                        <Group justify="space-between" gap="xs" wrap="wrap">
+                          <Group gap={4} wrap="nowrap">
+                            <Lock
+                              className="h-3.5 w-3.5"
+                              style={{ color: "var(--mantine-color-dimmed)" }}
+                              aria-hidden="true"
+                            />
+                            <Text size="xs" fw={600} ff="monospace">
+                              {formatMoney(rec.query_fee_cents)}
+                            </Text>
+                          </Group>
+                          <Button
+                            type="button"
+                            size="xs"
+                            onClick={() => onUnlockLookup(rec.record_code)}
+                            loading={lookupBusy === rec.record_code}
+                            style={{ backgroundColor: accent, color: "#ffffff" }}
+                          >
+                            {t.lookupUnlockBtn}
+                          </Button>
+                        </Group>
+                      </div>
+                    )}
+                  </Stack>
+                </Card>
               );
             })}
-          </div>
-        </section>
+          </SimpleGrid>
+        </Stack>
       )}
 
       {modules.has(MODULE_KEYS.BLOG) && previewPosts.length > 0 && (
-        <section id="blog" className="space-y-4">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5 shrink-0 text-teal-700" />
+        <Stack component="section" id="blog" gap="md">
+          <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+            <Group gap="xs" wrap="nowrap">
+              <BookOpen className="h-5 w-5 shrink-0" style={{ color: accent }} aria-hidden="true" />
               <div>
-                <h2 className="text-xl font-bold text-stone-900">{t.blogPublicTitle}</h2>
-                <p className="text-xs text-stone-500">{t.blogPublicSubtitle}</p>
+                <Title order={2} size="h3">
+                  {t.blogPublicTitle}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {t.blogPublicSubtitle}
+                </Text>
               </div>
-            </div>
-            <Link
+            </Group>
+            <Button
+              component={Link}
               to={APP_ROUTES.PUBLIC_BLOG}
+              variant="default"
+              size="xs"
               data-testid="view-all-blog-link"
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 sm:self-auto"
+              rightSection={<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             >
               {t.viewAllBlogBtn} ({totalPosts})
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            </Link>
-          </div>
+            </Button>
+          </Group>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="md">
             {previewPosts.map((post) => {
               const coverImg = resolveBlogCoverImage(
                 post.cover_image_url,
@@ -144,75 +189,96 @@ export function StorefrontEditorialSection({
               );
               const postHref = `${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`;
               return (
-                <article
+                <Card
                   key={post.id}
-                  className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs"
+                  component="article"
+                  withBorder
+                  radius="md"
+                  padding="md"
+                  className="group flex min-w-0 flex-col justify-between"
                 >
-                  <Link
-                    to={postHref}
-                    className="block overflow-hidden border-b border-stone-100 bg-stone-100"
+                  <Card.Section
+                    style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+                    className="overflow-hidden"
                   >
-                    <img
-                      src={coverImg}
-                      alt={post.title}
-                      className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                      loading="lazy"
-                    />
-                  </Link>
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <p className="truncate font-mono text-[11px] text-stone-500">
+                    <Link to={postHref} className="block overflow-hidden">
+                      <img
+                        src={coverImg}
+                        alt={post.title}
+                        className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                        loading="lazy"
+                      />
+                    </Link>
+                  </Card.Section>
+
+                  <Stack justify="space-between" gap="sm" mt="sm" className="flex-1">
+                    <Stack gap={6}>
+                      <Text size="xs" ff="monospace" c="dimmed" truncate>
                         /{post.slug} · {post.author_name}
-                      </p>
-                      <h3 className="mt-1.5 text-base font-semibold text-stone-900">
+                      </Text>
+                      <Title order={3} size="h5" lh={1.35}>
                         <Link to={postHref} className="hover:underline">
                           {post.title}
                         </Link>
-                      </h3>
-                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-stone-600">
+                      </Title>
+                      <Text size="xs" c="dimmed" lineClamp={2} lh={1.5}>
                         {post.excerpt}
-                      </p>
-                    </div>
-                    <div className="mt-4 border-t border-stone-100 pt-3">
+                      </Text>
+                    </Stack>
+
+                    <div>
+                      <Divider mb="sm" />
                       <Link
                         to={postHref}
                         className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
                         style={{ color: accent }}
                       >
                         {t.readArticleBtn}
-                        <ArrowRight className="h-3 w-3" />
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       </Link>
                     </div>
-                  </div>
-                </article>
+                  </Stack>
+                </Card>
               );
             })}
-          </div>
-        </section>
+          </SimpleGrid>
+        </Stack>
       )}
 
       {editorial && (
-        <section
+        <Paper
+          component="section"
           id="story"
-          className="rounded-2xl border border-stone-200 bg-stone-900 p-6 text-stone-100 sm:p-8"
+          withBorder
+          radius="lg"
+          p={{ base: "lg", sm: "xl" }}
+          style={{ borderLeft: `4px solid ${accent}` }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="max-w-2xl space-y-2">
-              <h3 className="text-lg font-semibold">{editorial.title}</h3>
-              <p className="text-sm text-stone-300">{editorial.subtitle}</p>
-            </div>
-            <div className="max-w-full overflow-x-auto rounded-lg border border-stone-700 bg-stone-800/80 px-4 py-3 font-mono text-xs text-stone-200">
-              <div className="flex items-center gap-2">
-                <Database className="h-3.5 w-3.5 shrink-0 text-teal-400" />
-                <span>{bundle.company.schema_name}</span>
-              </div>
-              <div className="mt-1 flex items-center gap-2 text-stone-400">
-                <Check className="h-3.5 w-3.5 shrink-0 text-teal-400" />
-                <span>cloud={bundle.cloud_provider} · SSR SEO</span>
-              </div>
-            </div>
-          </div>
-        </section>
+          <Group justify="space-between" align="center" gap="md" wrap="wrap">
+            <Stack gap={6} maw={640}>
+              <Title order={3} size="h4">
+                {editorial.title}
+              </Title>
+              <Text size="sm" c="dimmed">
+                {editorial.subtitle}
+              </Text>
+            </Stack>
+            <Paper withBorder radius="md" px="md" py="xs">
+              <Group gap="xs" wrap="nowrap">
+                <Cloud className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
+                <Text size="xs" ff="monospace" fw={600}>
+                  {bundle.company.slug}
+                </Text>
+              </Group>
+              <Group gap="xs" wrap="nowrap" mt={4}>
+                <Check className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
+                <Text size="xs" ff="monospace" c="dimmed">
+                  cloud={bundle.cloud_provider} · SSR SEO
+                </Text>
+              </Group>
+            </Paper>
+          </Group>
+        </Paper>
       )}
     </>
   );

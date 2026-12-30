@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Alert, Badge, Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Sparkles } from "lucide-react";
 import { commerceApi, lookupApi, paymentsApi, portalApi } from "~/core/api/domainApis";
@@ -201,11 +202,13 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
 
   if (!bundle) {
     return (
-      <div className="mx-auto max-w-xl p-10">
-        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-          <p className="font-semibold">{error || t.recordNotFound}</p>
-        </div>
-      </div>
+      <Container size="sm" py="xl">
+        <Alert color="red" variant="light" radius="md">
+          <Text size="sm" fw={600}>
+            {error || t.recordNotFound}
+          </Text>
+        </Alert>
+      </Container>
     );
   }
 
@@ -234,36 +237,44 @@ export function StorefrontView({ initialBundle }: { initialBundle: PortalBundle 
       showCartButton={modules.has(MODULE_KEYS.COMMERCE)}
     >
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
+        <Alert color="red" variant="light" radius="md">
+          <Text size="xs">{error}</Text>
+        </Alert>
       )}
 
       {hero && (
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8 md:p-10">
-          <div className="max-w-2xl space-y-4">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-white"
-              style={{ backgroundColor: accent }}
+        <Paper component="section" withBorder radius="lg" p={{ base: "lg", sm: "xl" }}>
+          <Stack gap="md" maw={680}>
+            <Badge
+              variant="filled"
+              size="md"
+              radius="xl"
+              w="fit-content"
+              leftSection={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+              style={{ backgroundColor: accent, color: "#ffffff" }}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {bundle.company.industry.toUpperCase()} · {bundle.branches.length} BRANCHES
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl md:text-4xl">
+              {bundle.company.industry.toUpperCase()} · {bundle.branches.length} {t.sidebarBranches}
+            </Badge>
+            <Title order={1} size="h1">
               {hero.title}
-            </h1>
-            <p className="text-sm leading-relaxed text-stone-600 md:text-base">{hero.subtitle}</p>
+            </Title>
+            <Text size="sm" c="dimmed" lh={1.6}>
+              {hero.subtitle}
+            </Text>
             {heroCtaLabel && (
-              <Link
-                to={APP_ROUTES.PUBLIC_CATALOG}
-                className="inline-block rounded-lg px-5 py-2.5 text-sm font-medium text-white"
-                style={{ backgroundColor: accent }}
-              >
-                {heroCtaLabel}
-              </Link>
+              <div>
+                <Button
+                  component={Link}
+                  to={APP_ROUTES.PUBLIC_CATALOG}
+                  size="sm"
+                  style={{ backgroundColor: accent, color: "#ffffff" }}
+                >
+                  {heroCtaLabel}
+                </Button>
+              </div>
             )}
-          </div>
-        </section>
+          </Stack>
+        </Paper>
       )}
 
       {modules.has(MODULE_KEYS.COMMERCE) && (

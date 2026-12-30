@@ -1,10 +1,14 @@
+import { useState } from "react";
+import { Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
-import { Building2, Tag } from "lucide-react";
+import { Building2, ChevronDown, ChevronUp, Tag } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Locale, TranslationDictionary } from "~/core/i18n/types";
 import type { Branch, Category, SidebarItem } from "~/core/schemas";
 import { isSafeHref } from "~/core/tenant/tenantHost";
+
+const COLLAPSED_BRANCH_LIMIT = 5;
 
 const KNOWN_SIDEBAR_LABEL_BY_ID: Record<string, keyof TranslationDictionary> = {
   home: "storefrontNavOverview",
@@ -74,6 +78,7 @@ export function TenantSidebarNav({
   onNavigate,
 }: TenantSidebarNavProps) {
   const { locale, t } = useLocale();
+  const [showAllBranches, setShowAllBranches] = useState(false);
   const modules = new Set(enabledModules);
   const visibleCategories = categories.filter((c) => c.is_visible);
 
@@ -110,78 +115,127 @@ export function TenantSidebarNav({
   );
   const navItems = validConfigured.length > 0 ? validConfigured : defaultNavItems;
 
+  const hasExtraBranches = branches.length > COLLAPSED_BRANCH_LIMIT;
+  const visibleBranches =
+    showAllBranches || !hasExtraBranches ? branches : branches.slice(0, COLLAPSED_BRANCH_LIMIT);
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-stone-200 bg-white p-3.5 shadow-xs">
-        <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+    <Stack gap="md">
+      <Paper withBorder radius="md" p="sm">
+        <Text size="xs" fw={600} tt="uppercase" c="dimmed" px={8} mb={6}>
           {t.storefrontSidebarNavHeading}
-        </p>
-        <nav aria-label={t.storefrontSidebarNavHeading} className="space-y-1">
+        </Text>
+        <Stack component="nav" aria-label={t.storefrontSidebarNavHeading} gap={4}>
           {navItems.map((item) => {
             const target = item.path.trim();
             const label = resolveSidebarItemLabel(item, locale, t);
             const active = isActiveNavPath(target, activePath);
-            const classes = `block truncate rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-              active ? "text-white" : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
-            }`;
-            const style = active ? { backgroundColor: accent } : undefined;
+            const commonProps = {
+              fullWidth: true,
+              justify: "flex-start" as const,
+              size: "xs" as const,
+              variant: active ? ("filled" as const) : ("subtle" as const),
+              color: active ? undefined : ("gray" as const),
+              onClick: onNavigate,
+              style: active ? { backgroundColor: accent, color: "#ffffff" } : undefined,
+              styles: { label: { overflow: "hidden", textOverflow: "ellipsis" } },
+            };
             return target.startsWith("/") ? (
-              <Link
+              <Button
                 key={item.id}
+                component={Link}
                 to={target}
-                onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={classes}
-                style={style}
+                {...commonProps}
               >
                 {label}
-              </Link>
+              </Button>
             ) : (
-              <a key={item.id} href={target} onClick={onNavigate} className={classes} style={style}>
+              <Button key={item.id} component="a" href={target} {...commonProps}>
                 {label}
-              </a>
+              </Button>
             );
           })}
-        </nav>
-      </div>
+        </Stack>
+      </Paper>
 
       {modules.has(MODULE_KEYS.COMMERCE) && visibleCategories.length > 0 && (
-        <div className="rounded-xl border border-stone-200 bg-white p-3.5 shadow-xs">
-          <p className="mb-2 flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-            <Tag className="h-3 w-3 shrink-0" />
-            {t.categoriesHeading}
-          </p>
-          <div className="space-y-1">
+        <Paper withBorder radius="md" p="sm">
+          <Group gap={6} px={8} mb={6}>
+            <Tag className="h-3 w-3 shrink-0" style={{ color: "var(--mantine-color-dimmed)" }} />
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+              {t.categoriesHeading}
+            </Text>
+          </Group>
+          <Stack gap={4}>
             {visibleCategories.map((cat) => (
-              <Link
+              <Button
                 key={cat.id}
+                component={Link}
                 to={`${APP_ROUTES.PUBLIC_CATALOG}?category=${encodeURIComponent(cat.slug)}`}
                 onClick={onNavigate}
-                className="block truncate rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
+                fullWidth
+                justify="flex-start"
+                size="xs"
+                variant="subtle"
+                color="gray"
+                styles={{ label: { overflow: "hidden", textOverflow: "ellipsis" } }}
               >
                 {cat.name}
-              </Link>
+              </Button>
             ))}
-          </div>
-        </div>
+          </Stack>
+        </Paper>
       )}
 
       {branches.length > 0 && (
-        <div className="rounded-xl border border-stone-200 bg-white p-3.5 shadow-xs">
-          <p className="mb-2 flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-            <Building2 className="h-3 w-3 shrink-0" />
-            {t.storefrontSidebarBranchesHeading}
-          </p>
-          <ul className="space-y-2 px-2">
-            {branches.map((branch) => (
+        <Paper withBorder radius="md" p="sm">
+          <Group gap={6} px={8} mb={6}>
+            <Building2
+              className="h-3 w-3 shrink-0"
+              style={{ color: "var(--mantine-color-dimmed)" }}
+            />
+            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+              {t.storefrontSidebarBranchesHeading}
+            </Text>
+          </Group>
+          <Stack component="ul" gap="xs" px={8} className="m-0 list-none p-0">
+            {visibleBranches.map((branch) => (
               <li key={branch.id} className="min-w-0">
-                <p className="truncate text-xs font-semibold text-stone-800">{branch.name}</p>
-                <p className="truncate text-[11px] text-stone-500">{branch.city}</p>
+                <Text size="xs" fw={600} truncate>
+                  {branch.name}
+                </Text>
+                <Text size="xs" c="dimmed" truncate>
+                  {branch.city}
+                </Text>
               </li>
             ))}
-          </ul>
-        </div>
+          </Stack>
+          {hasExtraBranches && (
+            <Button
+              type="button"
+              variant="subtle"
+              size="compact-xs"
+              mt="xs"
+              fullWidth
+              justify="flex-start"
+              data-testid="toggle-branches-btn"
+              onClick={() => setShowAllBranches((prev) => !prev)}
+              rightSection={
+                showAllBranches ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )
+              }
+            >
+              {showAllBranches
+                ? t.storefrontCollapseBranches
+                : `${t.storefrontShowAllBranches} (${branches.length})`}
+            </Button>
+          )}
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

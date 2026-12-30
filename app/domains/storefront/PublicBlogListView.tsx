@@ -1,12 +1,32 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Card,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { Link } from "react-router";
 import { ArrowRight, BookOpen, Search } from "lucide-react";
 import { blogApi, portalApi } from "~/core/api/domainApis";
-import { APP_ROUTES, PAGINATION, PAGINATION_LIMITS, SEO_DEFAULTS } from "~/core/constants";
+import {
+  APP_ROUTES,
+  MODULE_KEYS,
+  PAGINATION,
+  PAGINATION_LIMITS,
+  SEO_DEFAULTS,
+} from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { BlogPost, PortalBundle } from "~/core/schemas";
 import { resolveBlogCoverImage } from "~/core/tenant/tenantHost";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 import { TenantPublicShell } from "./TenantPublicShell";
 
 export interface PublicBlogListViewProps {
@@ -92,59 +112,72 @@ export function PublicBlogListView({
 
   if (!portal) {
     return (
-      <div className="mx-auto max-w-xl p-10">
-        <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-600">
-          {t.recordNotFound}
-        </div>
-      </div>
+      <Container size="sm" py="xl">
+        <Paper withBorder radius="md" p="xl" ta="center">
+          <Text size="sm" c="dimmed">
+            {t.recordNotFound}
+          </Text>
+        </Paper>
+      </Container>
     );
   }
 
   const accent = portal.ui_config.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
+  const hasCommerce = portal.company.enabled_modules.includes(MODULE_KEYS.COMMERCE);
 
   return (
-    <TenantPublicShell portal={portal} activePath={APP_ROUTES.PUBLIC_BLOG}>
-      <section className="space-y-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="h-5 w-5 shrink-0 text-teal-700" />
+    <TenantPublicShell
+      portal={portal}
+      activePath={APP_ROUTES.PUBLIC_BLOG}
+      pageTitle={t.publicBlogTitle}
+      showCartButton={hasCommerce}
+    >
+      <Stack component="section" gap="md">
+        <Group justify="space-between" align="flex-end" gap="md" wrap="wrap">
+          <Group gap="xs" wrap="nowrap">
+            <BookOpen className="h-5 w-5 shrink-0" style={{ color: accent }} aria-hidden="true" />
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+              <Title order={1} size="h2">
                 {t.publicBlogTitle}
-              </h1>
-              <p className="mt-0.5 text-xs text-stone-500">{t.publicBlogSubtitle}</p>
+              </Title>
+              <Text size="xs" c="dimmed" mt={2}>
+                {t.publicBlogSubtitle}
+              </Text>
             </div>
-          </div>
+          </Group>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder={t.publicBlogSearchPlaceholder}
-              aria-label={t.publicBlogSearchPlaceholder}
-              className="w-full rounded-full border border-stone-300 bg-white py-1.5 pr-3 pl-8 text-xs text-stone-800 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
-            />
-          </div>
-        </div>
+          <TextInput
+            type="search"
+            size="sm"
+            miw={{ base: "100%", sm: 280 }}
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.currentTarget.value);
+              setPage(1);
+            }}
+            placeholder={t.publicBlogSearchPlaceholder}
+            aria-label={t.publicBlogSearchPlaceholder}
+            leftSection={<Search className="h-4 w-4" aria-hidden="true" />}
+          />
+        </Group>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            {error}
-          </div>
+          <Alert color="red" variant="light" radius="md">
+            <Text size="xs">{error}</Text>
+          </Alert>
         )}
 
         {posts.length === 0 ? (
-          <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
-            {loading ? t.loadingRecord : t.publicBlogEmpty}
-          </div>
+          <Paper withBorder radius="md" p="xl" ta="center">
+            <Text size="sm" c="dimmed">
+              {loading ? t.loadingRecord : t.publicBlogEmpty}
+            </Text>
+          </Paper>
         ) : (
-          <div
-            className={`grid gap-5 md:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-70" : ""}`}
+          <SimpleGrid
+            cols={{ base: 1, md: 2, xl: 3 }}
+            spacing="md"
+            style={loading ? { opacity: 0.7 } : undefined}
           >
             {posts.map((post) => {
               const coverImg = resolveBlogCoverImage(
@@ -154,50 +187,62 @@ export function PublicBlogListView({
               );
               const postHref = `${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`;
               return (
-                <article
+                <Card
                   key={post.id}
-                  className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs"
+                  component="article"
+                  withBorder
+                  radius="md"
+                  padding="md"
+                  className="group flex min-w-0 flex-col justify-between"
                 >
-                  <Link
-                    to={postHref}
-                    className="block overflow-hidden border-b border-stone-100 bg-stone-100"
+                  <Card.Section
+                    style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+                    className="overflow-hidden"
                   >
-                    <img
-                      src={coverImg}
-                      alt={post.title}
-                      className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                      loading="lazy"
-                    />
-                  </Link>
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <p className="truncate font-mono text-[11px] text-stone-500">
+                    <Link to={postHref} className="block overflow-hidden">
+                      <img
+                        src={coverImg}
+                        alt={post.title}
+                        className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                        loading="lazy"
+                      />
+                    </Link>
+                  </Card.Section>
+
+                  <Stack justify="space-between" gap="sm" mt="sm" className="flex-1">
+                    <Stack gap={6}>
+                      <Text size="xs" ff="monospace" c="dimmed" truncate>
                         /{post.slug} · {post.author_name}
-                      </p>
-                      <h2 className="mt-1.5 text-base font-semibold text-stone-900">
+                        {post.published_at
+                          ? ` · ${formatLocalizedDateTime(post.published_at, locale, false)}`
+                          : ""}
+                      </Text>
+                      <Title order={2} size="h5" lh={1.35}>
                         <Link to={postHref} className="hover:underline">
                           {post.title}
                         </Link>
-                      </h2>
-                      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-stone-600">
+                      </Title>
+                      <Text size="xs" c="dimmed" lineClamp={3} lh={1.55}>
                         {post.excerpt}
-                      </p>
-                    </div>
-                    <div className="mt-4 border-t border-stone-100 pt-3">
+                      </Text>
+                    </Stack>
+
+                    <div>
+                      <Divider mb="sm" />
                       <Link
                         to={postHref}
                         className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
                         style={{ color: accent }}
                       >
                         {t.readArticleBtn}
-                        <ArrowRight className="h-3 w-3" />
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       </Link>
                     </div>
-                  </div>
-                </article>
+                  </Stack>
+                </Card>
               );
             })}
-          </div>
+          </SimpleGrid>
         )}
 
         <PaginationBar
@@ -211,7 +256,7 @@ export function PublicBlogListView({
             setPage(1);
           }}
         />
-      </section>
+      </Stack>
     </TenantPublicShell>
   );
 }
