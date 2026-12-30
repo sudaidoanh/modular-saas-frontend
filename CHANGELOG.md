@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.2.0...modular-saas-frontend-v0.3.0) (2026-12-30)
+
+
+### Features
+
+* team management, platform governance & full module CRUD UI ([#2](https://github.com/sudaidoanh/modular-saas-frontend/issues/2)) ([04b34e2](https://github.com/sudaidoanh/modular-saas-frontend/commit/04b34e2bda87026e6cebbfe6a9f1ed3c01b29f35))
+
 ## [0.2.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.1.0...modular-saas-frontend-v0.2.0) (2026-12-30)
 
 
