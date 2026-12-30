@@ -1,10 +1,9 @@
-import { ArrowLeft, Building2, Package, Tag, UserCheck } from "lucide-react";
-import { Link } from "react-router";
-import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
+import { Building2, Package, ShoppingBag, Tag, UserCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicProductDetail } from "~/core/schemas";
-import { serializeJsonLd } from "~/core/seo/buildMeta";
 import { formatMoney } from "~/core/tenant/tenantHost";
 
 function isSafeHttpImageUrl(url: string | null | undefined): url is string {
@@ -15,22 +14,20 @@ function isSafeHttpImageUrl(url: string | null | undefined): url is string {
 
 export function ProductDetailView({ detail }: { detail: PublicProductDetail | null }) {
   const { t } = useLocale();
+  const navigate = useNavigate();
 
   if (!detail) {
     return (
-      <div className="min-h-screen bg-stone-50 px-6 py-16 text-stone-900">
+      <div className="min-h-screen overflow-x-clip bg-stone-50 px-4 py-16 text-stone-900 sm:px-6">
         <div className="mx-auto max-w-lg rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
           <Package className="mx-auto h-10 w-10 text-stone-400" />
-          <h1 className="mt-4 text-xl font-bold text-stone-900">Product Not Found</h1>
-          <p className="mt-2 text-sm text-stone-600">
-            The requested product could not be found in this company catalog.
-          </p>
+          <h1 className="mt-4 text-xl font-bold text-stone-900">{t.productNotFoundTitle}</h1>
+          <p className="mt-2 text-sm text-stone-600">{t.productNotFoundDesc}</p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               to={APP_ROUTES.HOME}
               className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
               {t.backToPortal}
             </Link>
           </div>
@@ -44,68 +41,60 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
   const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
   const safeImageUrl = isSafeHttpImageUrl(product.image_url) ? product.image_url.trim() : null;
 
-  const productJsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    sku: product.sku,
-    description: product.description,
-    brand: {
-      "@type": "Brand",
-      name: ui.brand_name,
-    },
-    ...(product.category_name ? { category: product.category_name } : {}),
-    ...(safeImageUrl ? { image: safeImageUrl } : {}),
-    offers: {
-      "@type": "Offer",
-      price: (product.price_cents / 100).toFixed(2),
-      priceCurrency: product.currency || "USD",
-      availability: hasStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-    },
-  };
+  function handleAddToCart() {
+    if (!hasStock) return;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(
+        STORAGE_KEYS.PENDING_CART_ITEM,
+        JSON.stringify({
+          product_id: product.id,
+          sku: product.sku,
+          name: product.name,
+          price_cents: product.price_cents,
+        })
+      );
+      window.sessionStorage.setItem(STORAGE_KEYS.PENDING_CART_SKU, product.sku);
+    }
+    navigate(`${APP_ROUTES.HOME}?openCart=1`);
+  }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
-      />
-
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: accent }} />
-            <div>
+    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
+      <header className="sticky top-0 z-20 max-w-full overflow-x-clip border-b border-stone-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link
                   to={APP_ROUTES.HOME}
-                  className="text-base font-bold tracking-tight text-stone-900 hover:underline"
+                  className="truncate text-base font-bold tracking-tight text-stone-900 hover:underline"
                 >
                   {ui.brand_name}
                 </Link>
-                <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
+                <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
                   {company.plan_code}
                 </span>
               </div>
-              <p className="font-mono text-[11px] text-stone-500">
+              <p className="truncate font-mono text-[11px] text-stone-500">
                 {company.slug}
                 {SUBDOMAINS.LOCALHOST_SUFFIX} · {company.schema_name}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher />
             <Link
               to={APP_ROUTES.MY_PORTAL}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
-              <UserCheck className="h-3.5 w-3.5" />
+              <UserCheck className="h-3.5 w-3.5 shrink-0" />
               {t.myPortalLink}
             </Link>
             <Link
               to={APP_ROUTES.HOME}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50"
             >
               {t.backToPortal}
             </Link>
@@ -113,23 +102,26 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-8 px-6 py-10">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-stone-500">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500"
+        >
           <Link to={APP_ROUTES.HOME} className="font-medium text-stone-700 hover:underline">
             {ui.brand_name}
           </Link>
           <span>/</span>
           <span>{t.productsHeading}</span>
           <span>/</span>
-          <span className="font-mono text-stone-900">{product.sku}</span>
+          <span className="break-all font-mono text-stone-900">{product.sku}</span>
         </nav>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-8 shadow-xs">
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-            <div className="space-y-4">
+            <div className="min-w-0 flex-1 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-xs text-stone-700">
-                  <Tag className="h-3 w-3" />
+                  <Tag className="h-3 w-3 shrink-0" />
                   {product.sku}
                 </span>
                 {product.category_name && (
@@ -155,13 +147,13 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                   <img
                     src={safeImageUrl}
                     alt={product.name}
-                    className="max-h-72 rounded-xl border border-stone-200 object-cover"
+                    className="max-h-72 max-w-full rounded-xl border border-stone-200 object-cover"
                   />
                 </div>
               )}
             </div>
 
-            <div className="min-w-[220px] rounded-xl border border-stone-200 bg-stone-50 p-5">
+            <div className="w-full shrink-0 rounded-xl border border-stone-200 bg-stone-50 p-5 md:w-64">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
                 {product.currency}
               </p>
@@ -172,10 +164,19 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                 <span className="font-semibold text-stone-900">{product.stock_qty}</span>{" "}
                 {t.inStock}
               </p>
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={!hasStock}
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
+                style={{ backgroundColor: accent }}
+              >
+                <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                {t.addToCartBtn}
+              </button>
               <Link
                 to={APP_ROUTES.HOME}
-                className="mt-4 inline-flex w-full items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
-                style={{ backgroundColor: accent }}
+                className="mt-2 inline-flex w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
               >
                 {t.backToPortal}
               </Link>
@@ -183,9 +184,9 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
           </div>
         </section>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex items-center gap-2 border-b border-stone-100 pb-4">
-            <Building2 className="h-4 w-4 text-stone-600" />
+            <Building2 className="h-4 w-4 shrink-0 text-stone-600" />
             <h2 className="text-base font-semibold text-stone-900">{t.branchAvailabilityTitle}</h2>
           </div>
 
@@ -194,12 +195,12 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
               {product.stock_qty} {t.inStock}
             </p>
           ) : (
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 w-full overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-stone-200 text-xs uppercase text-stone-500">
                     <th className="py-2 pr-4 font-medium">{t.branchLabel}</th>
-                    <th className="py-2 pr-4 font-medium">City</th>
+                    <th className="py-2 pr-4 font-medium">{t.cityLabel}</th>
                     <th className="py-2 text-right font-medium">{t.inStock}</th>
                   </tr>
                 </thead>
@@ -210,7 +211,7 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                       <td className="py-3 pr-4 text-stone-600">{row.city}</td>
                       <td className="py-3 text-right font-mono text-stone-900">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             row.stock_qty > 0
                               ? "bg-emerald-50 text-emerald-800"
                               : "bg-stone-100 text-stone-500"

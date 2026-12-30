@@ -46,6 +46,12 @@ export function buildHomeSeoMeta(
   ];
 }
 
+function isSafeHttpUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
+}
+
 export function buildProductSeoMeta(detail: PublicProductDetail | null): MetaDescriptor[] {
   if (!detail) {
     return [
@@ -55,10 +61,12 @@ export function buildProductSeoMeta(detail: PublicProductDetail | null): MetaDes
     ];
   }
 
-  const { ui_config: ui, product } = detail;
+  const { ui_config: ui, product, branch_stock: branchStock } = detail;
   const title = `${product.name} — ${ui.brand_name}`;
   const description =
     product.description || ui.seo_description || ui.tagline || SEO_DEFAULTS.HUB_DESCRIPTION;
+  const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
+  const safeImageUrl = isSafeHttpUrl(product.image_url) ? product.image_url.trim() : null;
 
   return [
     { title },
@@ -69,6 +77,24 @@ export function buildProductSeoMeta(detail: PublicProductDetail | null): MetaDes
     { property: "og:site_name", content: ui.brand_name },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
+    {
+      "script:ld+json": {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: product.name,
+        sku: product.sku,
+        description: product.description,
+        brand: { "@type": "Brand", name: ui.brand_name },
+        ...(product.category_name ? { category: product.category_name } : {}),
+        ...(safeImageUrl ? { image: safeImageUrl } : {}),
+        offers: {
+          "@type": "Offer",
+          price: (product.price_cents / 100).toFixed(2),
+          priceCurrency: product.currency || "USD",
+          availability: hasStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        },
+      },
+    },
   ];
 }
 
@@ -82,7 +108,11 @@ export function buildBlogSeoMeta(detail: PublicBlogDetail | null): MetaDescripto
   }
 
   const { ui_config: ui, post } = detail;
-  const title = post.seo_title || `${post.title} — ${ui.brand_name}`;
+  const baseTitle = post.seo_title?.trim() || post.title;
+  const title =
+    baseTitle.includes(ui.brand_name) || baseTitle.includes(" — ")
+      ? baseTitle
+      : `${baseTitle} — ${ui.brand_name}`;
   const description =
     post.seo_description || post.excerpt || ui.seo_description || SEO_DEFAULTS.HUB_DESCRIPTION;
 
@@ -95,6 +125,17 @@ export function buildBlogSeoMeta(detail: PublicBlogDetail | null): MetaDescripto
     { property: "og:site_name", content: ui.brand_name },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
+    {
+      "script:ld+json": {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: post.title,
+        description: post.seo_description || post.excerpt,
+        author: { "@type": "Person", name: post.author_name },
+        publisher: { "@type": "Organization", name: ui.brand_name },
+        datePublished: post.published_at,
+      },
+    },
   ];
 }
 

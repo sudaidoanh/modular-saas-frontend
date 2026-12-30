@@ -1,8 +1,11 @@
-import { buildAdminSeoMeta } from "~/core/seo/buildMeta";
+import { SEO_DEFAULTS } from "~/core/constants";
 import { SandboxCheckoutView } from "~/domains/payments/SandboxCheckoutView";
 
 export function meta() {
-  return buildAdminSeoMeta("Sandbox Checkout");
+  return [
+    { title: `Sandbox Checkout — ${SEO_DEFAULTS.SITE_NAME}` },
+    { name: "robots", content: "noindex, nofollow" },
+  ];
 }
 
 export default function CheckoutRoute() {

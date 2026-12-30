@@ -110,6 +110,13 @@ describe("Dynamic per-company SEO meta builder", () => {
     });
     expect(tags).toContainEqual({ name: "theme-color", content: "#C2410C" });
     expect(tags).toContainEqual({ name: "robots", content: "index, follow" });
+    const productLd = tags.find((tag) => "script:ld+json" in tag) as
+      { "script:ld+json": Record<string, unknown> } | undefined;
+    expect(productLd?.["script:ld+json"]).toMatchObject({
+      "@type": "Product",
+      sku: "KURO-TEE-01",
+      name: "Kuro Heavyweight Tee",
+    });
 
     expect(buildProductSeoMeta(null)).toContainEqual({
       name: "robots",
@@ -163,6 +170,20 @@ describe("Dynamic per-company SEO meta builder", () => {
     expect(fallbackTitleTags).toContainEqual({
       name: "description",
       content: "Summary of the autumn release.",
+    });
+
+    const plainSeoTitleTags = buildBlogSeoMeta({
+      ...blogDetail,
+      post: { ...blogDetail.post, seo_title: "Autumn Collection Launch" },
+    });
+    expect(plainSeoTitleTags).toContainEqual({
+      title: "Autumn Collection Launch — Kuro Commerce Group",
+    });
+    const blogLd = plainSeoTitleTags.find((tag) => "script:ld+json" in tag) as
+      { "script:ld+json": Record<string, unknown> } | undefined;
+    expect(blogLd?.["script:ld+json"]).toMatchObject({
+      "@type": "Article",
+      headline: "Autumn Collection Launch",
     });
 
     expect(buildBlogSeoMeta(null)).toContainEqual({

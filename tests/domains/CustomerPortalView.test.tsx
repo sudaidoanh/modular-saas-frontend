@@ -272,4 +272,28 @@ describe("CustomerPortalView", () => {
     expect(window.sessionStorage.getItem(`${EXPECTED_STORAGE_KEY}_email`)).toBeNull();
     expect(await screen.findByRole("button", { name: "Send Verification Code" })).toBeVisible();
   });
+
+  it("deduplicates identical order status and payment_status badges (no PAID PAID)", async () => {
+    window.sessionStorage.setItem(EXPECTED_STORAGE_KEY, "persisted-customer-token");
+    window.sessionStorage.setItem(`${EXPECTED_STORAGE_KEY}_email`, "buyer@example.com");
+    mockListOrders.mockResolvedValueOnce([
+      {
+        ...SAMPLE_ORDERS[0],
+        id: "ord-paid",
+        order_number: "ORD-2026-0099",
+        status: "paid",
+        payment_status: "paid",
+        refunded_cents: 0,
+        refunds: [],
+      },
+    ]);
+
+    renderView();
+
+    const orderCard = await screen.findByTestId("customer-order-ord-paid");
+    const paidBadges = Array.from(orderCard.querySelectorAll("span")).filter(
+      (el) => el.textContent?.trim().toLowerCase() === "paid"
+    );
+    expect(paidBadges).toHaveLength(1);
+  });
 });

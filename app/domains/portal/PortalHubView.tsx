@@ -11,7 +11,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, DEMO_PASSWORD, SEO_DEFAULTS } from "~/core/constants";
+import { APP_ROUTES, DEMO_PASSWORD, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { DirectoryResponse } from "~/core/schemas";
@@ -41,47 +41,50 @@ export function PortalHubView({
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-900 font-mono text-sm font-semibold text-white">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
+      <header className="max-w-full overflow-x-clip border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 font-mono text-sm font-semibold text-white">
               MS
             </div>
-            <div>
-              <h1 className="text-sm font-semibold tracking-tight text-stone-900">{t.appName}</h1>
-              <p className="text-xs text-stone-500">{t.appSubtitle}</p>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold tracking-tight text-stone-900">
+                {t.appName}
+              </h1>
+              <p className="truncate text-xs text-stone-500">{t.appSubtitle}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <LanguageSwitcher />
             {initialDirectory && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-100 px-3 py-1 font-mono text-xs text-stone-700">
-                <Cloud className="h-3.5 w-3.5 text-teal-700" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-stone-200 bg-stone-100 px-3 py-1 font-mono text-xs text-stone-700">
+                <Cloud className="h-3.5 w-3.5 shrink-0 text-teal-700" />
                 cloud={initialDirectory.cloud_provider}
               </span>
             )}
             {user ? (
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
+                <span className="max-w-[140px] truncate rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">
                   {user.full_name}
                 </span>
                 <button
+                  type="button"
                   onClick={logout}
-                  className="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                  className="shrink-0 whitespace-nowrap rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
                 >
                   {t.signOut}
                 </button>
               </div>
             ) : (
-              <span className="text-xs text-stone-500">{t.notSignedIn}</span>
+              <span className="whitespace-nowrap text-xs text-stone-500">{t.notSignedIn}</span>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
@@ -121,7 +124,11 @@ export function PortalHubView({
             <h3 className="mb-2 text-sm font-semibold text-stone-900">{t.hubAuthTitle}</h3>
             <p className="mb-4 text-xs text-stone-500">{t.hubAuthSubtitle}</p>
             <DemoRoleButtons onSelect={quickLogin} />
-            {busyEmail && <p className="mt-2 text-xs text-teal-700">Signing in: {busyEmail}...</p>}
+            {busyEmail && (
+              <p className="mt-2 text-xs text-teal-700">
+                {t.signingInPrefix} {busyEmail}...
+              </p>
+            )}
           </div>
         </section>
 
@@ -139,12 +146,14 @@ export function PortalHubView({
                       {plan.name}
                     </span>
                     <span className="text-lg font-bold text-stone-900">
-                      {formatMoney(plan.monthly_price_cents)}/mo
+                      {formatMoney(plan.monthly_price_cents)}
+                      {t.perMonthSuffix}
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-stone-600">{plan.description}</p>
                   <p className="mt-2 font-mono text-[11px] text-stone-500">
-                    max_branches={plan.max_branches} · +{plan.commission_rate_bps / 100}% GMV
+                    {t.maxBranchesLabel}: {plan.max_branches} · +{plan.commission_rate_bps / 100}%
+                    GMV
                   </p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {plan.included_modules.map((m) => (
@@ -190,16 +199,22 @@ export function PortalHubView({
                   </div>
                   <div className="mt-3 space-y-1.5 font-mono text-xs text-stone-600">
                     <div className="flex items-center gap-1.5">
-                      <Layers className="h-3.5 w-3.5 text-teal-700" />
-                      <span>{company.slug}.localhost:5173</span>
+                      <Layers className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                      <span className="truncate">
+                        {company.slug}
+                        {SUBDOMAINS.LOCALHOST_SUFFIX}
+                        {SUBDOMAINS.DEFAULT_PORT}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Database className="h-3.5 w-3.5 text-stone-400" />
-                      <span>schema: {company.schema_name}</span>
+                      <Database className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                      <span className="truncate">schema: {company.schema_name}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Lock className="h-3.5 w-3.5 text-stone-400" />
-                      <span>FORCE RLS · max {company.max_branches} branches</span>
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                      <span>
+                        FORCE RLS · {t.maxBranchesLabel}: {company.max_branches}
+                      </span>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1">

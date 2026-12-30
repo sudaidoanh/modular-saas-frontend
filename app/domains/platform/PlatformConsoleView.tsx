@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Building2, CalendarCheck2, RefreshCw } from "lucide-react";
 import { platformApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { APP_ROUTES, INDUSTRY_OPTIONS } from "~/core/constants";
+import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
@@ -174,35 +174,40 @@ export function PlatformConsoleView() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-900 text-white">
+    <div className="min-h-screen max-w-full overflow-x-clip bg-stone-50 text-stone-900">
+      <header className="max-w-full overflow-x-clip border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-white">
               <Building2 className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-sm font-bold text-stone-900">{t.platformTitle}</h1>
-              <p className="font-mono text-xs text-stone-500">platform.localhost</p>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold text-stone-900">{t.platformTitle}</h1>
+              <p className="truncate font-mono text-xs text-stone-500">
+                {SUBDOMAINS.PLATFORM}
+                {SUBDOMAINS.LOCALHOST_SUFFIX}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher />
             <a
               href={hubUrl(APP_ROUTES.HOME, token)}
-              className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              className="shrink-0 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
               {t.platformHub}
             </a>
             <button
+              type="button"
               onClick={load}
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
-              <RefreshCw className="h-3.5 w-3.5" /> {t.refresh}
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" /> {t.refresh}
             </button>
             <button
+              type="button"
               onClick={logout}
-              className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-medium text-white"
             >
               {t.signOut}
             </button>
@@ -210,7 +215,7 @@ export function PlatformConsoleView() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="max-w-2xl text-xs text-stone-600">{t.platformSubtitle}</p>
           <div className="flex flex-wrap items-center gap-2">
