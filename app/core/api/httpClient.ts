@@ -104,22 +104,27 @@ export async function httpRequest<T>(path: string, options: ApiRequestOptions<T>
   return data;
 }
 
+export function parseTotalCountHeader(headers: Headers, fallback: number): number {
+  const totalHeader = headers.get("X-Total-Count");
+  const parsedTotal =
+    totalHeader !== null && totalHeader.trim() !== "" ? Number(totalHeader) : Number.NaN;
+  return Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : fallback;
+}
+
 export async function httpRequestPaged<T>(
   endpoint: string,
-  token: string,
+  token: string | null | undefined,
   query: Record<string, string | number | undefined>,
-  listSchema: z.ZodType<T[], z.ZodTypeDef, unknown>
+  listSchema: z.ZodType<T[], z.ZodTypeDef, unknown>,
+  companySlug?: string
 ): Promise<{ items: T[]; total: number }> {
   const qs = buildQueryString(query);
   const { data: items, headers } = await httpRequestWithResponse(`${endpoint}${qs}`, {
     token,
+    companySlug,
     schema: listSchema,
   });
-  const totalHeader = headers.get("X-Total-Count");
-  const parsedTotal =
-    totalHeader !== null && totalHeader.trim() !== "" ? Number(totalHeader) : Number.NaN;
-  const total = Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : items.length;
-  return { items, total };
+  return { items, total: parseTotalCountHeader(headers, items.length) };
 }
 
 async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Promise<Response> {

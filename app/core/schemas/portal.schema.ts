@@ -16,8 +16,13 @@ export const PortalBundleSchema = z.object({
   products: z.array(ProductSchema),
   blog_posts: z.array(BlogPostSchema),
   lookup_records: z.array(LookupPreviewSchema),
+  total_products: z.number().int().optional(),
+  total_blog_posts: z.number().int().optional(),
+  total_lookup_records: z.number().int().optional(),
 });
 export type PortalBundle = z.infer<typeof PortalBundleSchema>;
+export const PublicPortalSchema = PortalBundleSchema;
+export type PublicPortal = PortalBundle;
 
 export const PublicProductDetailSchema = z.object({
   company: PublicCompanySummarySchema,

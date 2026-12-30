@@ -5,7 +5,7 @@ import {
   StockTransferListSchema,
   StockTransferSchema,
 } from "../schemas";
-import { buildQueryString, httpRequest } from "./httpClient";
+import { buildQueryString, httpRequest, httpRequestPaged } from "./httpClient";
 
 export const inventoryApi = {
   list: (token: string, params?: { branchId?: string; productId?: string; q?: string }) => {
@@ -19,6 +19,22 @@ export const inventoryApi = {
       schema: BranchInventoryListSchema,
     });
   },
+  listStockPaginated: (
+    token: string,
+    params?: { branchId?: string; productId?: string; q?: string; page?: number; pageSize?: number }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_INVENTORY,
+      token,
+      {
+        branch_id: params?.branchId,
+        product_id: params?.productId,
+        q: params?.q,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      BranchInventoryListSchema
+    ),
   upsertStock: (
     token: string,
     payload: { branch_id: string; product_id: string; stock_qty: number },
@@ -38,6 +54,21 @@ export const inventoryApi = {
       schema: StockTransferListSchema,
     });
   },
+  listTransfersPaginated: (
+    token: string,
+    params?: { branchId?: string; q?: string; page?: number; pageSize?: number }
+  ) =>
+    httpRequestPaged(
+      API_ENDPOINTS.ADMIN_INVENTORY_TRANSFERS,
+      token,
+      {
+        branch_id: params?.branchId,
+        q: params?.q,
+        page: params?.page,
+        page_size: params?.pageSize,
+      },
+      StockTransferListSchema
+    ),
   transfer: (
     token: string,
     payload: {

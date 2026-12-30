@@ -1,4 +1,4 @@
-import { CURATED_IMAGES, SUBDOMAINS } from "../constants";
+import { API_ENDPOINTS, CURATED_IMAGES, LOCALE_COOKIE_NAME, SUBDOMAINS } from "../constants";
 
 export type HostMode = { kind: "hub" } | { kind: "platform" } | { kind: "company"; slug: string };
 
@@ -17,16 +17,13 @@ export function detectHostModeFromHost(hostHeader: string | null | undefined): H
 }
 
 export function detectBrowserHostMode(): HostMode {
-  if (typeof window === "undefined") {
-    return { kind: "hub" };
-  }
-  return detectHostModeFromHost(window.location.hostname);
+  return typeof window === "undefined"
+    ? { kind: "hub" }
+    : detectHostModeFromHost(window.location.hostname);
 }
 
 function getOriginParts(): { protocol: string; port: string } {
-  if (typeof window === "undefined") {
-    return { protocol: "http:", port: SUBDOMAINS.DEFAULT_PORT };
-  }
+  if (typeof window === "undefined") return { protocol: "http:", port: SUBDOMAINS.DEFAULT_PORT };
   return {
     protocol: window.location.protocol,
     port: window.location.port ? `:${window.location.port}` : "",
@@ -34,8 +31,7 @@ function getOriginParts(): { protocol: string; port: string } {
 }
 
 function appendHandoff(url: string, token: string | null): string {
-  if (!token) return url;
-  return `${url}${SUBDOMAINS.HANDOFF_PREFIX}${encodeURIComponent(token)}`;
+  return token ? `${url}${SUBDOMAINS.HANDOFF_PREFIX}${encodeURIComponent(token)}` : url;
 }
 
 export function hubUrl(path = "/", token: string | null = null): string {
@@ -60,9 +56,7 @@ function stripControlChars(value: string): string {
   let cleaned = "";
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
-    if (code >= 0x20 && code !== 0x7f) {
-      cleaned += value[i];
-    }
+    if (code >= 0x20 && code !== 0x7f) cleaned += value[i];
   }
   return cleaned;
 }
@@ -88,10 +82,7 @@ export function resolveRequestOrigin(request: Request): string {
 }
 
 export function formatMoney(cents: number, currency = "USD", locale = "en-US"): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(cents / 100);
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
 }
 
 const SAFE_LOCAL_IMAGE_RE = /^\/images\/[a-zA-Z0-9._/-]+$/;
@@ -117,6 +108,9 @@ export function isSafeAssetUrl(url: string | null | undefined): url is string {
   if (!trimmed || stripControlChars(trimmed) !== trimmed || trimmed.startsWith("//")) return false;
   if (trimmed.startsWith("/images/")) {
     return SAFE_LOCAL_IMAGE_RE.test(trimmed) && !trimmed.includes("..") && !trimmed.includes("//");
+  }
+  if (trimmed.startsWith(API_ENDPOINTS.PUBLIC_WORKSPACE_LOGO)) {
+    return !trimmed.includes("..") && !trimmed.includes("//") && !trimmed.includes("\\");
   }
   return isValidHttpUrl(trimmed);
 }
@@ -154,4 +148,29 @@ export function resolveBlogCoverImage(
   if (isSafeAssetUrl(coverImageUrl)) return coverImageUrl.trim();
   const hint = `${slug || ""} ${industry || ""}`.toLowerCase();
   return HARDWARE_HINT_RE.test(hint) ? CURATED_IMAGES.BLOG_HARDWARE : CURATED_IMAGES.BLOG_RETAIL;
+}
+
+export function readLocaleFromRequest(request: Request): "en" | "vi" {
+  const qLang = new URL(request.url).searchParams.get("lang")?.trim().toLowerCase();
+  if (qLang === "vi" || qLang === "en") return qLang;
+  for (const pair of (request.headers.get("cookie") || "").split(";")) {
+    const [rawKey, ...rest] = pair.split("=");
+    if (rawKey.trim() === LOCALE_COOKIE_NAME) {
+      const val = rest.join("=").trim().toLowerCase();
+      if (val === "vi" || val === "en") return val;
+    }
+  }
+  const ranked = (request.headers.get("accept-language") || "")
+    .toLowerCase()
+    .split(",")
+    .map((p) => {
+      const [tag, q] = p.trim().split(";q=");
+      return { tag: tag.trim(), q: q ? Number(q) : 1 };
+    })
+    .filter((x) => x.tag && Number.isFinite(x.q))
+    .sort((a, b) => b.q - a.q);
+  const match = ranked.find(
+    ({ tag }) => tag === "vi" || tag.startsWith("vi-") || tag === "en" || tag.startsWith("en-")
+  );
+  return match && (match.tag === "vi" || match.tag.startsWith("vi-")) ? "vi" : "en";
 }

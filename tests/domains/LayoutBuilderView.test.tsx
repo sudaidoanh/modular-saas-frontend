@@ -80,7 +80,13 @@ const BASE_DASHBOARD: DashboardResponse = {
     sidebar_items: [
       { id: "builder", label: "Portal Builder", path: "/admin/builder", enabled: true },
     ],
+    show_storefront_sidebar: true,
+    storefront_sidebar: [],
+    home_featured_limit: 4,
+    home_blog_limit: 3,
+    home_lookup_limit: 3,
     dashboard_panels: [{ id: "rev", title: "Revenue", enabled: true }],
+    translations: {},
     version_lock: 4,
     updated_at: "2026-12-30T00:00:00Z",
   },

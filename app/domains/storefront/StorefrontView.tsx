@@ -34,6 +34,7 @@ function buildFallbackProduct(item: PendingCartItemPayload): Product {
     currency: "USD",
     stock_qty: 1,
     image_url: "",
+    translations: {},
     is_active: true,
     version_lock: 1,
   };

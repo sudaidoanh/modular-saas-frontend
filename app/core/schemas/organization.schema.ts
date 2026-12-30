@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TranslationsMapSchema } from "./auth.schema";
 
 export const BranchSchema = z.object({
   id: z.string(),
@@ -7,6 +8,8 @@ export const BranchSchema = z.object({
   city: z.string(),
   address: z.string(),
   manager_name: z.string(),
+  description: z.string().optional().default(""),
+  translations: TranslationsMapSchema,
   is_headquarters: z.boolean(),
   is_active: z.boolean(),
   version_lock: z.number().int().optional().default(1),
@@ -50,6 +53,7 @@ export const WorkspaceUiConfigSchema = z.object({
   schema_name: z.string(),
   brand_name: z.string(),
   tagline: z.string(),
+  logo_url: z.string().nullable().optional(),
   accent_color: z.string(),
   surface_theme: z.string(),
   seo_title: z.string(),
@@ -58,11 +62,25 @@ export const WorkspaceUiConfigSchema = z.object({
   header_menu: z.array(MenuLinkSchema),
   homepage_blocks: z.array(HomepageBlockSchema),
   sidebar_items: z.array(SidebarItemSchema),
+  show_storefront_sidebar: z.boolean().optional().default(true),
+  storefront_sidebar: z.array(SidebarItemSchema).optional().default([]),
+  home_featured_limit: z.number().int().optional().default(4),
+  home_blog_limit: z.number().int().optional().default(3),
+  home_lookup_limit: z.number().int().optional().default(3),
   dashboard_panels: z.array(DashboardPanelSchema),
+  translations: TranslationsMapSchema,
   version_lock: z.number().int().optional().default(1),
   updated_at: z.string(),
 });
 export type WorkspaceUiConfig = z.infer<typeof WorkspaceUiConfigSchema>;
+
+export const LogoUploadResponseSchema = z.object({
+  logo_url: z.string(),
+  version_lock: z.number().int().optional(),
+  content_type: z.string().optional(),
+  size_bytes: z.number().int().optional(),
+});
+export type LogoUploadResponse = z.infer<typeof LogoUploadResponseSchema>;
 
 export const PublicCompanySummarySchema = z.object({
   id: z.string(),
