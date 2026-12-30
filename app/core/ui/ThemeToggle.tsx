@@ -28,11 +28,11 @@ export function ThemeToggle() {
       title={label}
       onClick={() => setColorScheme(computedColorScheme === "dark" ? "light" : "dark")}
     >
-      <Box component="span" lightHidden className="inline-flex">
-        <Sun className="h-4 w-4" aria-hidden="true" />
+      <Box component="span" lightHidden>
+        <Sun className="block h-4 w-4" aria-hidden="true" />
       </Box>
-      <Box component="span" darkHidden className="inline-flex">
-        <Moon className="h-4 w-4" aria-hidden="true" />
+      <Box component="span" darkHidden>
+        <Moon className="block h-4 w-4" aria-hidden="true" />
       </Box>
     </ActionIcon>
   );
