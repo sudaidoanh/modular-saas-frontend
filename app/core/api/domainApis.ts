@@ -5,6 +5,7 @@ export * from "./blog.api";
 export * from "./branches.api";
 export * from "./commerce.api";
 export * from "./customerPortal.api";
+export * from "./errors.api";
 export * from "./hrm.api";
 export * from "./identity.api";
 export * from "./inventory.api";
