@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { CheckCircle2, RefreshCw, ShieldAlert } from "lucide-react";
 import { isolationApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -7,85 +19,108 @@ import type { IsolationProof } from "~/core/schemas";
 
 export function IsolationProofCard({ proof }: { proof: IsolationProof }) {
   const { t } = useLocale();
+  const tableCount = proof.layer_3_force_rls.tables.length;
+  const layer3Title = t.layer3Rls.replace(/\b23\b/, String(tableCount));
+
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-xs font-semibold text-stone-500">{t.layer1Schema}</span>
-          {proof.layer_1_schema.passed ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          ) : (
-            <ShieldAlert className="h-5 w-5 text-red-600" />
-          )}
-        </div>
-        <p className="mt-2 font-mono text-sm font-bold text-stone-900">
-          {proof.layer_1_schema.schema_name}
-        </p>
-        <p className="mt-1 font-mono text-xs text-stone-500">
-          search_path: {proof.layer_1_schema.active_search_path}
-        </p>
-      </div>
+    <Stack gap="md">
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+        <Card withBorder radius="md" p="md">
+          <Group justify="space-between" align="center" mb="xs">
+            <Text ff="monospace" size="xs" fw={600} c="dimmed">
+              {t.layer1Schema}
+            </Text>
+            {proof.layer_1_schema.passed ? (
+              <CheckCircle2 className="h-5 w-5 text-teal-600" aria-hidden="true" />
+            ) : (
+              <ShieldAlert className="h-5 w-5 text-red-600" aria-hidden="true" />
+            )}
+          </Group>
+          <Text ff="monospace" size="sm" fw={700}>
+            {proof.layer_1_schema.schema_name}
+          </Text>
+          <Text ff="monospace" size="xs" c="dimmed" mt={4}>
+            search_path: {proof.layer_1_schema.active_search_path}
+          </Text>
+        </Card>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-xs font-semibold text-stone-500">{t.layer2Role}</span>
-          {proof.layer_2_db_role.passed ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          ) : (
-            <ShieldAlert className="h-5 w-5 text-red-600" />
-          )}
-        </div>
-        <p className="mt-2 font-mono text-sm font-bold text-stone-900">
-          {proof.layer_2_db_role.current_user}
-        </p>
-        <p className="mt-1 font-mono text-xs text-stone-500">
-          rolsuper={String(proof.layer_2_db_role.rolsuper)} · rolbypassrls=
-          {String(proof.layer_2_db_role.rolbypassrls)}
-        </p>
-      </div>
+        <Card withBorder radius="md" p="md">
+          <Group justify="space-between" align="center" mb="xs">
+            <Text ff="monospace" size="xs" fw={600} c="dimmed">
+              {t.layer2Role}
+            </Text>
+            {proof.layer_2_db_role.passed ? (
+              <CheckCircle2 className="h-5 w-5 text-teal-600" aria-hidden="true" />
+            ) : (
+              <ShieldAlert className="h-5 w-5 text-red-600" aria-hidden="true" />
+            )}
+          </Group>
+          <Text ff="monospace" size="sm" fw={700}>
+            {proof.layer_2_db_role.current_user}
+          </Text>
+          <Text ff="monospace" size="xs" c="dimmed" mt={4}>
+            rolsuper={String(proof.layer_2_db_role.rolsuper)} · rolbypassrls=
+            {String(proof.layer_2_db_role.rolbypassrls)}
+          </Text>
+        </Card>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-xs font-semibold text-stone-500">{t.layer3Rls}</span>
-          {proof.layer_3_force_rls.passed ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          ) : (
-            <ShieldAlert className="h-5 w-5 text-red-600" />
-          )}
-        </div>
-        <p className="mt-2 text-xs text-stone-700">
-          Own company branches:{" "}
-          <strong>{proof.layer_3_force_rls.own_company_visible_branches}</strong>
-        </p>
-        <p className="mt-0.5 text-xs text-emerald-700">
-          Spoofed SELECT:{" "}
-          <strong>{proof.layer_3_force_rls.spoofed_company_visible_branches} rows</strong>
-        </p>
-        <p className="mt-0.5 text-xs text-emerald-700">
-          Cross-company INSERT blocked:{" "}
-          <strong>{String(proof.layer_3_force_rls.cross_company_write_blocked)}</strong>
-        </p>
-      </div>
+        <Card withBorder radius="md" p="md">
+          <Group justify="space-between" align="center" mb="xs">
+            <Text ff="monospace" size="xs" fw={600} c="dimmed">
+              {layer3Title}
+            </Text>
+            {proof.layer_3_force_rls.passed ? (
+              <CheckCircle2 className="h-5 w-5 text-teal-600" aria-hidden="true" />
+            ) : (
+              <ShieldAlert className="h-5 w-5 text-red-600" aria-hidden="true" />
+            )}
+          </Group>
+          <Stack gap={4}>
+            <Text size="xs">
+              {t.isolationOwnBranches}:{" "}
+              <strong>{proof.layer_3_force_rls.own_company_visible_branches}</strong>
+            </Text>
+            <Text size="xs" c="teal">
+              {t.isolationSpoofedSelect}:{" "}
+              <strong>
+                {proof.layer_3_force_rls.spoofed_company_visible_branches}{" "}
+                {t.maintInspectorRowsLabel}
+              </strong>
+            </Text>
+            <Text size="xs" c="teal">
+              {t.isolationCrossInsertBlocked}:{" "}
+              <strong>{String(proof.layer_3_force_rls.cross_company_write_blocked)}</strong>
+            </Text>
+          </Stack>
+        </Card>
+      </SimpleGrid>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5 md:col-span-3">
-        <h2 className="text-sm font-semibold text-stone-900">
-          {t.rlsAuditTitle} ({proof.layer_3_force_rls.tables.length})
-        </h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <Card withBorder radius="md" p="md">
+        <Title order={2} size="sm" mb="sm">
+          {t.rlsAuditTitle} ({tableCount})
+        </Title>
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="xs">
           {proof.layer_3_force_rls.tables.map((tbl) => (
-            <div
-              key={tbl.table_name}
-              className="flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs"
-            >
-              <span className="truncate" title={tbl.table_name}>
-                {tbl.table_name}
-              </span>
-              <span className="shrink-0 text-emerald-700">{tbl.rls_forced ? "FORCED" : "OFF"}</span>
-            </div>
+            <Paper key={tbl.table_name} withBorder radius="sm" px="sm" py="xs">
+              <Group justify="space-between" align="center" gap="xs" wrap="nowrap">
+                <Text ff="monospace" size="xs" truncate title={tbl.table_name}>
+                  {tbl.table_name}
+                </Text>
+                <Badge
+                  variant="light"
+                  color={tbl.rls_forced ? "teal" : "red"}
+                  radius="sm"
+                  size="xs"
+                  style={{ flexShrink: 0 }}
+                >
+                  {tbl.rls_forced ? t.isolationForcedBadge : "OFF"}
+                </Badge>
+              </Group>
+            </Paper>
           ))}
-        </div>
-      </div>
-    </div>
+        </SimpleGrid>
+      </Card>
+    </Stack>
   );
 }
 
@@ -110,31 +145,43 @@ export function IsolationProofView() {
   }, [token]);
 
   useEffect(() => {
-    runCheck();
+    void runCheck();
   }, [runCheck]);
 
+  const subtitle =
+    proof !== null
+      ? t.isolationSubtitle.replace(/\b23\b/, String(proof.layer_3_force_rls.tables.length))
+      : t.isolationSubtitle;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" gap="sm" wrap="wrap">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.isolationTitle}</h1>
-          <p className="text-xs text-stone-500">{t.isolationSubtitle}</p>
+          <Title order={1} size="h2">
+            {t.isolationTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {subtitle}
+          </Text>
         </div>
-        <button
-          onClick={runCheck}
+        <Button
+          type="button"
+          size="xs"
+          loading={running}
           disabled={running}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white"
+          leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+          onClick={runCheck}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} /> {t.rerunProbe}
-        </button>
-      </div>
+          {t.rerunProbe}
+        </Button>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
       {proof && <IsolationProofCard proof={proof} />}
-    </div>
+    </Stack>
   );
 }

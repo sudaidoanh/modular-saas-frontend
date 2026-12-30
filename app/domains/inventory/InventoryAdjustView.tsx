@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
+import {
+  Alert,
+  Button,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { commerceApi, generateIdempotencyKey, inventoryApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -124,172 +137,161 @@ export function InventoryAdjustView() {
     }
   }
 
+  const branchOptions = dashboard.branches.map((b) => ({
+    value: b.id,
+    label: `${b.name} (${b.code})`,
+  }));
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <Link
+    <Stack gap="lg" maw={672} mx="auto">
+      <Stack gap={6}>
+        <Button
+          component={Link}
           to={APP_ROUTES.ADMIN_INVENTORY}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+          variant="subtle"
+          color="gray"
+          size="compact-xs"
+          px={0}
+          w="fit-content"
+          leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold text-stone-900">{t.inventoryAdjustTitle}</h1>
+          {t.backToList}
+        </Button>
+        <Title order={1} size="h3">
+          {t.inventoryAdjustTitle}
+        </Title>
         {productName && (
-          <p className="mt-1 text-xs text-stone-600">
-            <span className="font-mono text-stone-500">{productSku}</span> · {productName}
-          </p>
+          <Text size="xs" c="dimmed">
+            <Text component="span" ff="monospace" c="dimmed">
+              {productSku}
+            </Text>{" "}
+            · {productName}
+          </Text>
         )}
-      </div>
+      </Stack>
 
       {error && (
-        <div
-          data-testid="adjust-error"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-        >
+        <Alert data-testid="adjust-error" color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder p="xl" radius="md" ta="center">
+          <Text size="xs" c="dimmed">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="adjust-branch"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.branchLabel}
-              </label>
-              <select
+        <Paper component="form" onSubmit={handleSubmit} withBorder p="lg" radius="md">
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <NativeSelect
                 id="adjust-branch"
+                label={t.branchLabel}
                 value={branchId}
                 onChange={(e) => {
-                  setBranchId(e.target.value);
+                  setBranchId(e.currentTarget.value);
                   resetKey();
                 }}
                 required
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs"
-              >
-                {dashboard.branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.code})
-                  </option>
-                ))}
-              </select>
-            </div>
+                withAsterisk={false}
+                size="xs"
+                data={branchOptions}
+              />
 
-            <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
-              <p className="text-[11px] font-medium uppercase text-stone-500">
-                {t.inventoryCurrentStockLabel}
-              </p>
-              <p
-                data-testid="adjust-current-stock"
-                className="mt-1 font-mono text-xl font-bold text-teal-800"
-              >
-                {currentStock}
-              </p>
-            </div>
-          </div>
+              <Paper withBorder p="sm" radius="md">
+                <Text size="11px" fw={600} tt="uppercase" c="dimmed">
+                  {t.inventoryCurrentStockLabel}
+                </Text>
+                <Text
+                  data-testid="adjust-current-stock"
+                  ff="monospace"
+                  size="xl"
+                  fw={700}
+                  c="teal"
+                  mt={4}
+                >
+                  {currentStock}
+                </Text>
+              </Paper>
+            </SimpleGrid>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("target");
-                resetKey();
-              }}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                mode === "target"
-                  ? "border-stone-900 bg-stone-900 text-white"
-                  : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              {t.inventoryAdjustModeTarget}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("delta");
-                resetKey();
-              }}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                mode === "delta"
-                  ? "border-stone-900 bg-stone-900 text-white"
-                  : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              {t.inventoryAdjustModeDelta}
-            </button>
-          </div>
-
-          {mode === "target" ? (
-            <div>
-              <label
-                htmlFor="adjust-target-qty"
-                className="mb-1 block text-xs font-medium text-stone-700"
+            <Group gap="xs" wrap="wrap">
+              <Button
+                type="button"
+                size="xs"
+                variant={mode === "target" ? "filled" : "default"}
+                onClick={() => {
+                  setMode("target");
+                  resetKey();
+                }}
               >
-                {t.inventoryTargetStockLabel}
-              </label>
-              <input
+                {t.inventoryAdjustModeTarget}
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={mode === "delta" ? "filled" : "default"}
+                onClick={() => {
+                  setMode("delta");
+                  resetKey();
+                }}
+              >
+                {t.inventoryAdjustModeDelta}
+              </Button>
+            </Group>
+
+            {mode === "target" ? (
+              <TextInput
                 id="adjust-target-qty"
                 type="number"
                 min={0}
                 step={1}
+                label={t.inventoryTargetStockLabel}
                 value={targetQty}
                 onChange={(e) => {
-                  setTargetQty(e.target.value);
+                  setTargetQty(e.currentTarget.value);
                   resetKey();
                 }}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                size="xs"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
               />
-            </div>
-          ) : (
-            <div>
-              <label
-                htmlFor="adjust-delta-qty"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.inventoryDeltaLabel}
-              </label>
-              <input
+            ) : (
+              <TextInput
                 id="adjust-delta-qty"
                 type="number"
                 step={1}
+                label={t.inventoryDeltaLabel}
                 value={deltaQty}
                 onChange={(e) => {
-                  setDeltaQty(e.target.value);
+                  setDeltaQty(e.currentTarget.value);
                   resetKey();
                 }}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                size="xs"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
               />
-            </div>
-          )}
+            )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
-              to={APP_ROUTES.ADMIN_INVENTORY}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-adjust-stock"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : t.inventoryAdjustBtn}
-            </button>
-          </div>
-        </form>
+            <Divider />
+
+            <Group justify="flex-end" gap="xs" wrap="wrap">
+              <Button component={Link} to={APP_ROUTES.ADMIN_INVENTORY} variant="default" size="xs">
+                {t.actionCancel}
+              </Button>
+              <Button
+                type="submit"
+                size="xs"
+                loading={saving}
+                disabled={saving}
+                data-testid="submit-adjust-stock"
+              >
+                {saving ? t.saving : t.inventoryAdjustBtn}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

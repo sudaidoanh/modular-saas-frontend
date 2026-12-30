@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Stack,
+  Tabs,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { Lock, Plus, ShieldAlert } from "lucide-react";
 import { generateIdempotencyKey, hrmApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -12,6 +24,8 @@ import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { HrmEmployeesPanel } from "./HrmEmployeesPanel";
 import { HrmPayrollPanel } from "./HrmPayrollPanel";
 
+type HrmTab = "overview" | "employees" | "payroll";
+
 export function HrmAdminView() {
   const { token } = useAuth();
   const { t } = useLocale();
@@ -21,6 +35,7 @@ export function HrmAdminView() {
   const canWrite = dashboard.actor.permissions.includes(PERMISSIONS.HRM_WRITE);
 
   const defaultBranchId = dashboard.actor.branch_scope_id || dashboard.branches[0]?.id || "";
+  const [activeTab, setActiveTab] = useState<HrmTab>("overview");
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [empTotal, setEmpTotal] = useState(0);
   const [empPage, setEmpPage] = useState(1);
@@ -77,39 +92,51 @@ export function HrmAdminView() {
 
   if (!isUnlocked) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
-        <Lock className="mx-auto h-8 w-8 text-amber-700" />
-        <h1 className="mt-3 text-lg font-bold text-amber-950">{t.hrmTitle}</h1>
-        <p className="mx-auto mt-2 max-w-xl text-xs text-amber-900">{t.hrmUpgradeRequired}</p>
-        <Link
-          to={APP_ROUTES.ADMIN_BILLING}
-          className="mt-4 inline-block rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
-        >
-          {t.billingUpgradeBtn}
-        </Link>
-      </div>
+      <Paper withBorder p="xl" radius="lg">
+        <Stack align="center" gap="sm" ta="center">
+          <ThemeIcon size={48} radius="xl" variant="light" color="yellow">
+            <Lock className="h-6 w-6" aria-hidden="true" />
+          </ThemeIcon>
+          <Title order={1} size="h3">
+            {t.hrmTitle}
+          </Title>
+          <Text size="xs" c="dimmed" maw={520}>
+            {t.hrmUpgradeRequired}
+          </Text>
+          <Button component={Link} to={APP_ROUTES.ADMIN_BILLING} size="xs" mt="xs">
+            {t.billingUpgradeBtn}
+          </Button>
+        </Stack>
+      </Paper>
     );
   }
 
   if (!canRead) {
     return (
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.hrmTitle}</h1>
-          <p className="text-xs text-stone-500">{t.hrmSubtitle}</p>
-        </div>
-        <div
+      <Stack gap="md">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.hrmTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.hrmSubtitle}
+          </Text>
+        </Stack>
+        <Alert
           data-testid="hrm-permission-denied"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950"
+          color="yellow"
+          variant="light"
+          icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <p>
+          <Text size="xs">
             {t.permissionRequiredPrefix}{" "}
-            <span className="font-mono font-semibold">{PERMISSIONS.HRM_READ}</span>{" "}
+            <Text span ff="monospace" fw={600}>
+              {PERMISSIONS.HRM_READ}
+            </Text>{" "}
             {t.hrmPermissionRequiredSuffix}
-          </p>
-        </div>
-      </div>
+          </Text>
+        </Alert>
+      </Stack>
     );
   }
 
@@ -186,65 +213,122 @@ export function HrmAdminView() {
     }
   }
 
+  const employeesPanel = (
+    <HrmEmployeesPanel
+      employees={employees}
+      total={empTotal}
+      page={empPage}
+      pageSize={empPageSize}
+      canWrite={canWrite}
+      busyId={busyId}
+      onPageChange={setEmpPage}
+      onPageSizeChange={(nextSize) => {
+        setEmpPageSize(nextSize);
+        setEmpPage(1);
+      }}
+      onRequestDelete={(emp) => setDeleteTarget(emp)}
+    />
+  );
+
+  const payrollPanel = (
+    <HrmPayrollPanel
+      branches={dashboard.branches}
+      payrollRuns={payrollRuns}
+      total={runTotal}
+      page={runPage}
+      pageSize={runPageSize}
+      canWrite={canWrite}
+      payMonth={payMonth}
+      payrollBranchId={payrollBranchId}
+      payrollBusy={payrollBusy}
+      payrollNotice={payrollNotice}
+      onPayMonthChange={setPayMonth}
+      onPayrollBranchIdChange={setPayrollBranchId}
+      onPageChange={setRunPage}
+      onPageSizeChange={(nextSize) => {
+        setRunPageSize(nextSize);
+        setRunPage(1);
+      }}
+      onRunPayroll={requestRunPayroll}
+    />
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.hrmTitle}</h1>
-          <p className="text-xs text-stone-500">{t.hrmSubtitle}</p>
-        </div>
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.hrmTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.hrmSubtitle}
+          </Text>
+        </Stack>
         {canWrite && (
-          <Link
+          <Button
+            component={Link}
             to={CRUD_ROUTES.ADMIN_HRM_NEW}
             data-testid="new-employee-link"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            size="xs"
+            leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <Plus className="h-3.5 w-3.5" /> {t.newEmployeeBtn}
-          </Link>
+            {t.newEmployeeBtn}
+          </Button>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
+        <Alert color="red" variant="light">
+          <Text size="xs">{error}</Text>
+        </Alert>
       )}
 
-      <HrmEmployeesPanel
-        employees={employees}
-        total={empTotal}
-        page={empPage}
-        pageSize={empPageSize}
-        canWrite={canWrite}
-        busyId={busyId}
-        onPageChange={setEmpPage}
-        onPageSizeChange={(nextSize) => {
-          setEmpPageSize(nextSize);
-          setEmpPage(1);
+      <Tabs
+        value={activeTab}
+        onChange={(val) => {
+          if (val) setActiveTab(val as HrmTab);
         }}
-        onRequestDelete={(emp) => setDeleteTarget(emp)}
-      />
+        keepMounted={false}
+      >
+        <Tabs.List aria-label={t.hrmTitle}>
+          <Tabs.Tab value="overview">{t.sidebarHrm}</Tabs.Tab>
+          <Tabs.Tab
+            value="employees"
+            rightSection={
+              <Badge size="xs" variant="light">
+                {empTotal}
+              </Badge>
+            }
+          >
+            {t.colEmployee}
+          </Tabs.Tab>
+          <Tabs.Tab
+            value="payroll"
+            rightSection={
+              <Badge size="xs" variant="light">
+                {runTotal}
+              </Badge>
+            }
+          >
+            {t.payrollTitle}
+          </Tabs.Tab>
+        </Tabs.List>
 
-      <HrmPayrollPanel
-        branches={dashboard.branches}
-        payrollRuns={payrollRuns}
-        total={runTotal}
-        page={runPage}
-        pageSize={runPageSize}
-        canWrite={canWrite}
-        payMonth={payMonth}
-        payrollBranchId={payrollBranchId}
-        payrollBusy={payrollBusy}
-        payrollNotice={payrollNotice}
-        onPayMonthChange={setPayMonth}
-        onPayrollBranchIdChange={setPayrollBranchId}
-        onPageChange={setRunPage}
-        onPageSizeChange={(nextSize) => {
-          setRunPageSize(nextSize);
-          setRunPage(1);
-        }}
-        onRunPayroll={requestRunPayroll}
-      />
+        <Tabs.Panel value="overview" pt="md">
+          <Stack gap="xl">
+            {employeesPanel}
+            {payrollPanel}
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="employees" pt="md">
+          {employeesPanel}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="payroll" pt="md">
+          {payrollPanel}
+        </Tabs.Panel>
+      </Tabs>
 
       <ConfirmDangerModal
         open={deleteTarget !== null}
@@ -271,6 +355,6 @@ export function HrmAdminView() {
         onConfirm={confirmRunPayroll}
         onCancel={() => setPayrollConfirmOpen(false)}
       />
-    </div>
+    </Stack>
   );
 }

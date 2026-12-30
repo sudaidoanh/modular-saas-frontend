@@ -1,20 +1,11 @@
+import { Button, Group, NativeSelect, Paper, Stack, Table, Text } from "@mantine/core";
 import { Send } from "lucide-react";
 import { OUTBOX_STATUSES, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { OutboxEvent, OutboxQueueMetrics } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge, formatLocalizedDateTime, translateEnum } from "~/core/ui/StatusBadge";
 import { OutboxQueueTelemetryCard } from "./OutboxQueueTelemetryCard";
-
-function formatTimestamp(iso: string): string {
-  return iso.replace("T", " ").slice(0, 19);
-}
-
-function outboxStatusBadgeClass(status: string): string {
-  if (status === "sent") return "bg-emerald-50 text-emerald-800";
-  if (status === "pending") return "bg-amber-50 text-amber-800";
-  if (status === "dead_lettered") return "bg-red-50 text-red-700";
-  return "bg-stone-100 text-stone-700";
-}
 
 interface OutboxEventsPanelProps {
   outboxEvents: OutboxEvent[];
@@ -47,96 +38,108 @@ export function OutboxEventsPanel({
   onPageChange,
   onPageSizeChange,
 }: OutboxEventsPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   return (
-    <div className="space-y-4">
+    <Stack gap="md">
       <OutboxQueueTelemetryCard
         metrics={queueMetrics}
         dispatchBusy={dispatchBusy}
         onDispatchQueue={onDispatchQueue ?? (() => {})}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <select
+
+      <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+        <NativeSelect
           data-testid="outbox-status-filter"
           aria-label={t.allStatuses}
           value={outboxStatusFilter}
-          onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
-        >
-          <option value="">{t.allStatuses}</option>
-          {OUTBOX_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <button
+          onChange={(e) => onStatusFilterChange(e.currentTarget.value)}
+          size="xs"
+          data={[
+            { value: "", label: t.allStatuses },
+            ...OUTBOX_STATUSES.map((s) => ({ value: s, label: translateEnum(s, t) })),
+          ]}
+        />
+        <Button
           type="button"
           data-testid="outbox-relay-btn"
+          color="teal"
+          size="xs"
+          loading={relayBusy}
           disabled={relayBusy}
+          leftSection={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+          style={{ whiteSpace: "nowrap" }}
           onClick={onRelayOutbox}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
         >
-          <Send className="h-3.5 w-3.5" />
           {t.auditRelayBtn}
-        </button>
-      </div>
+        </Button>
+      </Group>
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="px-4 py-3 font-medium">{t.outboxColCreated}</th>
-              <th className="px-4 py-3 font-medium">{t.outboxColEventType}</th>
-              <th className="px-4 py-3 font-medium">{t.outboxColAggregate}</th>
-              <th className="px-4 py-3 font-medium">{t.outboxColStatus}</th>
-              <th className="px-4 py-3 font-medium">{t.outboxColAttempts}</th>
-              <th className="px-4 py-3 font-medium">{t.outboxColLastError}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {outboxEvents.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  {t.auditNoOutbox}
-                </td>
-              </tr>
-            ) : (
-              outboxEvents.map((ev) => (
-                <tr key={ev.id}>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-stone-600">
-                    {formatTimestamp(ev.created_at)}
-                  </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-stone-900">
-                    {ev.event_type}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px]">
-                    <div className="font-medium text-stone-800">{ev.aggregate_type}</div>
-                    <div className="text-stone-500">{ev.aggregate_id}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      data-testid={`outbox-status-${ev.id}`}
-                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${outboxStatusBadgeClass(
-                        ev.status
-                      )}`}
-                    >
-                      {ev.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-stone-700">
-                    {ev.attempts} / {ev.max_attempts}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-red-700">
-                    {ev.last_error || "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={840}>
+          <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTimestamp}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColEventType}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColAggregate}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColAttempts}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColLastError}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {outboxEvents.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={6} py="xl">
+                    <Text size="xs" c="dimmed" ta="center">
+                      {t.auditNoOutbox}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                outboxEvents.map((ev) => (
+                  <Table.Tr key={ev.id}>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <Text ff="monospace" size="11px" c="dimmed">
+                        {formatLocalizedDateTime(ev.created_at, locale)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <Text ff="monospace" fw={600} size="xs">
+                        {ev.event_type}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text ff="monospace" size="11px" fw={500}>
+                        {ev.aggregate_type}
+                      </Text>
+                      <Text ff="monospace" size="11px" c="dimmed">
+                        {ev.aggregate_id}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <span data-testid={`outbox-status-${ev.id}`}>
+                        <StatusBadge value={ev.status} size="xs" />
+                      </span>
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <Text ff="monospace" size="xs">
+                        {ev.attempts} / {ev.max_attempts}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text ff="monospace" size="11px" c={ev.last_error ? "red" : "dimmed"}>
+                        {ev.last_error || "—"}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ))
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={outboxPage}
@@ -147,6 +150,6 @@ export function OutboxEventsPanel({
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
       />
-    </div>
+    </Stack>
   );
 }

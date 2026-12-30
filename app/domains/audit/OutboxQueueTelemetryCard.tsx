@@ -1,6 +1,18 @@
+import {
+  Badge,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { Activity, Layers, Zap } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { OutboxQueueMetrics } from "~/core/schemas";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 export interface OutboxQueueTelemetryCardProps {
   metrics: OutboxQueueMetrics | null;
@@ -8,159 +20,184 @@ export interface OutboxQueueTelemetryCardProps {
   onDispatchQueue: () => void;
 }
 
-function formatTs(iso: string): string {
-  return iso.replace("T", " ").slice(0, 19);
-}
-
 export function OutboxQueueTelemetryCard({
   metrics,
   dispatchBusy,
   onDispatchQueue,
 }: OutboxQueueTelemetryCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   if (!metrics) return null;
 
   return (
-    <section
-      data-testid="outbox-queue-telemetry"
-      className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-            <Layers className="h-4 w-4 text-teal-700" />
-            {t.outboxQueueTitle}
-          </h2>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
-              metrics.auto_dispatch_enabled && metrics.running
-                ? "bg-emerald-50 text-emerald-800"
-                : "bg-amber-50 text-amber-800"
-            }`}
+    <Paper withBorder radius="md" p="md" component="section" data-testid="outbox-queue-telemetry">
+      <Stack gap="md">
+        <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+          <Group gap="xs" wrap="wrap">
+            <Layers className="h-4 w-4 text-teal-600" aria-hidden="true" />
+            <Title order={2} size="sm">
+              {t.outboxQueueTitle}
+            </Title>
+            <Badge
+              variant="light"
+              color={metrics.auto_dispatch_enabled && metrics.running ? "teal" : "yellow"}
+              size="xs"
+              radius="sm"
+              leftSection={<Activity className="h-3 w-3" aria-hidden="true" />}
+            >
+              {metrics.auto_dispatch_enabled
+                ? t.outboxQueueAutoDispatchOn
+                : t.outboxQueueAutoDispatchOff}
+            </Badge>
+          </Group>
+
+          <Button
+            type="button"
+            data-testid="outbox-dispatch-btn"
+            size="xs"
+            loading={dispatchBusy}
+            disabled={dispatchBusy}
+            leftSection={<Zap className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={onDispatchQueue}
           >
-            <Activity className="h-3 w-3" />
-            {metrics.auto_dispatch_enabled
-              ? t.outboxQueueAutoDispatchOn
-              : t.outboxQueueAutoDispatchOff}
-          </span>
-        </div>
+            {t.outboxQueueDispatchBtn}
+          </Button>
+        </Group>
 
-        <button
-          type="button"
-          data-testid="outbox-dispatch-btn"
-          disabled={dispatchBusy}
-          onClick={onDispatchQueue}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-        >
-          <Zap className="h-3.5 w-3.5" />
-          {t.outboxQueueDispatchBtn}
-        </button>
-      </div>
+        <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="xs">
+          <Paper withBorder radius="sm" px="sm" py="xs">
+            <Text size="11px" c="dimmed">
+              {t.outboxQueueActiveQueues}
+            </Text>
+            <Text ff="monospace" size="sm" fw={700} mt={2}>
+              {metrics.active_queues} / {metrics.max_queues}
+            </Text>
+          </Paper>
+          <Paper withBorder radius="sm" px="sm" py="xs">
+            <Text size="11px" c="dimmed">
+              {t.outboxQueueDepth}
+            </Text>
+            <Text ff="monospace" size="sm" fw={700} c="yellow" mt={2}>
+              {metrics.total_depth}
+            </Text>
+          </Paper>
+          <Paper withBorder radius="sm" px="sm" py="xs">
+            <Text size="11px" c="dimmed">
+              {t.outboxQueueRelayed}
+            </Text>
+            <Text ff="monospace" size="sm" fw={700} c="teal" mt={2}>
+              {metrics.total_relayed}
+            </Text>
+          </Paper>
+          <Paper withBorder radius="sm" px="sm" py="xs">
+            <Text size="11px" c="dimmed">
+              {t.outboxQueueScaling}
+            </Text>
+            <Text ff="monospace" size="sm" fw={700} c="teal" mt={2}>
+              +{metrics.scale_up_count} / -{metrics.scale_down_count}
+            </Text>
+          </Paper>
+          <Paper withBorder radius="sm" px="sm" py="xs">
+            <Text size="11px" c="dimmed">
+              {t.outboxQueueAvgLatency}
+            </Text>
+            <Text ff="monospace" size="sm" fw={700} mt={2}>
+              {metrics.avg_latency_ms.toFixed(1)} ms
+            </Text>
+          </Paper>
+        </SimpleGrid>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-          <p className="text-[11px] text-stone-500">{t.outboxQueueActiveQueues}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
-            {metrics.active_queues} / {metrics.max_queues}
-          </p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-          <p className="text-[11px] text-stone-500">{t.outboxQueueDepth}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-amber-700">{metrics.total_depth}</p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-          <p className="text-[11px] text-stone-500">{t.outboxQueueRelayed}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
-            {metrics.total_relayed}
-          </p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-          <p className="text-[11px] text-stone-500">{t.outboxQueueScaling}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-teal-800">
-            +{metrics.scale_up_count} / -{metrics.scale_down_count}
-          </p>
-        </div>
-        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
-          <p className="text-[11px] text-stone-500">{t.outboxQueueAvgLatency}</p>
-          <p className="mt-0.5 font-mono text-sm font-bold text-stone-900">
-            {metrics.avg_latency_ms.toFixed(1)} ms
-          </p>
-        </div>
-      </div>
-
-      {metrics.queues.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-stone-500">{t.outboxQueuePartitionsHeading}</p>
-          <div className="flex flex-wrap gap-2">
-            {metrics.queues.map((q) => (
-              <div
-                key={q.queue_id}
-                data-testid={`outbox-partition-${q.queue_id}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-mono text-[11px]"
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${q.busy ? "bg-emerald-500" : "bg-stone-300"}`}
-                />
-                <span className="font-semibold text-stone-900">{q.queue_id}</span>
-                <span className="text-stone-500">
-                  {t.outboxQueuePartitionDepth}:{" "}
-                  <strong className="text-stone-800">{q.depth}</strong>
-                </span>
-                <span className="text-stone-500">
-                  {t.outboxQueuePartitionProcessed}:{" "}
-                  <strong className="text-stone-800">{q.processed}</strong>
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] ${
-                    q.busy ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"
-                  }`}
+        {metrics.queues.length > 0 && (
+          <Stack gap={6}>
+            <Text size="11px" fw={500} c="dimmed">
+              {t.outboxQueuePartitionsHeading}
+            </Text>
+            <Group gap="xs" wrap="wrap">
+              {metrics.queues.map((q) => (
+                <Paper
+                  key={q.queue_id}
+                  withBorder
+                  radius="sm"
+                  px="xs"
+                  py={6}
+                  data-testid={`outbox-partition-${q.queue_id}`}
                 >
-                  {q.busy ? t.outboxQueuePartitionBusy : t.outboxQueuePartitionIdle}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                  <Group gap={6} wrap="nowrap">
+                    <span
+                      className={`h-2 w-2 rounded-full ${q.busy ? "bg-teal-500" : "bg-gray-400"}`}
+                      aria-hidden="true"
+                    />
+                    <Text ff="monospace" size="11px" fw={600}>
+                      {q.queue_id}
+                    </Text>
+                    <Text ff="monospace" size="11px" c="dimmed">
+                      {t.outboxQueuePartitionDepth}: <strong>{q.depth}</strong>
+                    </Text>
+                    <Text ff="monospace" size="11px" c="dimmed">
+                      {t.outboxQueuePartitionProcessed}: <strong>{q.processed}</strong>
+                    </Text>
+                    <Badge variant="light" color={q.busy ? "teal" : "gray"} size="xs" radius="sm">
+                      {q.busy ? t.outboxQueuePartitionBusy : t.outboxQueuePartitionIdle}
+                    </Badge>
+                  </Group>
+                </Paper>
+              ))}
+            </Group>
+          </Stack>
+        )}
 
-      {metrics.recent_scale_events.length > 0 && (
-        <div className="space-y-1.5 border-t border-stone-100 pt-3">
-          <p className="text-[11px] font-medium text-stone-500">
-            {t.outboxQueueScaleEventsHeading}
-          </p>
-          <ul className="space-y-1 text-xs">
-            {metrics.recent_scale_events.slice(0, 5).map((ev, idx) => (
-              <li
-                key={`${ev.timestamp}-${ev.action}-${idx}`}
-                data-testid={`outbox-scale-event-${idx}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-stone-50 px-2.5 py-1.5 font-mono text-[11px]"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      ev.action === "scale_up"
-                        ? "bg-teal-50 text-teal-800"
-                        : "bg-stone-200 text-stone-700"
-                    }`}
+        {metrics.recent_scale_events.length > 0 && (
+          <>
+            <Divider />
+            <Stack gap={6}>
+              <Text size="11px" fw={500} c="dimmed">
+                {t.outboxQueueScaleEventsHeading}
+              </Text>
+              <Stack gap={6} component="ul" p={0} m={0} style={{ listStyle: "none" }}>
+                {metrics.recent_scale_events.slice(0, 5).map((ev, idx) => (
+                  <Paper
+                    key={`${ev.timestamp}-${ev.action}-${idx}`}
+                    withBorder
+                    radius="sm"
+                    px="xs"
+                    py={6}
+                    component="li"
+                    data-testid={`outbox-scale-event-${idx}`}
                   >
-                    {ev.action === "scale_up"
-                      ? t.outboxQueueScaleUpLabel
-                      : ev.action === "scale_down"
-                        ? t.outboxQueueScaleDownLabel
-                        : ev.action}
-                  </span>
-                  <span className="text-stone-800">queues={ev.active_queues}</span>
-                  <span className="text-stone-600">{ev.reason}</span>
-                  <span className="text-stone-500">
-                    depth={ev.depth} ({ev.avg_latency_ms.toFixed(1)} ms)
-                  </span>
-                </div>
-                <span className="text-[10px] text-stone-400">{formatTs(ev.timestamp)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+                    <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+                      <Group gap="xs" wrap="wrap">
+                        <Badge
+                          variant="light"
+                          color={ev.action === "scale_up" ? "teal" : "gray"}
+                          size="xs"
+                          radius="sm"
+                        >
+                          {ev.action === "scale_up"
+                            ? t.outboxQueueScaleUpLabel
+                            : ev.action === "scale_down"
+                              ? t.outboxQueueScaleDownLabel
+                              : ev.action}
+                        </Badge>
+                        <Text ff="monospace" size="11px">
+                          queues={ev.active_queues}
+                        </Text>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          {ev.reason}
+                        </Text>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          depth={ev.depth} ({ev.avg_latency_ms.toFixed(1)} ms)
+                        </Text>
+                      </Group>
+                      <Text ff="monospace" size="10px" c="dimmed">
+                        {formatLocalizedDateTime(ev.timestamp, locale)}
+                      </Text>
+                    </Group>
+                  </Paper>
+                ))}
+              </Stack>
+            </Stack>
+          </>
+        )}
+      </Stack>
+    </Paper>
   );
 }

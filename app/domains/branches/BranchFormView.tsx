@@ -1,5 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Center,
+  Container,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { branchesApi, generateIdempotencyKey, isConflictError } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -117,209 +133,191 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            to={APP_ROUTES.ADMIN_BRANCHES}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-stone-900">
-            {mode === "create" ? t.createBranchTitle : t.editBranchTitle}
-          </h1>
-        </div>
-        {mode === "edit" && (
-          <div className="flex items-center gap-2">
-            {code && (
-              <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-xs font-semibold text-stone-700">
-                {code}
-              </span>
-            )}
-            <span
-              data-testid="branch-form-version"
-              className="rounded-lg bg-teal-50 px-3 py-1 font-mono text-xs font-semibold text-teal-800"
-            >
-              {t.versionLockLabel}: v{versionLock}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {staleConflict && <StaleVersionBanner onReload={loadRecord} reloading={loading} />}
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
-      ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          {mode === "create" && (
+    <Container size="sm" px={0}>
+      <Stack gap="lg">
+        <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+          <Stack gap={6}>
             <div>
-              <label
-                htmlFor="branch-code"
-                className="mb-1 block text-xs font-medium text-stone-700"
+              <Button
+                component={Link}
+                to={APP_ROUTES.ADMIN_BRANCHES}
+                variant="subtle"
+                color="gray"
+                size="compact-xs"
+                leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                Branch Code
-              </label>
-              <input
-                id="branch-code"
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="DN-03"
-                required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
-              />
+                {t.backToList}
+              </Button>
             </div>
+            <Title order={1} size="h2">
+              {mode === "create" ? t.createBranchTitle : t.editBranchTitle}
+            </Title>
+          </Stack>
+
+          {mode === "edit" && (
+            <Group gap="xs">
+              {code && (
+                <Badge variant="light" color="gray" ff="monospace" size="sm">
+                  {code}
+                </Badge>
+              )}
+              <Badge
+                data-testid="branch-form-version"
+                variant="light"
+                color="teal"
+                ff="monospace"
+                size="sm"
+              >
+                {t.versionLockLabel}: v{versionLock}
+              </Badge>
+            </Group>
           )}
+        </Group>
 
-          <div>
-            <label htmlFor="branch-name" className="mb-1 block text-xs font-medium text-stone-700">
-              Branch Name
-            </label>
-            <input
-              id="branch-name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                resetCreateKey();
-              }}
-              placeholder="Da Nang Flagship"
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-            />
-          </div>
+        {staleConflict && <StaleVersionBanner onReload={loadRecord} reloading={loading} />}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="branch-city"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                {t.cityLabel}
-              </label>
-              <input
-                id="branch-city"
-                value={city}
-                onChange={(e) => {
-                  setCity(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Da Nang"
-                required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
+        {error && (
+          <Alert color="red" variant="light" radius="md">
+            {error}
+          </Alert>
+        )}
 
-            <div>
-              <label
-                htmlFor="branch-manager"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Branch Manager Name
-              </label>
-              <input
-                id="branch-manager"
-                value={managerName}
-                onChange={(e) => {
-                  setManagerName(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Linh Pham"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
-          </div>
+        {loading ? (
+          <Paper withBorder radius="md" p="xl">
+            <Center>
+              <Text size="xs" c="dimmed">
+                {t.loadingRecord}
+              </Text>
+            </Center>
+          </Paper>
+        ) : (
+          <Paper withBorder radius="md" p="lg">
+            <form onSubmit={handleSubmit}>
+              <Stack gap="md">
+                {mode === "create" && (
+                  <TextInput
+                    id="branch-code"
+                    label={t.fieldBranchCode}
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.currentTarget.value);
+                      resetCreateKey();
+                    }}
+                    placeholder="DN-03"
+                    required
+                    withAsterisk={false}
+                    styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+                  />
+                )}
 
-          <div>
-            <label
-              htmlFor="branch-address"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              Street Address
-            </label>
-            <input
-              id="branch-address"
-              value={address}
-              onChange={(e) => {
-                setAddress(e.target.value);
-                resetCreateKey();
-              }}
-              placeholder="88 Bach Dang"
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-            />
-          </div>
+                <TextInput
+                  id="branch-name"
+                  label={t.fieldBranchName}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.currentTarget.value);
+                    resetCreateKey();
+                  }}
+                  placeholder="Da Nang Flagship"
+                  required
+                  withAsterisk={false}
+                />
 
-          <div>
-            <label
-              htmlFor="branch-description"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              {t.branchDescriptionLabel}
-            </label>
-            <textarea
-              id="branch-description"
-              rows={3}
-              value={description}
-              onChange={(e) => {
-                setDescription(e.target.value);
-                resetCreateKey();
-              }}
-              placeholder="Branch overview and storefront notes"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-            />
-          </div>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                  <TextInput
+                    id="branch-city"
+                    label={t.cityLabel}
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.currentTarget.value);
+                      resetCreateKey();
+                    }}
+                    placeholder="Da Nang"
+                    required
+                    withAsterisk={false}
+                  />
 
-          <LocalizedFieldsInput
-            value={translations}
-            onChange={(next) => {
-              setTranslations(next);
-              resetCreateKey();
-            }}
-            fields={[
-              { key: "name", label: "Branch Name", placeholder: name },
-              {
-                key: "description",
-                label: t.branchDescriptionLabel,
-                multiline: true,
-                placeholder: description,
-              },
-              { key: "address", label: "Street Address", placeholder: address },
-            ]}
-          />
+                  <TextInput
+                    id="branch-manager"
+                    label={t.fieldBranchManager}
+                    value={managerName}
+                    onChange={(e) => {
+                      setManagerName(e.currentTarget.value);
+                      resetCreateKey();
+                    }}
+                    placeholder="Linh Pham"
+                  />
+                </SimpleGrid>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
-              to={APP_ROUTES.ADMIN_BRANCHES}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-branch-form"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : mode === "create" ? t.addBranch : t.actionSave}
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
+                <TextInput
+                  id="branch-address"
+                  label={t.fieldStreetAddress}
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.currentTarget.value);
+                    resetCreateKey();
+                  }}
+                  placeholder="88 Bach Dang"
+                  required
+                  withAsterisk={false}
+                />
+
+                <Textarea
+                  id="branch-description"
+                  label={t.branchDescriptionLabel}
+                  rows={3}
+                  value={description}
+                  onChange={(e) => {
+                    setDescription(e.currentTarget.value);
+                    resetCreateKey();
+                  }}
+                  placeholder={t.fieldBranchOverviewPlaceholder}
+                />
+
+                <LocalizedFieldsInput
+                  value={translations}
+                  onChange={(next) => {
+                    setTranslations(next);
+                    resetCreateKey();
+                  }}
+                  fields={[
+                    { key: "name", label: t.fieldBranchName, placeholder: name },
+                    {
+                      key: "description",
+                      label: t.branchDescriptionLabel,
+                      multiline: true,
+                      placeholder: description,
+                    },
+                    { key: "address", label: t.fieldStreetAddress, placeholder: address },
+                  ]}
+                />
+
+                <Divider />
+
+                <Group justify="flex-end" gap="xs">
+                  <Button
+                    component={Link}
+                    to={APP_ROUTES.ADMIN_BRANCHES}
+                    variant="default"
+                    size="xs"
+                  >
+                    {t.actionCancel}
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={saving}
+                    disabled={saving}
+                    data-testid="submit-branch-form"
+                    size="xs"
+                  >
+                    {saving ? t.saving : mode === "create" ? t.addBranch : t.actionSave}
+                  </Button>
+                </Group>
+              </Stack>
+            </form>
+          </Paper>
+        )}
+      </Stack>
+    </Container>
   );
 }

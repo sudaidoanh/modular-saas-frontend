@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import { Alert, Badge, Button, Code, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { ArrowLeft, Pencil, SearchCheck, Trash2 } from "lucide-react";
 import { lookupApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -8,6 +9,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { LookupAdminRecord } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -60,118 +62,136 @@ export function LookupRecordDetailView() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
+    <Stack gap="lg" maw={768} mx="auto">
+      <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+        <Button
+          component={Link}
           to={APP_ROUTES.ADMIN_LOOKUP}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+          variant="subtle"
+          color="gray"
+          size="xs"
+          leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-        </Link>
+          {t.backToList}
+        </Button>
 
         {record && canManage && (
-          <div className="flex items-center gap-2">
-            <Link
+          <Group gap="xs" wrap="nowrap">
+            <Button
+              component={Link}
               to={adminLookupEditPath(record.id)}
               data-testid="detail-edit-lookup"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+              variant="default"
+              size="xs"
+              leftSection={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Pencil className="h-3.5 w-3.5" /> {t.editRecord}
-            </Link>
-            <button
+              {t.editRecord}
+            </Button>
+            <Button
               type="button"
               data-testid="detail-delete-lookup"
+              variant="light"
+              color="red"
+              size="xs"
+              leftSection={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
             >
-              <Trash2 className="h-3.5 w-3.5" /> {t.actionDelete}
-            </button>
-          </div>
+              {t.actionDelete}
+            </Button>
+          </Group>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder radius="md" p="xl">
+          <Text size="xs" c="dimmed" ta="center">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : !record ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.recordNotFound}
-        </div>
+        <Paper withBorder radius="md" p="xl">
+          <Text size="xs" c="dimmed" ta="center">
+            {t.recordNotFound}
+          </Text>
+        </Paper>
       ) : (
-        <div className="space-y-5 rounded-xl border border-stone-200 bg-white p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs font-bold text-teal-800">
-              {record.record_code}
-            </span>
-            <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs text-stone-700">
-              {record.category}
-            </span>
-            <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-700">
-              {record.status_badge}
-            </span>
-            <span
-              data-testid="lookup-detail-version"
-              className="rounded bg-teal-50 px-2 py-0.5 font-mono text-xs text-teal-800"
-            >
-              {t.versionLockLabel}: v{record.version_lock}
-            </span>
-          </div>
+        <Paper withBorder radius="md" p="lg">
+          <Stack gap="md">
+            <Group gap="xs" wrap="wrap">
+              <Badge variant="light" color="teal" radius="sm" ff="monospace">
+                {record.record_code}
+              </Badge>
+              <Badge variant="light" color="gray" radius="sm" ff="monospace">
+                {record.category}
+              </Badge>
+              <StatusBadge value={record.status_badge} size="sm" />
+              <Badge
+                data-testid="lookup-detail-version"
+                variant="light"
+                color="teal"
+                radius="sm"
+                ff="monospace"
+              >
+                {t.versionLockLabel}: v{record.version_lock}
+              </Badge>
+            </Group>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
-              <SearchCheck className="h-6 w-6 text-teal-700" />
-              {record.translations?.[locale]?.subject_name?.trim() || record.subject_name}
-            </h1>
-            <span className="rounded-lg bg-stone-100 px-3 py-1 font-mono text-sm font-bold text-stone-900">
-              {formatMoney(record.query_fee_cents)}
-            </span>
-          </div>
+            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+              <Group gap="xs" wrap="nowrap">
+                <SearchCheck className="h-6 w-6 shrink-0 text-teal-600" aria-hidden="true" />
+                <Title order={1} size="h2">
+                  {record.translations?.[locale]?.subject_name?.trim() || record.subject_name}
+                </Title>
+              </Group>
+              <Badge size="lg" variant="default" radius="md" ff="monospace">
+                {formatMoney(record.query_fee_cents)}
+              </Badge>
+            </Group>
 
-          <p className="text-sm leading-relaxed text-stone-700">
-            {record.translations?.[locale]?.summary?.trim() || record.summary}
-          </p>
+            <Text size="sm" lh={1.6}>
+              {record.translations?.[locale]?.summary?.trim() || record.summary}
+            </Text>
 
-          {(record.translations?.[locale]?.description?.trim() || record.description) && (
-            <div className="rounded-xl border border-stone-100 bg-stone-50 p-4">
-              <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-                {t.lookupDescriptionLabel}
-              </h2>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-                {record.translations?.[locale]?.description?.trim() || record.description}
-              </p>
-            </div>
-          )}
+            {(record.translations?.[locale]?.description?.trim() || record.description) && (
+              <Paper withBorder radius="md" p="md">
+                <Text size="11px" fw={600} tt="uppercase" c="dimmed" mb={4}>
+                  {t.lookupDescriptionLabel}
+                </Text>
+                <Text size="sm" lh={1.6} style={{ whiteSpace: "pre-wrap" }}>
+                  {record.translations?.[locale]?.description?.trim() || record.description}
+                </Text>
+              </Paper>
+            )}
 
-          <div>
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Details JSON
-            </h2>
-            <pre
-              data-testid="lookup-detail-json"
-              className="overflow-x-auto rounded-xl border border-stone-100 bg-stone-50 p-4 font-mono text-xs text-stone-800"
-            >
-              {JSON.stringify(record.details, null, 2)}
-            </pre>
-          </div>
+            <Stack gap={6}>
+              <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                {t.colDetailsJson}
+              </Text>
+              <Code block data-testid="lookup-detail-json" fz="xs">
+                {JSON.stringify(record.details, null, 2)}
+              </Code>
+            </Stack>
 
-          <TranslationsPreviewCard
-            translations={record.translations}
-            fields={[
-              { key: "subject_name", label: "Subject Name" },
-              { key: "summary", label: "Summary" },
-              { key: "description", label: t.lookupDescriptionLabel },
-            ]}
-          />
+            <TranslationsPreviewCard
+              translations={record.translations}
+              fields={[
+                { key: "subject_name", label: t.fieldSubjectName },
+                { key: "summary", label: t.colSummary },
+                { key: "description", label: t.lookupDescriptionLabel },
+              ]}
+            />
 
-          <p className="font-mono text-[11px] text-stone-500">Created At: {record.created_at}</p>
-        </div>
+            <Text ff="monospace" size="11px" c="dimmed">
+              {t.colCreatedAt}: {formatLocalizedDateTime(record.created_at, locale)}
+            </Text>
+          </Stack>
+        </Paper>
       )}
 
       <ConfirmDangerModal
@@ -186,6 +206,6 @@ export function LookupRecordDetailView() {
         onConfirm={confirmDelete}
         onCancel={() => setConfirmOpen(false)}
       />
-    </div>
+    </Stack>
   );
 }

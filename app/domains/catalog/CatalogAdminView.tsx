@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router";
+import { Alert, Button, Group, Stack, Title } from "@mantine/core";
 import { Plus } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -93,40 +94,44 @@ export function CatalogAdminView() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.catalogTitle}</h1>
-          <p className="font-mono text-xs text-stone-500">{dashboard.company.schema_name}</p>
-        </div>
+    <Stack gap="lg">
+      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+        <Title order={1} size="h3">
+          {t.catalogTitle}
+        </Title>
 
         {canWrite && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
+          <Group gap="xs" wrap="wrap">
+            <Button
+              component={Link}
               to={CRUD_ROUTES.ADMIN_CATALOG_CATEGORY_NEW}
               data-testid="new-category-link"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+              variant="default"
+              size="xs"
+              leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Plus className="h-3.5 w-3.5" /> {t.newCategoryBtn}
-            </Link>
-            <Link
+              {t.newCategoryBtn}
+            </Button>
+            <Button
+              component={Link}
               to={CRUD_ROUTES.ADMIN_CATALOG_NEW}
               data-testid="new-product-link"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+              size="xs"
+              leftSection={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              <Plus className="h-3.5 w-3.5" /> {t.newProductBtn}
-            </Link>
-          </div>
+              {t.newProductBtn}
+            </Button>
+          </Group>
         )}
-      </div>
+      </Group>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="space-y-6">
+      <Stack gap="lg">
         <CatalogCategoriesPanel
           categories={categories}
           totalCategories={totalCategories}
@@ -165,7 +170,7 @@ export function CatalogAdminView() {
             setDeleteTarget({ kind: "product", id: product.id, label: product.name })
           }
         />
-      </div>
+      </Stack>
 
       <ConfirmDangerModal
         open={deleteTarget !== null}
@@ -176,6 +181,6 @@ export function CatalogAdminView() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </Stack>
   );
 }

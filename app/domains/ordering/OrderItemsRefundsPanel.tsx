@@ -1,105 +1,136 @@
+import { Badge, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { OrderDetail } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface OrderItemsRefundsPanelProps {
   order: OrderDetail;
 }
 
 export function OrderItemsRefundsPanel({ order }: OrderItemsRefundsPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-900">
-          {t.orderItemsHeading} ({order.items.length})
-        </h2>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-stone-200">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t.orderItemColSku}</th>
-                <th className="px-3 py-2 font-medium">{t.orderItemColProduct}</th>
-                <th className="px-3 py-2 font-medium">{t.orderItemColQty}</th>
-                <th className="px-3 py-2 font-medium">{t.orderItemColUnitPrice}</th>
-                <th className="px-3 py-2 text-right font-medium">{t.cartTotalLabel}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {order.items.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-stone-500">
-                    No line items recorded.
-                  </td>
-                </tr>
-              ) : (
-                order.items.map((item, idx) => (
-                  <tr key={item.id || `${item.sku}-${idx}`}>
-                    <td className="px-3 py-2.5 font-mono text-stone-600">{item.sku}</td>
-                    <td className="px-3 py-2.5 font-medium text-stone-900">{item.product_name}</td>
-                    <td className="px-3 py-2.5 font-mono text-stone-700">{item.quantity}</td>
-                    <td className="px-3 py-2.5 font-mono text-stone-700">
-                      {formatMoney(item.unit_price_cents, order.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-semibold text-stone-900">
-                      {formatMoney(item.unit_price_cents * item.quantity, order.currency)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <Stack gap="lg">
+      <Paper withBorder p="md" radius="md">
+        <Stack gap="sm">
+          <Title order={2} size="sm">
+            {t.orderItemsHeading} ({order.items.length})
+          </Title>
+          <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+            <Table.ScrollContainer minWidth={560}>
+              <Table striped highlightOnHover verticalSpacing="xs" fz="xs">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.orderItemColSku}</Table.Th>
+                    <Table.Th>{t.orderItemColProduct}</Table.Th>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.orderItemColQty}</Table.Th>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.orderItemColUnitPrice}</Table.Th>
+                    <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                      {t.cartTotalLabel}
+                    </Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {order.items.length === 0 ? (
+                    <Table.Tr>
+                      <Table.Td colSpan={5} ta="center" py="lg">
+                        <Text size="xs" c="dimmed">
+                          {t.recordNotFound}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  ) : (
+                    order.items.map((item, idx) => (
+                      <Table.Tr key={item.id || `${item.sku}-${idx}`}>
+                        <Table.Td ff="monospace" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                          {item.sku}
+                        </Table.Td>
+                        <Table.Td fw={500}>{item.product_name}</Table.Td>
+                        <Table.Td ff="monospace" style={{ whiteSpace: "nowrap" }}>
+                          {item.quantity}
+                        </Table.Td>
+                        <Table.Td ff="monospace" style={{ whiteSpace: "nowrap" }}>
+                          {formatMoney(item.unit_price_cents, order.currency)}
+                        </Table.Td>
+                        <Table.Td
+                          ta="right"
+                          ff="monospace"
+                          fw={600}
+                          style={{ whiteSpace: "nowrap" }}
+                        >
+                          {formatMoney(item.unit_price_cents * item.quantity, order.currency)}
+                        </Table.Td>
+                      </Table.Tr>
+                    ))
+                  )}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          </Paper>
+        </Stack>
+      </Paper>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-900">
-          {t.orderRefundHistoryHeading} ({order.refunds.length})
-        </h2>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-stone-200">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">Timestamp</th>
-                <th className="px-3 py-2 font-medium">{t.refundAmountLabel}</th>
-                <th className="px-3 py-2 font-medium">Fee Reversal</th>
-                <th className="px-3 py-2 font-medium">{t.refundReasonLabel}</th>
-                <th className="px-3 py-2 font-medium">Restocked</th>
-                <th className="px-3 py-2 font-medium">Actor</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {order.refunds.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-stone-500">
-                    {t.orderNoRefunds}
-                  </td>
-                </tr>
-              ) : (
-                order.refunds.map((ref) => (
-                  <tr key={ref.id} data-testid={`refund-history-${ref.id}`}>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-stone-500">
-                      {ref.created_at}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono font-semibold text-rose-700">
-                      {formatMoney(ref.amount_cents, order.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-teal-800">
-                      -{formatMoney(ref.commission_reversal_cents, order.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-stone-700">{ref.reason}</td>
-                    <td className="px-3 py-2.5 font-mono text-stone-600">
-                      {ref.restock_items ? "yes" : "no"}
-                    </td>
-                    <td className="px-3 py-2.5 text-stone-600">{ref.refunded_by_email}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      <Paper withBorder p="md" radius="md">
+        <Stack gap="sm">
+          <Title order={2} size="sm">
+            {t.orderRefundHistoryHeading} ({order.refunds.length})
+          </Title>
+          <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+            <Table.ScrollContainer minWidth={680}>
+              <Table striped highlightOnHover verticalSpacing="xs" fz="xs">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTimestamp}</Table.Th>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.refundAmountLabel}</Table.Th>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.orderFeeReversalLabel}</Table.Th>
+                    <Table.Th>{t.refundReasonLabel}</Table.Th>
+                    <Table.Th style={{ whiteSpace: "nowrap" }}>{t.orderRestockedLabel}</Table.Th>
+                    <Table.Th>{t.colActor}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {order.refunds.length === 0 ? (
+                    <Table.Tr>
+                      <Table.Td colSpan={6} ta="center" py="lg">
+                        <Text size="xs" c="dimmed">
+                          {t.orderNoRefunds}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  ) : (
+                    order.refunds.map((ref) => (
+                      <Table.Tr key={ref.id} data-testid={`refund-history-${ref.id}`}>
+                        <Table.Td ff="monospace" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                          {formatLocalizedDateTime(ref.created_at, locale)}
+                        </Table.Td>
+                        <Table.Td ff="monospace" fw={600} c="red" style={{ whiteSpace: "nowrap" }}>
+                          {formatMoney(ref.amount_cents, order.currency)}
+                        </Table.Td>
+                        <Table.Td ff="monospace" c="teal" style={{ whiteSpace: "nowrap" }}>
+                          -{formatMoney(ref.commission_reversal_cents, order.currency)}
+                        </Table.Td>
+                        <Table.Td>{ref.reason}</Table.Td>
+                        <Table.Td style={{ whiteSpace: "nowrap" }}>
+                          <Badge
+                            size="xs"
+                            variant="light"
+                            color={ref.restock_items ? "teal" : "gray"}
+                          >
+                            {ref.restock_items ? "✓" : "—"}
+                          </Badge>
+                        </Table.Td>
+                        <Table.Td c="dimmed">{ref.refunded_by_email}</Table.Td>
+                      </Table.Tr>
+                    ))
+                  )}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          </Paper>
+        </Stack>
+      </Paper>
+    </Stack>
   );
 }

@@ -1,5 +1,19 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { generateIdempotencyKey, isConflictError, lookupApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -15,6 +29,13 @@ interface LookupRecordFormViewProps {
 }
 
 const DEFAULT_DETAILS_JSON = JSON.stringify({ issued_by: "Company Verification Office" }, null, 2);
+
+const MONO_INPUT_STYLES = {
+  input: {
+    fontFamily: "var(--mantine-font-family-monospace)",
+    fontSize: "var(--mantine-font-size-xs)",
+  },
+};
 
 export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
   const { id } = useParams();
@@ -142,256 +163,221 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
+    <Stack gap="lg" maw={672} mx="auto">
+      <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+        <Stack gap={6}>
+          <Button
+            component={Link}
             to={APP_ROUTES.ADMIN_LOOKUP}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+            variant="subtle"
+            color="gray"
+            size="xs"
+            w="fit-content"
+            px={4}
+            leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-stone-900">
+            {t.backToList}
+          </Button>
+          <Title order={1} size="h2">
             {mode === "create" ? t.createLookupRecordTitle : t.editLookupRecordTitle}
-          </h1>
-        </div>
+          </Title>
+        </Stack>
         {mode === "edit" && (
-          <div className="flex items-center gap-2">
+          <Group gap="xs">
             {recordCode && (
-              <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-xs font-semibold text-stone-700">
+              <Badge variant="light" color="gray" radius="sm" ff="monospace">
                 {recordCode}
-              </span>
+              </Badge>
             )}
-            <span
+            <Badge
               data-testid="lookup-form-version"
-              className="rounded-lg bg-teal-50 px-3 py-1 font-mono text-xs font-semibold text-teal-800"
+              variant="light"
+              color="teal"
+              radius="sm"
+              ff="monospace"
             >
               {t.versionLockLabel}: v{versionLock}
-            </span>
-          </div>
+            </Badge>
+          </Group>
         )}
-      </div>
+      </Group>
 
       {staleConflict && <StaleVersionBanner onReload={loadRecord} reloading={loading} />}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder radius="md" p="xl">
+          <Text size="xs" c="dimmed" ta="center">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            {mode === "create" && (
-              <div>
-                <label
-                  htmlFor="lookup-record-code"
-                  className="mb-1 block text-xs font-medium text-stone-700"
-                >
-                  Record Code
-                </label>
-                <input
+        <Paper withBorder radius="md" p="lg" component="form" onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              {mode === "create" && (
+                <TextInput
                   id="lookup-record-code"
+                  label={t.fieldRecordCode}
                   value={recordCode}
                   onChange={(e) => {
-                    setRecordCode(e.target.value);
+                    setRecordCode(e.currentTarget.value);
                     resetCreateKey();
                   }}
                   placeholder="CERT-2026-09"
                   required
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                  withAsterisk={false}
+                  size="xs"
+                  styles={MONO_INPUT_STYLES}
                 />
-              </div>
-            )}
+              )}
 
-            <div>
-              <label
-                htmlFor="lookup-category"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Category
-              </label>
-              <input
+              <TextInput
                 id="lookup-category"
+                label={t.colCategory}
                 value={category}
                 onChange={(e) => {
-                  setCategory(e.target.value);
+                  setCategory(e.currentTarget.value);
                   resetCreateKey();
                 }}
                 placeholder="certificate / warranty"
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                withAsterisk={false}
+                size="xs"
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="lookup-status-badge"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Status Badge
-              </label>
-              <input
+              <TextInput
                 id="lookup-status-badge"
+                label={t.fieldStatusBadge}
                 value={statusBadge}
                 onChange={(e) => {
-                  setStatusBadge(e.target.value);
+                  setStatusBadge(e.currentTarget.value);
                   resetCreateKey();
                 }}
                 placeholder="verified"
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                withAsterisk={false}
+                size="xs"
+                styles={MONO_INPUT_STYLES}
               />
-            </div>
 
-            <div>
-              <label
-                htmlFor="lookup-query-fee"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Query Fee (USD)
-              </label>
-              <input
+              <TextInput
                 id="lookup-query-fee"
+                label={t.fieldQueryFeeUsd}
                 type="number"
                 step="0.01"
                 min="0"
                 value={feeDollars}
                 onChange={(e) => {
-                  setFeeDollars(e.target.value);
+                  setFeeDollars(e.currentTarget.value);
                   resetCreateKey();
                 }}
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                withAsterisk={false}
+                size="xs"
+                styles={MONO_INPUT_STYLES}
               />
-            </div>
-          </div>
+            </SimpleGrid>
 
-          <div>
-            <label
-              htmlFor="lookup-subject-name"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              Subject Name
-            </label>
-            <input
+            <TextInput
               id="lookup-subject-name"
+              label={t.fieldSubjectName}
               value={subjectName}
               onChange={(e) => {
-                setSubjectName(e.target.value);
+                setSubjectName(e.currentTarget.value);
                 resetCreateKey();
               }}
               placeholder="Authenticity Batch #99"
               required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              withAsterisk={false}
+              size="xs"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="lookup-summary"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              Summary
-            </label>
-            <textarea
+            <Textarea
               id="lookup-summary"
+              label={t.colSummary}
               rows={2}
               value={summary}
               onChange={(e) => {
-                setSummary(e.target.value);
+                setSummary(e.currentTarget.value);
                 resetCreateKey();
               }}
               placeholder="Public teaser summary shown before payment"
               required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              withAsterisk={false}
+              size="xs"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="lookup-description"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              {t.lookupDescriptionLabel}
-            </label>
-            <textarea
+            <Textarea
               id="lookup-description"
+              label={t.lookupDescriptionLabel}
               rows={3}
               value={description}
               onChange={(e) => {
-                setDescription(e.target.value);
+                setDescription(e.currentTarget.value);
                 resetCreateKey();
               }}
               placeholder="Detailed record description"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              size="xs"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="lookup-details-json"
-              className="mb-1 block text-xs font-medium text-stone-700"
-            >
-              Details (JSON)
-            </label>
-            <textarea
+            <Textarea
               id="lookup-details-json"
+              label={t.colDetailsJson}
               rows={4}
               value={detailsJson}
               onChange={(e) => {
-                setDetailsJson(e.target.value);
+                setDetailsJson(e.currentTarget.value);
                 resetCreateKey();
               }}
               required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+              withAsterisk={false}
+              size="xs"
+              styles={MONO_INPUT_STYLES}
             />
-          </div>
 
-          <LocalizedFieldsInput
-            value={translations}
-            onChange={(next) => {
-              setTranslations(next);
-              resetCreateKey();
-            }}
-            fields={[
-              { key: "subject_name", label: "Subject Name", placeholder: subjectName },
-              { key: "summary", label: "Summary", placeholder: summary },
-              {
-                key: "description",
-                label: t.lookupDescriptionLabel,
-                multiline: true,
-                placeholder: description,
-              },
-            ]}
-          />
+            <LocalizedFieldsInput
+              value={translations}
+              onChange={(next) => {
+                setTranslations(next);
+                resetCreateKey();
+              }}
+              fields={[
+                { key: "subject_name", label: t.fieldSubjectName, placeholder: subjectName },
+                { key: "summary", label: t.colSummary, placeholder: summary },
+                {
+                  key: "description",
+                  label: t.lookupDescriptionLabel,
+                  multiline: true,
+                  placeholder: description,
+                },
+              ]}
+            />
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
-              to={APP_ROUTES.ADMIN_LOOKUP}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-lookup-form"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : mode === "create" ? t.lookupCreateRecord : t.actionSave}
-            </button>
-          </div>
-        </form>
+            <Divider />
+
+            <Group justify="flex-end" gap="xs">
+              <Button component={Link} to={APP_ROUTES.ADMIN_LOOKUP} variant="default" size="xs">
+                {t.actionCancel}
+              </Button>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={saving}
+                data-testid="submit-lookup-form"
+                size="xs"
+              >
+                {saving ? t.saving : mode === "create" ? t.lookupCreateRecord : t.actionSave}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

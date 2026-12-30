@@ -1,13 +1,27 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  Divider,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
 import { blogApi, generateIdempotencyKey, isConflictError } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, BLOG_IMAGE_PRESETS, CURATED_IMAGES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TranslationsMap } from "~/core/schemas";
-import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
-import { ImageUrlField } from "~/core/ui/ImageUrlField";
+import { isSafeAssetUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { LocalizedFieldsInput } from "~/core/ui/LocalizedFieldsInput";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
@@ -16,12 +30,18 @@ interface BlogPostFormViewProps {
   mode: "create" | "edit";
 }
 
-function slugify(value: string): string {
-  return value
+const MONO_STYLE = {
+  input: {
+    fontFamily: "var(--mantine-font-family-monospace)",
+    fontSize: "var(--mantine-font-size-xs)",
+  },
+};
+
+const slugify = (value: string) =>
+  value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-}
 
 export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
   const { id } = useParams();
@@ -49,9 +69,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
   const [staleConflict, setStaleConflict] = useState(false);
 
   const resetCreateKey = () => {
-    if (mode === "create") {
-      setIdempotencyKey(generateIdempotencyKey("blog-create"));
-    }
+    if (mode === "create") setIdempotencyKey(generateIdempotencyKey("blog-create"));
   };
 
   const loadRecord = useCallback(async () => {
@@ -102,35 +120,25 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
     setSaving(true);
 
     try {
+      const shared = {
+        title: normalizedTitle,
+        excerpt: normalizedExcerpt,
+        content_md: contentMd,
+        seo_title: seoTitle.trim() || normalizedTitle,
+        seo_description: seoDescription.trim() || normalizedExcerpt,
+        cover_image_url: normalizedCover,
+        is_published: isPublished,
+        translations,
+      };
       if (mode === "create") {
         await blogApi.createPost(
           token,
-          {
-            slug: slug.trim() || slugify(normalizedTitle),
-            title: normalizedTitle,
-            excerpt: normalizedExcerpt,
-            content_md: contentMd,
-            seo_title: seoTitle.trim() || normalizedTitle,
-            seo_description: seoDescription.trim() || normalizedExcerpt,
-            cover_image_url: normalizedCover,
-            is_published: isPublished,
-            translations,
-          },
+          { ...shared, slug: slug.trim() || slugify(normalizedTitle) },
           idempotencyKey
         );
         setIdempotencyKey(generateIdempotencyKey("blog-create"));
       } else if (id) {
-        await blogApi.updatePost(token, id, {
-          title: normalizedTitle,
-          excerpt: normalizedExcerpt,
-          content_md: contentMd,
-          seo_title: seoTitle.trim() || normalizedTitle,
-          seo_description: seoDescription.trim() || normalizedExcerpt,
-          cover_image_url: normalizedCover,
-          is_published: isPublished,
-          translations,
-          version_lock: versionLock,
-        });
+        await blogApi.updatePost(token, id, { ...shared, version_lock: versionLock });
       }
       await reloadDashboard();
       navigate(APP_ROUTES.ADMIN_BLOG);
@@ -145,246 +153,252 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
     }
   }
 
+  const coverPreviewSrc = resolveAssetUrl(coverImageUrl) ?? CURATED_IMAGES.BLOG_RETAIL;
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
+    <Stack gap="lg" maw={768} mx="auto">
+      <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+        <Stack gap={6}>
+          <Button
+            component={Link}
             to={APP_ROUTES.ADMIN_BLOG}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
+            variant="subtle"
+            color="gray"
+            size="xs"
+            w="fit-content"
+            px={4}
+            leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-stone-900">
+            {t.backToList}
+          </Button>
+          <Title order={1} size="h2">
             {mode === "create" ? t.createPostTitle : t.editPostTitle}
-          </h1>
-        </div>
+          </Title>
+        </Stack>
         {mode === "edit" && (
-          <div className="flex items-center gap-2">
+          <Group gap="xs">
             {slug && (
-              <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-xs text-stone-700">
+              <Badge variant="light" color="gray" radius="sm" ff="monospace">
                 /{slug}
-              </span>
+              </Badge>
             )}
-            <span
+            <Badge
               data-testid="blog-form-version"
-              className="rounded-lg bg-teal-50 px-3 py-1 font-mono text-xs font-semibold text-teal-800"
+              variant="light"
+              color="teal"
+              radius="sm"
+              ff="monospace"
             >
               {t.versionLockLabel}: v{versionLock}
-            </span>
-          </div>
+            </Badge>
+          </Group>
         )}
-      </div>
+      </Group>
 
       {staleConflict && <StaleVersionBanner onReload={loadRecord} reloading={loading} />}
-
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
+        <Paper withBorder radius="md" p="xl">
+          <Text size="xs" c="dimmed" ta="center">
+            {t.loadingRecord}
+          </Text>
+        </Paper>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-5 rounded-xl border border-stone-200 bg-white p-6"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className={mode === "create" ? "" : "sm:col-span-2"}>
-              <label htmlFor="blog-title" className="mb-1 block text-xs font-medium text-stone-700">
-                Title
-              </label>
-              <input
+        <Paper withBorder radius="md" p="lg" component="form" onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 1, sm: mode === "create" ? 2 : 1 }} spacing="md">
+              <TextInput
                 id="blog-title"
+                label={t.colTitle}
                 value={title}
                 onChange={(e) => {
-                  const next = e.target.value;
+                  const next = e.currentTarget.value;
                   setTitle(next);
-                  if (mode === "create" && !slugEdited) {
-                    setSlug(slugify(next));
-                  }
+                  if (mode === "create" && !slugEdited) setSlug(slugify(next));
                   resetCreateKey();
                 }}
                 placeholder="Article Title"
                 required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
+                withAsterisk={false}
+                size="xs"
               />
-            </div>
-
-            {mode === "create" && (
-              <div>
-                <label
-                  htmlFor="blog-slug"
-                  className="mb-1 block text-xs font-medium text-stone-700"
-                >
-                  Slug
-                </label>
-                <input
+              {mode === "create" && (
+                <TextInput
                   id="blog-slug"
+                  label={t.colSlug}
                   value={slug}
                   onChange={(e) => {
-                    setSlug(e.target.value);
+                    setSlug(e.currentTarget.value);
                     setSlugEdited(true);
                     resetCreateKey();
                   }}
                   placeholder="article-slug"
                   required
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
+                  withAsterisk={false}
+                  size="xs"
+                  styles={MONO_STYLE}
                 />
-              </div>
-            )}
+              )}
+            </SimpleGrid>
 
-            <ImageUrlField
-              inputId="blog-cover-url"
-              label={t.coverImageUrlLabel}
-              value={coverImageUrl}
-              fallbackUrl={CURATED_IMAGES.BLOG_RETAIL}
-              placeholder="/images/blog-retail.svg"
-              alt={title || "Cover preview"}
-              previewTestId="blog-cover-preview"
-              errorTestId="blog-cover-url-error"
-              error={coverUrlError}
-              presets={BLOG_IMAGE_PRESETS}
-              variant="video"
-              onChange={(nextUrl) => {
-                setCoverImageUrl(nextUrl);
-                setCoverUrlError("");
+            <Stack gap="xs">
+              <Paper withBorder radius="md" className="aspect-video max-w-md overflow-hidden">
+                <img
+                  src={coverPreviewSrc}
+                  alt={title || "Cover preview"}
+                  data-testid="blog-cover-preview"
+                  className="h-full w-full object-cover"
+                />
+              </Paper>
+              <TextInput
+                id="blog-cover-url"
+                label={t.coverImageUrlLabel}
+                value={coverImageUrl}
+                aria-invalid={Boolean(coverUrlError)}
+                placeholder="/images/blog-retail.svg"
+                error={
+                  coverUrlError ? (
+                    <span role="alert" data-testid="blog-cover-url-error">
+                      {coverUrlError}
+                    </span>
+                  ) : undefined
+                }
+                size="xs"
+                styles={MONO_STYLE}
+                onChange={(e) => {
+                  setCoverImageUrl(e.currentTarget.value);
+                  setCoverUrlError("");
+                  resetCreateKey();
+                }}
+              />
+              <Stack gap={4}>
+                <Text size="11px" fw={500} c="dimmed">
+                  {t.fieldQuickPresetImages}
+                </Text>
+                <Group gap="xs" wrap="wrap">
+                  {BLOG_IMAGE_PRESETS.map((preset) => (
+                    <Button
+                      key={preset.url}
+                      type="button"
+                      variant={coverImageUrl === preset.url ? "filled" : "default"}
+                      color="teal"
+                      size="xs"
+                      onClick={() => {
+                        setCoverImageUrl(preset.url);
+                        setCoverUrlError("");
+                        resetCreateKey();
+                      }}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </Group>
+              </Stack>
+            </Stack>
+
+            <TextInput
+              id="blog-excerpt"
+              label={t.fieldExcerpt}
+              value={excerpt}
+              onChange={(e) => {
+                setExcerpt(e.currentTarget.value);
+                resetCreateKey();
+              }}
+              placeholder="Short SEO excerpt"
+              required
+              withAsterisk={false}
+              size="xs"
+            />
+            <Textarea
+              id="blog-content"
+              label={t.fieldContentMarkdown}
+              rows={6}
+              value={contentMd}
+              onChange={(e) => {
+                setContentMd(e.currentTarget.value);
+                resetCreateKey();
+              }}
+              placeholder="Markdown content..."
+              required
+              withAsterisk={false}
+              size="xs"
+              styles={MONO_STYLE}
+            />
+
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <TextInput
+                id="blog-seo-title"
+                label={t.fieldSeoTitle}
+                value={seoTitle}
+                onChange={(e) => {
+                  setSeoTitle(e.currentTarget.value);
+                  resetCreateKey();
+                }}
+                placeholder="Defaults to article title"
+                size="xs"
+              />
+              <TextInput
+                id="blog-seo-description"
+                label={t.fieldSeoDescription}
+                value={seoDescription}
+                onChange={(e) => {
+                  setSeoDescription(e.currentTarget.value);
+                  resetCreateKey();
+                }}
+                placeholder="Defaults to excerpt"
+                size="xs"
+              />
+            </SimpleGrid>
+
+            <Checkbox
+              label={t.fieldPublished}
+              size="xs"
+              checked={isPublished}
+              onChange={(e) => {
+                setIsPublished(e.currentTarget.checked);
                 resetCreateKey();
               }}
             />
 
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="blog-excerpt"
-                className="mb-1 block text-xs font-medium text-stone-700"
+            <LocalizedFieldsInput
+              value={translations}
+              onChange={(next) => {
+                setTranslations(next);
+                resetCreateKey();
+              }}
+              fields={[
+                { key: "title", label: t.colTitle, placeholder: title },
+                { key: "excerpt", label: t.fieldExcerpt, placeholder: excerpt },
+                { key: "content_md", label: t.fieldContentMarkdown, multiline: true },
+                { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
+                { key: "seo_description", label: t.seoDescLabel, placeholder: seoDescription },
+              ]}
+            />
+
+            <Divider />
+
+            <Group justify="flex-end" gap="xs">
+              <Button component={Link} to={APP_ROUTES.ADMIN_BLOG} variant="default" size="xs">
+                {t.actionCancel}
+              </Button>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={saving}
+                data-testid="submit-blog-form"
+                size="xs"
               >
-                Excerpt
-              </label>
-              <input
-                id="blog-excerpt"
-                value={excerpt}
-                onChange={(e) => {
-                  setExcerpt(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Short SEO excerpt"
-                required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="blog-content"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                Content (Markdown)
-              </label>
-              <textarea
-                id="blog-content"
-                rows={6}
-                value={contentMd}
-                onChange={(e) => {
-                  setContentMd(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Markdown content..."
-                required
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="blog-seo-title"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                SEO Title
-              </label>
-              <input
-                id="blog-seo-title"
-                value={seoTitle}
-                onChange={(e) => {
-                  setSeoTitle(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Defaults to article title"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="blog-seo-description"
-                className="mb-1 block text-xs font-medium text-stone-700"
-              >
-                SEO Description
-              </label>
-              <input
-                id="blog-seo-description"
-                value={seoDescription}
-                onChange={(e) => {
-                  setSeoDescription(e.target.value);
-                  resetCreateKey();
-                }}
-                placeholder="Defaults to excerpt"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={isPublished}
-                  onChange={(e) => {
-                    setIsPublished(e.target.checked);
-                    resetCreateKey();
-                  }}
-                  className="rounded border-stone-300"
-                />
-                <span>Published</span>
-              </label>
-            </div>
-          </div>
-
-          <LocalizedFieldsInput
-            value={translations}
-            onChange={(next) => {
-              setTranslations(next);
-              resetCreateKey();
-            }}
-            fields={[
-              { key: "title", label: "Title", placeholder: title },
-              { key: "excerpt", label: "Excerpt", placeholder: excerpt },
-              { key: "content_md", label: "Content (Markdown)", multiline: true },
-              { key: "seo_title", label: t.seoTitleLabel, placeholder: seoTitle },
-              { key: "seo_description", label: t.seoDescLabel, placeholder: seoDescription },
-            ]}
-          />
-
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-100 pt-4">
-            <Link
-              to={APP_ROUTES.ADMIN_BLOG}
-              className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              {t.actionCancel}
-            </Link>
-            <button
-              type="submit"
-              disabled={saving}
-              data-testid="submit-blog-form"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              {saving ? t.saving : mode === "create" ? t.blogCreatePost : t.actionSave}
-            </button>
-          </div>
-        </form>
+                {saving ? t.saving : mode === "create" ? t.blogCreatePost : t.actionSave}
+              </Button>
+            </Group>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

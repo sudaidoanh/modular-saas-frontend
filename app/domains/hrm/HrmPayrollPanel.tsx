@@ -1,10 +1,25 @@
 import React from "react";
-import { Play } from "lucide-react";
+import {
+  Alert,
+  Button,
+  Divider,
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from "@mantine/core";
+import { MonthPickerInput } from "@mantine/dates";
+import { Calendar, Play } from "lucide-react";
 import { PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch, PayrollRun } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 
 interface HrmPayrollPanelProps {
   branches: Branch[];
@@ -43,127 +58,118 @@ export function HrmPayrollPanel({
 }: HrmPayrollPanelProps) {
   const { t } = useLocale();
 
+  const branchOptions = branches.map((b) => ({
+    value: b.id,
+    label: `${b.name} (${b.code})`,
+  }));
+
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-stone-900">{t.payrollTitle}</h2>
-        <p className="text-xs text-stone-500">{t.payrollSubtitle}</p>
-      </div>
+    <Stack gap="md" component="section">
+      <Stack gap={2}>
+        <Title order={2} size="h4">
+          {t.payrollTitle}
+        </Title>
+        <Text size="xs" c="dimmed">
+          {t.payrollSubtitle}
+        </Text>
+      </Stack>
 
       {payrollNotice && (
-        <div
-          data-testid="payroll-notice"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
-        >
-          {payrollNotice}
-        </div>
+        <Alert data-testid="payroll-notice" color="teal" variant="light">
+          <Text size="xs">{payrollNotice}</Text>
+        </Alert>
       )}
 
       {canWrite && (
-        <form
-          onSubmit={onRunPayroll}
-          className="grid items-end gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-3"
-        >
-          <div>
-            <label
-              htmlFor="payroll-month"
-              className="mb-1 block text-[11px] font-medium text-stone-600"
-            >
-              {t.payrollMonthLabel}
-            </label>
-            <input
+        <Paper withBorder p="md" component="form" onSubmit={onRunPayroll}>
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm" style={{ alignItems: "flex-end" }}>
+            <MonthPickerInput
               id="payroll-month"
-              type="month"
-              value={payMonth}
-              onChange={(e) => onPayMonthChange(e.target.value)}
-              required
-              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs"
+              label={t.payrollMonthLabel}
+              valueFormat="YYYY-MM"
+              placeholder="YYYY-MM"
+              size="xs"
+              leftSection={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}
+              value={payMonth ? `${payMonth}-01` : null}
+              onChange={(val) => onPayMonthChange(val ? val.slice(0, 7) : "")}
             />
-          </div>
-          <div>
-            <label
-              htmlFor="payroll-branch"
-              className="mb-1 block text-[11px] font-medium text-stone-600"
-            >
-              {t.branchLabel}
-            </label>
-            <select
+            <NativeSelect
               id="payroll-branch"
               aria-label="Payroll Branch"
+              label={t.branchLabel}
+              size="xs"
               value={payrollBranchId}
-              onChange={(e) => onPayrollBranchIdChange(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+              data={branchOptions}
+              onChange={(e) => onPayrollBranchIdChange(e.currentTarget.value)}
+            />
+            <Button
+              type="submit"
+              size="xs"
+              disabled={payrollBusy || !payMonth}
+              leftSection={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code})
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            type="submit"
-            disabled={payrollBusy}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" /> {t.payrollRunBtn}
-          </button>
-        </form>
+              {t.payrollRunBtn}
+            </Button>
+          </SimpleGrid>
+        </Paper>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <div className="border-b border-stone-200 bg-stone-50 px-4 py-2.5 text-xs font-semibold text-stone-700">
-          {t.payrollHistoryTitle}
-        </div>
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50/70 text-stone-500">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Month</th>
-              <th className="px-4 py-2.5 font-medium">Branch</th>
-              <th className="px-4 py-2.5 text-right font-medium">Employees</th>
-              <th className="px-4 py-2.5 text-right font-medium">Total Salary</th>
-              <th className="px-4 py-2.5 font-medium">Journal Entry</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {payrollRuns.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-stone-500">
-                  —
-                </td>
-              </tr>
-            ) : (
-              payrollRuns.map((run) => (
-                <tr key={run.id}>
-                  <td className="px-4 py-3 font-mono font-semibold text-stone-900">
-                    {run.pay_month}
-                  </td>
-                  <td className="px-4 py-3 text-stone-700">{run.branch_name}</td>
-                  <td className="px-4 py-3 text-right font-mono">{run.employee_count}</td>
-                  <td className="px-4 py-3 text-right font-mono font-semibold text-stone-900">
-                    {formatMoney(run.total_salary_cents)}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-teal-800">
-                    {run.entry_number || run.journal_entry_id}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                        run.status === "posted"
-                          ? "bg-emerald-50 text-emerald-800"
-                          : "bg-stone-100 text-stone-700"
-                      }`}
-                    >
-                      {run.status}
-                    </span>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Paper withBorder p={0} style={{ overflow: "hidden" }}>
+        <Group px="md" py="sm">
+          <Text size="xs" fw={600}>
+            {t.payrollHistoryTitle}
+          </Text>
+        </Group>
+        <Divider />
+        <Table.ScrollContainer minWidth={640}>
+          <Table striped highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.fieldPeriodMonth}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colBranch}</Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colEmployee}
+                </Table.Th>
+                <Table.Th ta="right" style={{ whiteSpace: "nowrap" }}>
+                  {t.colMonthlySalary}
+                </Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.dashboardPanelAccounting}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {payrollRuns.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={6} ta="center" py="lg" c="dimmed">
+                    —
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                payrollRuns.map((run) => (
+                  <Table.Tr key={run.id}>
+                    <Table.Td ff="monospace" fw={600} style={{ whiteSpace: "nowrap" }}>
+                      {run.pay_month}
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>{run.branch_name}</Table.Td>
+                    <Table.Td ta="right" ff="monospace" style={{ whiteSpace: "nowrap" }}>
+                      {run.employee_count}
+                    </Table.Td>
+                    <Table.Td ta="right" ff="monospace" fw={600} style={{ whiteSpace: "nowrap" }}>
+                      {formatMoney(run.total_salary_cents)}
+                    </Table.Td>
+                    <Table.Td ff="monospace" c="teal" style={{ whiteSpace: "nowrap" }}>
+                      {run.entry_number || run.journal_entry_id}
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <StatusBadge value={run.status} size="xs" />
+                    </Table.Td>
+                  </Table.Tr>
+                ))
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={page}
@@ -174,6 +180,6 @@ export function HrmPayrollPanel({
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
       />
-    </section>
+    </Stack>
   );
 }

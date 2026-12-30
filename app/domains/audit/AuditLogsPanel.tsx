@@ -1,12 +1,20 @@
+import {
+  Badge,
+  Code,
+  Group,
+  NativeSelect,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+} from "@mantine/core";
 import { Search } from "lucide-react";
 import { AUDIT_ACTIONS, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { AuditLog } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
-
-function formatTimestamp(iso: string): string {
-  return iso.replace("T", " ").slice(0, 19);
-}
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface AuditLogsPanelProps {
   logs: AuditLog[];
@@ -33,97 +41,112 @@ export function AuditLogsPanel({
   onPageChange,
   onPageSizeChange,
 }: AuditLogsPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-          <input
-            type="search"
-            data-testid="audit-logs-search"
-            aria-label={t.searchPlaceholder}
-            placeholder={t.searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            className="w-64 rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder:text-stone-400"
-          />
-        </div>
-        <select
+    <Stack gap="md">
+      <Group gap="xs" wrap="wrap">
+        <TextInput
+          type="search"
+          data-testid="audit-logs-search"
+          aria-label={t.searchPlaceholder}
+          placeholder={t.searchPlaceholder}
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange(e.currentTarget.value)}
+          leftSection={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+          size="xs"
+          w={{ base: "100%", sm: 260 }}
+        />
+        <NativeSelect
           data-testid="audit-action-filter"
           aria-label={t.auditAllActions}
           value={actionFilter}
-          onChange={(e) => onActionFilterChange(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-800"
-        >
-          <option value="">{t.auditAllActions}</option>
-          {AUDIT_ACTIONS.map((action) => (
-            <option key={action} value={action}>
-              {action}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={(e) => onActionFilterChange(e.currentTarget.value)}
+          size="xs"
+          data={[
+            { value: "", label: t.auditAllActions },
+            ...AUDIT_ACTIONS.map((action) => ({ value: action, label: action })),
+          ]}
+        />
+      </Group>
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="px-4 py-3 font-medium">{t.auditColTimestamp}</th>
-              <th className="px-4 py-3 font-medium">{t.auditColAction}</th>
-              <th className="px-4 py-3 font-medium">{t.auditColActor}</th>
-              <th className="px-4 py-3 font-medium">{t.auditColBranch}</th>
-              <th className="px-4 py-3 font-medium">{t.auditColResource}</th>
-              <th className="px-4 py-3 font-medium">{t.auditColMetadata}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {logs.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                  {t.auditNoLogs}
-                </td>
-              </tr>
-            ) : (
-              logs.map((log) => {
-                const metaJson = JSON.stringify(log.metadata);
-                return (
-                  <tr key={log.id}>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-stone-600">
-                      {formatTimestamp(log.created_at)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
-                        {log.action}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-stone-900">{log.actor_email}</div>
-                      <span className="inline-block rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-stone-600">
-                        {log.actor_role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-stone-700">{log.branch_name || "—"}</td>
-                    <td className="px-4 py-3 font-mono text-[11px]">
-                      <div className="font-semibold text-stone-800">{log.resource_type}</div>
-                      <div className="text-stone-500">{log.resource_id}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <code
-                        title={metaJson}
-                        className="block max-w-[240px] truncate rounded bg-stone-50 px-2 py-1 font-mono text-[11px] text-stone-700"
-                      >
-                        {metaJson}
-                      </code>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={880}>
+          <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colTimestamp}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColAction}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colActor}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColBranch}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColResource}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColMetadata}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {logs.length === 0 ? (
+                <Table.Tr>
+                  <Table.Td colSpan={6} py="xl">
+                    <Text size="xs" c="dimmed" ta="center">
+                      {t.auditNoLogs}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ) : (
+                logs.map((log) => {
+                  const metaJson = JSON.stringify(log.metadata);
+                  return (
+                    <Table.Tr key={log.id}>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          {formatLocalizedDateTime(log.created_at, locale)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Badge variant="light" color="teal" radius="sm" size="xs" ff="monospace">
+                          {log.action}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text fw={500} size="xs">
+                          {log.actor_email}
+                        </Text>
+                        <StatusBadge value={log.actor_role} kind="role" size="xs" />
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <Text size="xs">{log.branch_name || "—"}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text ff="monospace" size="11px" fw={600}>
+                          {log.resource_type}
+                        </Text>
+                        <Text ff="monospace" size="11px" c="dimmed">
+                          {log.resource_id}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Code
+                          title={metaJson}
+                          fz="11px"
+                          style={{
+                            display: "block",
+                            maxWidth: 220,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {metaJson}
+                        </Code>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={logsPage}
@@ -134,6 +157,6 @@ export function AuditLogsPanel({
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
       />
-    </div>
+    </Stack>
   );
 }

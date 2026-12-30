@@ -331,9 +331,15 @@ describe("AuditOutboxView", () => {
     expect(screen.getByText("hrm.payroll_posted")).toBeInTheDocument();
     expect(screen.getByText("SMTP timeout after 5 attempts")).toBeInTheDocument();
 
-    expect(screen.getByTestId("outbox-status-evt-1").className).toContain("amber");
-    expect(screen.getByTestId("outbox-status-evt-2").className).toContain("emerald");
-    expect(screen.getByTestId("outbox-status-evt-3").className).toContain("red");
+    expect(
+      screen.getByTestId("outbox-status-evt-1").querySelector("[data-status-color]")
+    ).toHaveAttribute("data-status-color", "yellow");
+    expect(
+      screen.getByTestId("outbox-status-evt-2").querySelector("[data-status-color]")
+    ).toHaveAttribute("data-status-color", "teal");
+    expect(
+      screen.getByTestId("outbox-status-evt-3").querySelector("[data-status-color]")
+    ).toHaveAttribute("data-status-color", "red");
 
     fireEvent.change(screen.getByTestId("outbox-status-filter"), {
       target: { value: "pending" },

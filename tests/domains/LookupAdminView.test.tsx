@@ -176,7 +176,7 @@ describe("LookupAdminView & Dedicated Detail/Form Views", () => {
     expect(screen.getByTestId("pagination-bar")).toBeInTheDocument();
 
     expect(screen.getByText("Organic Lot #01")).toBeInTheDocument();
-    expect(screen.getByTestId("lookup-status-rec-1")).toHaveTextContent("verified");
+    expect(screen.getByTestId("lookup-status-rec-1")).toHaveTextContent(/verified/i);
     expect(screen.getByTestId("lookup-version-rec-1")).toHaveTextContent("v2");
     expect(screen.getByTestId("new-lookup-link")).toHaveAttribute("href", "/admin/lookup/new");
     expect(screen.getByTestId("view-lookup-rec-1")).toHaveAttribute("href", "/admin/lookup/rec-1");

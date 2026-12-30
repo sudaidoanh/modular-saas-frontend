@@ -297,7 +297,7 @@ describe("BranchesAdminView & Dedicated Detail/Form Views", () => {
     fireEvent.change(screen.getByLabelText("Street Address"), {
       target: { value: "10 Ninh Kieu" },
     });
-    fireEvent.change(screen.getByLabelText("Branch Manager Name"), {
+    fireEvent.change(screen.getByLabelText("Branch Manager"), {
       target: { value: "Huy Nguyen" },
     });
     fireEvent.change(screen.getByLabelText("Branch Description"), {

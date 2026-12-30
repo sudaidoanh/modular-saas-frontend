@@ -352,7 +352,7 @@ describe("AccountingLedgerView", () => {
     expect(await screen.findByTestId("bs-total-assets")).toHaveTextContent("$1,000.00");
     expect(screen.getByTestId("bs-total-liabilities-equity")).toHaveTextContent("$1,000.00");
     expect(screen.getByTestId("bs-balanced-badge")).toHaveTextContent(
-      /Assets == Liabilities \+ Equity \+ Net Income/i
+      /Assets =+ Liabilities \+ Equity \+ Net Income/i
     );
     expect(screen.getByText("Operating Bank")).toBeInTheDocument();
     expect(screen.getByText("Platform Commission Payable")).toBeInTheDocument();
@@ -368,10 +368,9 @@ describe("AccountingLedgerView", () => {
 
     expect(await screen.findByText("2026-11")).toBeInTheDocument();
 
-    // Lock a new month — cancel first
-    fireEvent.change(screen.getByLabelText("Period Month (YYYY-MM)"), {
-      target: { value: "2026-12" },
-    });
+    // Lock a new month via MonthPickerInput — cancel first
+    fireEvent.click(screen.getByLabelText("Period Month"));
+    fireEvent.click(await screen.findByRole("button", { name: "Dec" }));
     fireEvent.click(screen.getByRole("button", { name: "Lock Period" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(mockLockPeriod).not.toHaveBeenCalled();

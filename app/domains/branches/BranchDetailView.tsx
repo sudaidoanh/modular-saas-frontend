@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Center,
+  Container,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { Archive, ArrowLeft, Building2, MapPin, Pencil } from "lucide-react";
 import { branchesApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -7,6 +20,7 @@ import { APP_ROUTES, PERMISSIONS, adminBranchEditPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Branch } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 import { TranslationsPreviewCard } from "~/core/ui/TranslationsPreviewCard";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -59,144 +73,171 @@ export function BranchDetailView() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to={APP_ROUTES.ADMIN_BRANCHES}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToList}
-        </Link>
+    <Container size="md" px={0}>
+      <Stack gap="lg">
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <Button
+            component={Link}
+            to={APP_ROUTES.ADMIN_BRANCHES}
+            variant="subtle"
+            color="gray"
+            size="xs"
+            leftSection={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            {t.backToList}
+          </Button>
 
-        {branch && canManage && (
-          <div className="flex items-center gap-2">
-            <Link
-              to={adminBranchEditPath(branch.id)}
-              data-testid="detail-edit-branch"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
-            >
-              <Pencil className="h-3.5 w-3.5" /> {t.editRecord}
-            </Link>
-            {!branch.is_headquarters && branch.is_active && (
-              <button
-                type="button"
-                data-testid="detail-archive-branch"
-                onClick={() => setConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+          {branch && canManage && (
+            <Group gap="xs" wrap="wrap">
+              <Button
+                component={Link}
+                to={adminBranchEditPath(branch.id)}
+                data-testid="detail-edit-branch"
+                variant="default"
+                size="xs"
+                leftSection={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
               >
-                <Archive className="h-3.5 w-3.5" /> {t.actionArchive}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.loadingRecord}
-        </div>
-      ) : !branch ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-          {t.recordNotFound}
-        </div>
-      ) : (
-        <div className="space-y-5 rounded-xl border border-stone-200 bg-white p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs font-bold text-teal-800">
-              {branch.code}
-            </span>
-            <span
-              data-testid="branch-detail-version"
-              className="rounded bg-teal-50 px-2 py-0.5 font-mono text-xs text-teal-800"
-            >
-              {t.versionLockLabel}: v{branch.version_lock}
-            </span>
-            <span
-              className={`rounded px-2 py-0.5 font-mono text-xs ${
-                branch.is_active ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"
-              }`}
-            >
-              {branch.is_active ? t.statusActive : t.statusArchived}
-            </span>
-            {branch.is_headquarters && (
-              <span className="rounded bg-stone-900 px-2 py-0.5 font-mono text-xs text-white">
-                HQ
-              </span>
-            )}
-          </div>
-
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-stone-900">
-            <Building2 className="h-6 w-6 text-stone-400" />
-            {branch.translations?.[locale]?.name?.trim() || branch.name}
-          </h1>
-
-          {(branch.translations?.[locale]?.description?.trim() || branch.description) && (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-              {branch.translations?.[locale]?.description?.trim() || branch.description}
-            </p>
+                {t.editRecord}
+              </Button>
+              {!branch.is_headquarters && branch.is_active && (
+                <Button
+                  type="button"
+                  data-testid="detail-archive-branch"
+                  variant="light"
+                  color="orange"
+                  size="xs"
+                  leftSection={<Archive className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  {t.actionArchive}
+                </Button>
+              )}
+            </Group>
           )}
+        </Group>
 
-          <dl className="grid gap-4 rounded-xl border border-stone-100 bg-stone-50 p-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                {t.cityLabel}
-              </dt>
-              <dd className="mt-1 flex items-center gap-1 text-sm font-medium text-stone-900">
-                <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                {branch.city}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                Address
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-stone-900">
-                {branch.translations?.[locale]?.address?.trim() || branch.address}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                Manager
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-stone-900">
-                {branch.manager_name || "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                Created At
-              </dt>
-              <dd className="mt-1 font-mono text-xs text-stone-700">{branch.created_at}</dd>
-            </div>
-          </dl>
+        {error && (
+          <Alert color="red" variant="light" radius="md">
+            {error}
+          </Alert>
+        )}
 
-          <TranslationsPreviewCard
-            translations={branch.translations}
-            fields={[
-              { key: "name", label: "Branch Name" },
-              { key: "description", label: t.branchDescriptionLabel },
-              { key: "address", label: "Street Address" },
-            ]}
-          />
-        </div>
-      )}
+        {loading ? (
+          <Paper withBorder radius="md" p="xl">
+            <Center>
+              <Text size="xs" c="dimmed">
+                {t.loadingRecord}
+              </Text>
+            </Center>
+          </Paper>
+        ) : !branch ? (
+          <Paper withBorder radius="md" p="xl">
+            <Center>
+              <Text size="xs" c="dimmed">
+                {t.recordNotFound}
+              </Text>
+            </Center>
+          </Paper>
+        ) : (
+          <Paper withBorder radius="md" p="lg">
+            <Stack gap="md">
+              <Group gap="xs" wrap="wrap">
+                <Badge variant="light" color="gray" ff="monospace" size="sm">
+                  {branch.code}
+                </Badge>
+                <Badge
+                  data-testid="branch-detail-version"
+                  variant="light"
+                  color="teal"
+                  ff="monospace"
+                  size="sm"
+                >
+                  {t.versionLockLabel}: v{branch.version_lock}
+                </Badge>
+                <StatusBadge value={branch.is_active ? "active" : "archived"} size="sm" />
+                {branch.is_headquarters && (
+                  <Badge variant="filled" color="dark" ff="monospace" size="sm">
+                    HQ
+                  </Badge>
+                )}
+              </Group>
 
-      <ConfirmDangerModal
-        open={confirmOpen}
-        variant="warning"
-        title={t.dangerArchiveTitle}
-        description={branch ? `${branch.name} (${branch.code}) — ${t.dangerArchiveDesc}` : ""}
-        confirmLabel={t.actionArchive}
-        loading={archiving}
-        onConfirm={confirmArchive}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </div>
+              <Group gap="xs" align="center" wrap="nowrap">
+                <Building2 className="h-6 w-6 shrink-0 opacity-60" aria-hidden="true" />
+                <Title order={1} size="h2">
+                  {branch.translations?.[locale]?.name?.trim() || branch.name}
+                </Title>
+              </Group>
+
+              {(branch.translations?.[locale]?.description?.trim() || branch.description) && (
+                <Text size="sm" lh={1.6} style={{ whiteSpace: "pre-wrap" }}>
+                  {branch.translations?.[locale]?.description?.trim() || branch.description}
+                </Text>
+              )}
+
+              <Paper withBorder radius="md" p="md">
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" component="dl" m={0}>
+                  <div>
+                    <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                      {t.cityLabel}
+                    </Text>
+                    <Group component="dd" m={0} mt={4} gap={4} wrap="nowrap">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                      <Text size="sm" fw={500}>
+                        {branch.city}
+                      </Text>
+                    </Group>
+                  </div>
+                  <div>
+                    <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                      {t.colAddress}
+                    </Text>
+                    <Text component="dd" m={0} mt={4} size="sm" fw={500}>
+                      {branch.translations?.[locale]?.address?.trim() || branch.address}
+                    </Text>
+                  </div>
+                  <div>
+                    <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                      {t.colManager}
+                    </Text>
+                    <Text component="dd" m={0} mt={4} size="sm" fw={500}>
+                      {branch.manager_name || "—"}
+                    </Text>
+                  </div>
+                  <div>
+                    <Text component="dt" size="11px" fw={600} tt="uppercase" c="dimmed">
+                      {t.colCreatedAt}
+                    </Text>
+                    <Text component="dd" m={0} mt={4} size="xs" ff="monospace">
+                      {formatLocalizedDateTime(branch.created_at, locale)}
+                    </Text>
+                  </div>
+                </SimpleGrid>
+              </Paper>
+
+              <TranslationsPreviewCard
+                translations={branch.translations}
+                fields={[
+                  { key: "name", label: t.fieldBranchName },
+                  { key: "description", label: t.branchDescriptionLabel },
+                  { key: "address", label: t.fieldStreetAddress },
+                ]}
+              />
+            </Stack>
+          </Paper>
+        )}
+
+        <ConfirmDangerModal
+          open={confirmOpen}
+          variant="warning"
+          title={t.dangerArchiveTitle}
+          description={branch ? `${branch.name} (${branch.code}) — ${t.dangerArchiveDesc}` : ""}
+          confirmLabel={t.actionArchive}
+          loading={archiving}
+          onConfirm={confirmArchive}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      </Stack>
+    </Container>
   );
 }

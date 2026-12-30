@@ -220,7 +220,7 @@ describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
     expect(tbody?.querySelectorAll("input, select, form")).toHaveLength(0);
 
     expect(screen.getByText("manager@kuro.dev")).toBeInTheDocument();
-    expect(screen.getByTestId("member-role-badge-user-mgr")).toHaveTextContent("branch_manager");
+    expect(screen.getByTestId("member-role-badge-user-mgr")).toHaveTextContent("Branch Manager");
     expect(screen.getByTestId("member-scope-badge-user-mgr")).toHaveTextContent("Hanoi Flagship");
     expect(screen.getByTestId("member-scope-badge-user-owner")).toHaveTextContent(
       "All Branches (Company-Wide)"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { CalendarCheck2 } from "lucide-react";
 import { billingApi, generateIdempotencyKey, paymentsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -7,6 +8,7 @@ import { useLocale } from "~/core/i18n/LocaleContext";
 import type { CommissionInvoice, CompanyBilling, ModuleCatalogEntry } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { BillingInvoicesSection } from "./BillingInvoicesSection";
 import { BillingModulesMarketplace } from "./BillingModulesMarketplace";
@@ -28,7 +30,7 @@ interface PendingPlanSwitch {
 
 export function BillingSubscriptionView() {
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const [billing, setBilling] = useState<CompanyBilling | null>(null);
   const [busy, setBusy] = useState(false);
@@ -225,77 +227,102 @@ export function BillingSubscriptionView() {
             };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-900">{t.billingTitle}</h1>
-          <p className="text-xs text-stone-500">{t.billingSubtitle}</p>
-        </div>
-        <button
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
+        <Stack gap={2}>
+          <Title order={1} size="h2">
+            {t.billingTitle}
+          </Title>
+          <Text size="xs" c="dimmed">
+            {t.billingSubtitle}
+          </Text>
+        </Stack>
+        <Button
           type="button"
+          size="xs"
           disabled={busy}
           onClick={() => setConfirmAction({ kind: "close-month" })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+          leftSection={<CalendarCheck2 className="h-4 w-4" aria-hidden="true" />}
         >
-          <CalendarCheck2 className="h-4 w-4" />
           {t.billingCloseMonthBtn}
-        </button>
-      </div>
+        </Button>
+      </Group>
 
       {msg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+        <Alert color="teal" variant="light" radius="md">
           {msg}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
       {billing && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-xs text-stone-500">{t.billingActivePlan}</p>
-              <p className="mt-1 font-mono text-2xl font-bold uppercase text-teal-800">
-                {billing.plan_code}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-stone-500">
-                {t.maxBranchesLabel}: {billing.max_branches} · {billing.module_discount_pct}%{" "}
-                {t.billingModuleDiscountBadge}
-              </p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-xs text-stone-500">{t.billingRegisteredLabel}</p>
-              <p className="mt-1 font-mono text-lg font-bold text-stone-900">
-                {billing.registered_at ? billing.registered_at.slice(0, 10) : "—"}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-stone-500">
-                {t.billingAnchorDayLabel}: {billing.billing_anchor_day}
-              </p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-xs text-stone-500">{t.billingNextBillingLabel}</p>
-              <p className="mt-1 font-mono text-lg font-bold text-stone-900">
-                {billing.next_billing_at
-                  ? billing.next_billing_at.slice(0, 10)
-                  : billing.next_settlement_date}
-              </p>
-              <p className="mt-1 text-[11px] text-stone-500">
-                {t.billingCurrentMonthNet}: {formatMoney(billing.current_month_net_sales_cents)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <p className="text-xs text-stone-500">{t.billingEstimated1Pct}</p>
-              <p className="mt-1 text-2xl font-bold text-teal-800">
-                {formatMoney(billing.current_month_estimated_fee_cents)}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-stone-500">
-                {billing.current_billing_month} · {billing.next_settlement_date}
-              </p>
-            </div>
-          </div>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+            <Paper withBorder radius="md" p="md">
+              <Stack gap={6}>
+                <Text size="xs" c="dimmed">
+                  {t.billingActivePlan}
+                </Text>
+                <div>
+                  <StatusBadge value={billing.plan_code} kind="plan" size="md" />
+                </div>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  {t.maxBranchesLabel}: {billing.max_branches} · {billing.module_discount_pct}%{" "}
+                  {t.billingModuleDiscountBadge}
+                </Text>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="md" p="md">
+              <Stack gap={4}>
+                <Text size="xs" c="dimmed">
+                  {t.billingRegisteredLabel}
+                </Text>
+                <Text ff="monospace" size="lg" fw={700}>
+                  {formatLocalizedDateTime(billing.registered_at, locale, false)}
+                </Text>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  {t.billingAnchorDayLabel}: {billing.billing_anchor_day}
+                </Text>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="md" p="md">
+              <Stack gap={4}>
+                <Text size="xs" c="dimmed">
+                  {t.billingNextBillingLabel}
+                </Text>
+                <Text ff="monospace" size="lg" fw={700}>
+                  {formatLocalizedDateTime(
+                    billing.next_billing_at || billing.next_settlement_date,
+                    locale,
+                    false
+                  )}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {t.billingCurrentMonthNet}: {formatMoney(billing.current_month_net_sales_cents)}
+                </Text>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="md" p="md">
+              <Stack gap={4}>
+                <Text size="xs" c="dimmed">
+                  {t.billingEstimated1Pct}
+                </Text>
+                <Text size="xl" fw={700} c="teal">
+                  {formatMoney(billing.current_month_estimated_fee_cents)}
+                </Text>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  {billing.current_billing_month} · {billing.next_settlement_date}
+                </Text>
+              </Stack>
+            </Paper>
+          </SimpleGrid>
 
           <BillingRetentionAlerts
             notices={billing.retention_notices ?? []}
@@ -341,6 +368,6 @@ export function BillingSubscriptionView() {
         onConfirm={handleConfirmModal}
         onCancel={() => setConfirmAction(null)}
       />
-    </div>
+    </Stack>
   );
 }

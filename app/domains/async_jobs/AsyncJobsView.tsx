@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Alert, Badge, Button, Code, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
 import { AlertTriangle, Download, Play, Upload } from "lucide-react";
 import { jobsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
@@ -7,7 +8,94 @@ import { PAGINATION, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { JobsResponse } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { StatusBadge } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
+
+const LOCATION_KEY_RE = /(location|path|url|uri|file|key|bucket|storage)/i;
+
+function formatArtifactValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return JSON.stringify(value);
+}
+
+function JobArtifactCell({
+  summary,
+  errorMessage,
+  canDownloadCsv,
+  onDownloadCsv,
+}: {
+  summary: Record<string, unknown>;
+  errorMessage: string | null;
+  canDownloadCsv: boolean;
+  onDownloadCsv: () => void;
+}) {
+  if (errorMessage) {
+    return (
+      <Text size="xs" c="red">
+        {errorMessage}
+      </Text>
+    );
+  }
+
+  const entries = Object.entries(summary ?? {});
+  const badges: Array<[string, string]> = [];
+  const locations: Array<[string, string]> = [];
+
+  for (const [key, rawVal] of entries) {
+    const formatted = formatArtifactValue(rawVal);
+    if (LOCATION_KEY_RE.test(key) || formatted.length > 36 || formatted.includes("/")) {
+      locations.push([key, formatted]);
+    } else {
+      badges.push([key, formatted]);
+    }
+  }
+
+  return (
+    <Group gap="xs" align="center" wrap="wrap">
+      {badges.length === 0 && locations.length === 0 && (
+        <Text size="xs" c="dimmed">
+          —
+        </Text>
+      )}
+      {badges.map(([key, val]) => (
+        <Badge key={key} variant="light" color="gray" radius="sm" size="xs" ff="monospace">
+          {key}: {val}
+        </Badge>
+      ))}
+      {locations.map(([key, val]) => (
+        <Code
+          key={key}
+          fz="11px"
+          title={`${key}: ${val}`}
+          style={{
+            maxWidth: 240,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            display: "inline-block",
+          }}
+        >
+          {val}
+        </Code>
+      ))}
+      {canDownloadCsv && (
+        <Button
+          type="button"
+          variant="default"
+          size="compact-xs"
+          leftSection={<Download className="h-3 w-3" aria-hidden="true" />}
+          style={{ whiteSpace: "nowrap" }}
+          onClick={onDownloadCsv}
+        >
+          CSV
+        </Button>
+      )}
+    </Group>
+  );
+}
 
 export function AsyncJobsView() {
   const { token } = useAuth();
@@ -100,110 +188,111 @@ export function AsyncJobsView() {
   }
 
   return (
-    <div className="space-y-6">
+    <Stack gap="lg">
       <div>
-        <h1 className="text-2xl font-bold text-stone-900">{t.jobsTitle}</h1>
-        <p className="font-mono text-xs text-teal-800">
+        <Title order={1} size="h2">
+          {t.jobsTitle}
+        </Title>
+        <Text ff="monospace" size="xs" c="teal">
           cloud_provider={data?.cloud_provider || dashboard.cloud.provider}
-        </p>
+        </Text>
       </div>
 
       {msg && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900">
+        <Alert color="teal" variant="light" radius="md">
           {msg}
-        </div>
+        </Alert>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <Alert color="red" variant="light" radius="md">
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="flex flex-wrap gap-2.5">
-        <button
+      <Group gap="xs" wrap="wrap">
+        <Button
+          type="button"
+          size="xs"
           disabled={busy}
+          leftSection={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() => uploadSampleCsv(false)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white"
         >
-          <Upload className="h-3.5 w-3.5" /> {t.enqueueValidCsv}
-        </button>
-        <button
+          {t.enqueueValidCsv}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="light"
+          color="yellow"
           disabled={busy}
+          leftSection={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() => uploadSampleCsv(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"
         >
-          <AlertTriangle className="h-3.5 w-3.5" /> {t.enqueueCorruptCsv}
-        </button>
-        <button
+          {t.enqueueCorruptCsv}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="default"
           disabled={busy}
+          leftSection={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={triggerExport}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800"
         >
-          <Download className="h-3.5 w-3.5" /> {t.enqueueExport}
-        </button>
-        <button
+          {t.enqueueExport}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          color="teal"
           disabled={busy}
+          leftSection={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={runWorker}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white"
         >
-          <Play className="h-3.5 w-3.5" /> {t.runWorker}
-        </button>
-      </div>
+          {t.runWorker}
+        </Button>
+      </Group>
 
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
-            <tr>
-              <th className="px-4 py-3">Job</th>
-              <th className="px-4 py-3">Lane / Cloud</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Artifact</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {(data?.jobs || []).map((j) => (
-              <tr key={j.id}>
-                <td className="px-4 py-3 font-mono font-medium text-stone-900">{j.job_type}</td>
-                <td className="px-4 py-3 font-mono text-stone-600">
-                  {j.queue_lane} · {j.cloud_provider}
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                      j.status === "completed"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : j.status === "dead_lettered"
-                          ? "bg-red-50 text-red-700"
-                          : "bg-stone-100 text-stone-700"
-                    }`}
-                  >
-                    {j.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  {j.error_message ? (
-                    <span className="text-red-700">{j.error_message}</span>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-[11px] text-stone-600">
-                        {JSON.stringify(j.summary_json)}
-                      </span>
-                      {j.job_type === "export_orders" && j.status === "completed" && (
-                        <button
-                          onClick={() => downloadCsv(j.id)}
-                          className="rounded border border-stone-300 px-2 py-0.5 text-[11px] font-medium"
-                        >
-                          CSV
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
+        <Table.ScrollContainer minWidth={720}>
+          <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colJob}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colLaneCloud}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colArtifact}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {(data?.jobs || []).map((j) => (
+                <Table.Tr key={j.id}>
+                  <Table.Td style={{ whiteSpace: "nowrap" }}>
+                    <Text ff="monospace" fw={600} size="xs">
+                      {j.job_type}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td style={{ whiteSpace: "nowrap" }}>
+                    <Text ff="monospace" size="xs" c="dimmed">
+                      {j.queue_lane} · {j.cloud_provider}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td style={{ whiteSpace: "nowrap" }}>
+                    <StatusBadge value={j.status} size="xs" />
+                  </Table.Td>
+                  <Table.Td>
+                    <JobArtifactCell
+                      summary={j.summary_json}
+                      errorMessage={j.error_message}
+                      canDownloadCsv={j.job_type === "export_orders" && j.status === "completed"}
+                      onDownloadCsv={() => void downloadCsv(j.id)}
+                    />
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
 
       <PaginationBar
         page={page}
@@ -217,6 +306,6 @@ export function AsyncJobsView() {
           setPage(1);
         }}
       />
-    </div>
+    </Stack>
   );
 }
