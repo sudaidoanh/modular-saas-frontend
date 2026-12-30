@@ -3,13 +3,17 @@ import {
   accountingApi,
   auditApi,
   billingApi,
+  blogApi,
+  branchesApi,
   commerceApi,
   customerPortalApi,
   hrmApi,
   inventoryApi,
   jobsApi,
+  lookupApi,
   platformApi,
   publicSeoApi,
+  teamApi,
 } from "~/core/api/domainApis";
 import { ApiError } from "~/core/api/httpClient";
 import { API_ENDPOINTS } from "~/core/constants";
@@ -725,5 +729,194 @@ describe("domainApis PR #4 endpoints", () => {
       `${API_ENDPOINTS.ADMIN_ACCOUNTING_PERIOD_LOCKS}/2026%2F12%3Ffoo%3Dbar`
     );
     expect(fetchSpy.mock.calls[1]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("supports Phase 2 getById endpoints, Idempotency-Key forwarding, and version_lock updates", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "b-1",
+          code: "HQ",
+          name: "Saigon HQ",
+          city: "HCMC",
+          address: "D1",
+          manager_name: "Minh",
+          is_headquarters: true,
+          is_active: true,
+          version_lock: 2,
+          created_at: "2026-12-30T00:00:00Z",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          user_id: "u-1",
+          email: "seller@kuro.dev",
+          full_name: "Seller",
+          role: "seller",
+          branch_id: "b-1",
+          branch_name: "Saigon HQ",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "ord-1",
+          branch_id: "b-1",
+          branch_name: "Saigon HQ",
+          order_number: "ORD-1",
+          customer_email: "a@b.com",
+          customer_name: "Alice",
+          status: "paid",
+          payment_status: "succeeded",
+          total_cents: 5000,
+          commission_cents: 50,
+          currency: "USD",
+          notes: "",
+          version_lock: 3,
+          created_at: "2026-12-30T00:00:00Z",
+          items: [{ sku: "SKU-1", product_name: "Coat", quantity: 1, unit_price_cents: 5000 }],
+          refunds: [],
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "post-1",
+          slug: "story",
+          title: "Story",
+          excerpt: "Ex",
+          content_md: "Body",
+          seo_title: "Story",
+          seo_description: "Ex",
+          cover_image_url: "/images/blog-retail.svg",
+          author_name: "Admin",
+          is_published: true,
+          version_lock: 4,
+          published_at: "2026-12-30T00:00:00Z",
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "rec-1",
+          record_code: "CERT-1",
+          category: "warranty",
+          subject_name: "Coat",
+          status_badge: "verified",
+          summary: "Valid",
+          details: {},
+          query_fee_cents: 500,
+          version_lock: 2,
+          created_at: "2026-12-30T00:00:00Z",
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ id: "b-2" }))
+      .mockResolvedValueOnce(mockJsonResponse({ id: "ord-1", status: "shipped", version_lock: 4 }))
+      .mockResolvedValueOnce(mockJsonResponse({ id: "c-1", status: "suspended", version_lock: 2 }));
+
+    const branch = await branchesApi.getById("tok-1", "b-1");
+    expect(branch.version_lock).toBe(2);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_BRANCHES}/b-1`);
+
+    const member = await teamApi.getById("tok-1", "u-1");
+    expect(member.email).toBe("seller@kuro.dev");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_TEAM}/u-1`);
+
+    const order = await commerceApi.getOrderById("tok-1", "ord-1");
+    expect(order.version_lock).toBe(3);
+    expect(order.items).toHaveLength(1);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_ORDERS}/ord-1`);
+
+    const post = await blogApi.getPostById("tok-1", "post-1");
+    expect(post.cover_image_url).toBe("/images/blog-retail.svg");
+    expect(post.version_lock).toBe(4);
+    expect(fetchSpy.mock.calls[3]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_BLOG}/post-1`);
+
+    const rec = await lookupApi.getRecordById("tok-1", "rec-1");
+    expect(rec.version_lock).toBe(2);
+    expect(fetchSpy.mock.calls[4]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_LOOKUP_RECORDS}/rec-1`);
+
+    await branchesApi.create(
+      "tok-1",
+      { code: "DN", name: "Da Nang", city: "Da Nang", address: "D1", manager_name: "An" },
+      "idem-branch-001"
+    );
+    expect(new Headers(fetchSpy.mock.calls[5]?.[1]?.headers).get("Idempotency-Key")).toBe(
+      "idem-branch-001"
+    );
+
+    await commerceApi.updateOrderStatus("tok-1", "ord-1", "shipped", 3);
+    expect(fetchSpy.mock.calls[6]?.[1]?.body).toBe(
+      JSON.stringify({ status: "shipped", version_lock: 3 })
+    );
+
+    await platformApi.updateCompanyStatus("tok-1", "c-1", "suspended", 1);
+    expect(fetchSpy.mock.calls[7]?.[1]?.body).toBe(
+      JSON.stringify({ status: "suspended", version_lock: 1 })
+    );
+  });
+
+  it("calls commerceApi.getCategoryById, commerceApi.getProductById, and hrmApi.getEmployeeById", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "cat-1",
+          name: "Outerwear",
+          slug: "outerwear",
+          description: "Coats & jackets",
+          icon: "shirt",
+          sort_order: 1,
+          is_visible: true,
+          version_lock: 2,
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "prod-1",
+          branch_id: "b-1",
+          category_id: "cat-1",
+          category_name: "Outerwear",
+          category_slug: "outerwear",
+          sku: "KURO-COAT-01",
+          name: "Kuro Trench Coat",
+          description: "Water-resistant trench",
+          price_cents: 22000,
+          currency: "USD",
+          stock_qty: 12,
+          image_url: "/images/product-coat.svg",
+          is_active: true,
+          version_lock: 3,
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          id: "emp-1",
+          branch_id: "b-1",
+          branch_name: "Saigon HQ",
+          employee_code: "EMP-001",
+          full_name: "An Nguyen",
+          email: "an@kuro.dev",
+          department: "Retail",
+          job_title: "Store Manager",
+          monthly_salary_cents: 280000,
+          status: "active",
+          version_lock: 5,
+          hired_at: "2026-01-15T00:00:00Z",
+        })
+      );
+
+    const category = await commerceApi.getCategoryById("tok-1", "cat-1");
+    expect(category.slug).toBe("outerwear");
+    expect(category.version_lock).toBe(2);
+    expect(fetchSpy.mock.calls[0]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_CATEGORIES}/cat-1`);
+
+    const product = await commerceApi.getProductById("tok-1", "prod-1");
+    expect(product.sku).toBe("KURO-COAT-01");
+    expect(product.version_lock).toBe(3);
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_PRODUCTS}/prod-1`);
+
+    const employee = await hrmApi.getEmployeeById("tok-1", "emp-1");
+    expect(employee.employee_code).toBe("EMP-001");
+    expect(employee.version_lock).toBe(5);
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/emp-1`);
   });
 });

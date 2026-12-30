@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Building2, CalendarCheck2, RefreshCw } from "lucide-react";
-import { platformApi } from "~/core/api/domainApis";
+import { generateIdempotencyKey, isConflictError, platformApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, INDUSTRY_OPTIONS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
+import type { DirectoryCompany, PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { formatMoney, hubUrl } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
+import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import { LoginView } from "~/domains/identity/LoginView";
 import { PlatformCompaniesPanel } from "./PlatformCompaniesPanel";
 import { PlatformOpsPanel } from "./PlatformOpsPanel";
@@ -18,17 +20,28 @@ export function PlatformConsoleView() {
   const [migrations, setMigrations] = useState<PlatformMigrationsStatus | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [staleConflict, setStaleConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [closeMonthConfirmOpen, setCloseMonthConfirmOpen] = useState(false);
+  const pendingCloseMonthKeyRef = useRef<string | null>(null);
 
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [industry, setIndustry] = useState<string>(INDUSTRY_OPTIONS[0].value);
   const [planCode, setPlanCode] = useState("growth");
+  const [onboardIdempotencyKey, setOnboardIdempotencyKey] = useState(() =>
+    generateIdempotencyKey("company-provision")
+  );
+
+  const resetOnboardKey = () => {
+    setOnboardIdempotencyKey(generateIdempotencyKey("company-provision"));
+  };
 
   const load = useCallback(async () => {
     if (!token) return;
     setError("");
+    setStaleConflict(false);
     try {
       const [ov, mig] = await Promise.all([
         platformApi.overview(token),
@@ -80,14 +93,20 @@ export function PlatformConsoleView() {
     setBusy(true);
     setError("");
     setMsg("");
+    setStaleConflict(false);
     try {
-      await platformApi.provisionCompany(token, {
-        slug,
-        name,
-        industry,
-        owner_email: ownerEmail,
-        plan_code: planCode,
-      });
+      await platformApi.provisionCompany(
+        token,
+        {
+          slug,
+          name,
+          industry,
+          owner_email: ownerEmail,
+          plan_code: planCode,
+        },
+        onboardIdempotencyKey
+      );
+      setOnboardIdempotencyKey(generateIdempotencyKey("company-provision"));
       setSlug("");
       setName("");
       setOwnerEmail("");
@@ -100,17 +119,35 @@ export function PlatformConsoleView() {
     }
   }
 
-  async function runMonthlyCloseAll() {
+  function requestCloseMonthAll() {
+    setError("");
+    setMsg("");
+    setStaleConflict(false);
+    if (!pendingCloseMonthKeyRef.current) {
+      pendingCloseMonthKeyRef.current = generateIdempotencyKey("platform-close-month");
+    }
+    setCloseMonthConfirmOpen(true);
+  }
+
+  async function confirmCloseMonthAll() {
     if (!token) return;
+    if (!pendingCloseMonthKeyRef.current) {
+      pendingCloseMonthKeyRef.current = generateIdempotencyKey("platform-close-month");
+    }
+    const idempotencyKey = pendingCloseMonthKeyRef.current;
+
     setBusy(true);
     setError("");
     setMsg("");
     try {
-      const res = await platformApi.closeMonthAll(token);
+      const res = await platformApi.closeMonthAll(token, undefined, idempotencyKey);
+      pendingCloseMonthKeyRef.current = null;
       setMsg(`1st-of-month close complete: issued/updated ${res.issued_count} company invoices.`);
+      setCloseMonthConfirmOpen(false);
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Monthly close failed");
+      setCloseMonthConfirmOpen(false);
     } finally {
       setBusy(false);
     }
@@ -152,22 +189,23 @@ export function PlatformConsoleView() {
     }
   }
 
-  async function toggleCompanyStatus(
-    companyId: string,
-    companyName: string,
-    currentStatus: string
-  ) {
+  async function toggleCompanyStatus(company: DirectoryCompany) {
     if (!token) return;
-    const nextStatus = currentStatus === "active" ? "suspended" : "active";
+    const nextStatus = company.status === "active" ? "suspended" : "active";
     setBusy(true);
     setError("");
     setMsg("");
+    setStaleConflict(false);
     try {
-      await platformApi.updateCompanyStatus(token, companyId, nextStatus);
-      setMsg(`${companyName}: ${nextStatus === "active" ? t.statusActive : t.statusSuspended}`);
+      await platformApi.updateCompanyStatus(token, company.id, nextStatus, company.version_lock);
+      setMsg(`${company.name}: ${nextStatus === "active" ? t.statusActive : t.statusSuspended}`);
       await load();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update company status");
+      if (isConflictError(err)) {
+        setStaleConflict(true);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to update company status");
+      }
     } finally {
       setBusy(false);
     }
@@ -229,8 +267,10 @@ export function PlatformConsoleView() {
               {t.platformMarkOverdueBtn}
             </button>
             <button
+              type="button"
+              data-testid="platform-close-month-btn"
               disabled={busy}
-              onClick={runMonthlyCloseAll}
+              onClick={requestCloseMonthAll}
               className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
             >
               <CalendarCheck2 className="h-4 w-4" />
@@ -238,6 +278,8 @@ export function PlatformConsoleView() {
             </button>
           </div>
         </div>
+
+        {staleConflict && <StaleVersionBanner onReload={load} reloading={busy} />}
 
         {msg && (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
@@ -286,11 +328,26 @@ export function PlatformConsoleView() {
               ownerEmail={ownerEmail}
               industry={industry}
               planCode={planCode}
-              onSlugChange={setSlug}
-              onNameChange={setName}
-              onOwnerEmailChange={setOwnerEmail}
-              onIndustryChange={setIndustry}
-              onPlanCodeChange={setPlanCode}
+              onSlugChange={(v) => {
+                setSlug(v);
+                resetOnboardKey();
+              }}
+              onNameChange={(v) => {
+                setName(v);
+                resetOnboardKey();
+              }}
+              onOwnerEmailChange={(v) => {
+                setOwnerEmail(v);
+                resetOnboardKey();
+              }}
+              onIndustryChange={(v) => {
+                setIndustry(v);
+                resetOnboardKey();
+              }}
+              onPlanCodeChange={(v) => {
+                setPlanCode(v);
+                resetOnboardKey();
+              }}
               onToggleCompanyStatus={toggleCompanyStatus}
               onOnboardCompany={onboardCompany}
             />
@@ -304,6 +361,17 @@ export function PlatformConsoleView() {
           </>
         )}
       </main>
+
+      <ConfirmDangerModal
+        open={closeMonthConfirmOpen}
+        variant="warning"
+        title={t.dangerCloseMonthTitle}
+        description={t.dangerCloseMonthDesc}
+        confirmLabel={t.platformCloseAllBtn}
+        loading={busy}
+        onConfirm={confirmCloseMonthAll}
+        onCancel={() => setCloseMonthConfirmOpen(false)}
+      />
     </div>
   );
 }

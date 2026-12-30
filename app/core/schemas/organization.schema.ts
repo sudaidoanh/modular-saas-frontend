@@ -9,6 +9,7 @@ export const BranchSchema = z.object({
   manager_name: z.string(),
   is_headquarters: z.boolean(),
   is_active: z.boolean(),
+  version_lock: z.number().int().optional().default(1),
   created_at: z.string(),
 });
 export type Branch = z.infer<typeof BranchSchema>;
@@ -58,6 +59,7 @@ export const WorkspaceUiConfigSchema = z.object({
   homepage_blocks: z.array(HomepageBlockSchema),
   sidebar_items: z.array(SidebarItemSchema),
   dashboard_panels: z.array(DashboardPanelSchema),
+  version_lock: z.number().int().optional().default(1),
   updated_at: z.string(),
 });
 export type WorkspaceUiConfig = z.infer<typeof WorkspaceUiConfigSchema>;
@@ -70,6 +72,7 @@ export const PublicCompanySummarySchema = z.object({
   schema_name: z.string(),
   plan_code: z.string(),
   enabled_modules: z.array(z.string()),
+  version_lock: z.number().int().optional().default(1),
 });
 export type PublicCompanySummary = z.infer<typeof PublicCompanySummarySchema>;
 

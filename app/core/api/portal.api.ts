@@ -19,7 +19,7 @@ export const portalApi = {
       schema: PortalBundleSchema,
     });
   },
-  updateLayout: (token: string, payload: Record<string, unknown>) =>
+  updateLayout: (token: string, payload: Record<string, unknown> & { version_lock?: number }) =>
     httpRequest(API_ENDPOINTS.ADMIN_LAYOUT, {
       method: "PUT",
       token,

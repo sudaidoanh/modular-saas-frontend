@@ -1,14 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "~/core/api/httpClient";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse, Employee, PayrollRun } from "~/core/schemas";
 import { HrmAdminView } from "~/domains/hrm/HrmAdminView";
+import { HrmEmployeeDetailView } from "~/domains/hrm/HrmEmployeeDetailView";
+import { HrmEmployeeFormView } from "~/domains/hrm/HrmEmployeeFormView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockListEmployees = vi.fn();
+const mockGetEmployeeById = vi.fn();
 const mockCreateEmployee = vi.fn();
 const mockUpdateEmployee = vi.fn();
 const mockDeleteEmployee = vi.fn();
@@ -24,19 +29,26 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  hrmApi: {
-    listEmployees: (...args: unknown[]) => mockListEmployees(...args),
-    createEmployee: (...args: unknown[]) => mockCreateEmployee(...args),
-    updateEmployee: (...args: unknown[]) => mockUpdateEmployee(...args),
-    deleteEmployee: (...args: unknown[]) => mockDeleteEmployee(...args),
-    listPayrollRuns: (...args: unknown[]) => mockListPayrollRuns(...args),
-    runPayroll: (...args: unknown[]) => mockRunPayroll(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    hrmApi: {
+      listEmployees: (...args: unknown[]) => mockListEmployees(...args),
+      getEmployeeById: (...args: unknown[]) => mockGetEmployeeById(...args),
+      createEmployee: (...args: unknown[]) => mockCreateEmployee(...args),
+      updateEmployee: (...args: unknown[]) => mockUpdateEmployee(...args),
+      deleteEmployee: (...args: unknown[]) => mockDeleteEmployee(...args),
+      listPayrollRuns: (...args: unknown[]) => mockListPayrollRuns(...args),
+      runPayroll: (...args: unknown[]) => mockRunPayroll(...args),
+    },
+  };
+});
 
 const SAMPLE_PAYROLL_RUNS: PayrollRun[] = [
   {
@@ -66,6 +78,7 @@ const SAMPLE_EMPLOYEES: Employee[] = [
     job_title: "Lead Barista",
     monthly_salary_cents: 250000,
     status: "active",
+    version_lock: 2,
     hired_at: "2026-01-15T00:00:00Z",
   },
 ];
@@ -91,6 +104,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Minh Tran",
       is_headquarters: true,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-01-01T00:00:00Z",
     },
     {
@@ -102,6 +116,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Linh Pham",
       is_headquarters: false,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-02-01T00:00:00Z",
     },
   ],
@@ -132,6 +147,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -153,7 +169,7 @@ function renderView() {
   );
 }
 
-describe("HrmAdminView", () => {
+describe("HrmAdminView & Dedicated Detail/Form Views", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -176,6 +192,7 @@ describe("HrmAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListEmployees.mockResolvedValue(SAMPLE_EMPLOYEES);
+    mockGetEmployeeById.mockResolvedValue(SAMPLE_EMPLOYEES[0]);
     mockCreateEmployee.mockResolvedValue({ id: "emp-new" });
     mockUpdateEmployee.mockResolvedValue({ status: "updated" });
     mockDeleteEmployee.mockResolvedValue({ status: "deleted" });
@@ -195,65 +212,111 @@ describe("HrmAdminView", () => {
     });
   });
 
-  it("supports inline edit and save for an employee row, and cancel without calling update", async () => {
-    renderView();
+  it("renders a read-only employees table with zero inline inputs/selects and dedicated links", async () => {
+    const { container } = renderView();
 
     expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+    const employeeRow = screen.getByTestId("employee-row-emp-1");
+    expect(employeeRow.querySelectorAll("input, select, form")).toHaveLength(0);
+    expect(container.querySelector("input[placeholder='EMP-099']")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("edit-employee-emp-1"));
-    expect(screen.getByLabelText("Edit department for EMP-001")).toHaveValue("Operations");
-    expect(screen.getByLabelText("Edit job_title for EMP-001")).toHaveValue("Lead Barista");
-    expect(screen.getByLabelText("Edit monthly_salary_cents for EMP-001")).toHaveValue(250000);
-    expect(screen.getByLabelText("Edit branch for EMP-001")).toHaveValue("branch-hq");
-
-    fireEvent.click(screen.getByTestId("cancel-employee-emp-1"));
-    expect(mockUpdateEmployee).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("edit-employee-emp-1"));
-    fireEvent.change(screen.getByLabelText("Edit department for EMP-001"), {
-      target: { value: "Roasting" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit job_title for EMP-001"), {
-      target: { value: "Head Roaster" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit monthly_salary_cents for EMP-001"), {
-      target: { value: "320000" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit branch for EMP-001"), {
-      target: { value: "branch-hn" },
-    });
-    fireEvent.click(screen.getByTestId("save-employee-emp-1"));
-
-    await waitFor(() => {
-      expect(mockUpdateEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1", {
-        department: "Roasting",
-        job_title: "Head Roaster",
-        monthly_salary_cents: 320000,
-        branch_id: "branch-hn",
-      });
-    });
-    await waitFor(() => {
-      expect(mockListEmployees).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
+    expect(screen.getByTestId("new-employee-link")).toHaveAttribute("href", "/admin/hrm/new");
+    expect(screen.getByTestId("view-employee-emp-1")).toHaveAttribute("href", "/admin/hrm/emp-1");
+    expect(screen.getByTestId("edit-employee-emp-1")).toHaveAttribute(
+      "href",
+      "/admin/hrm/emp-1/edit"
+    );
   });
 
-  it("deletes an employee row and reloads list and dashboard", async () => {
+  it("gates employee deletion behind ConfirmDangerModal", async () => {
     renderView();
 
     expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("delete-employee-emp-1"));
 
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockDeleteEmployee).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockDeleteEmployee).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("delete-employee-emp-1"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
     await waitFor(() => {
       expect(mockDeleteEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1");
-    });
-    await waitFor(() => {
       expect(mockListEmployees).toHaveBeenCalledTimes(2);
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
   });
 
-  it("hides Create, Edit, and Delete controls when user lacks hrm:write", async () => {
+  it("gates Run Monthly Payroll behind ConfirmDangerModal and reuses Idempotency-Key across retry", async () => {
+    mockRunPayroll.mockRejectedValueOnce(new Error("Temporary ledger lock")).mockResolvedValueOnce({
+      id: "pay-2",
+      branch_id: "branch-hn",
+      branch_name: "Hanoi Flagship",
+      pay_month: "2026-12",
+      employee_count: 3,
+      total_salary_cents: 780000,
+      journal_entry_id: "je-pay-2",
+      entry_number: "JE-PAY-2026-12",
+      status: "posted",
+      run_by_email: "owner@kuro.dev",
+      created_at: "2026-12-30T10:00:00Z",
+    });
+
+    renderView();
+
+    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Pay Month (YYYY-MM)"), {
+      target: { value: "2026-12" },
+    });
+    fireEvent.change(screen.getByLabelText("Payroll Branch"), {
+      target: { value: "branch-hn" },
+    });
+
+    // Submit opens modal without calling runPayroll yet
+    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockRunPayroll).not.toHaveBeenCalled();
+
+    // Cancel closes modal safely
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockRunPayroll).not.toHaveBeenCalled();
+
+    // Confirm first attempt -> transient failure
+    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Run Monthly Payroll" })
+    );
+    expect(await screen.findByText("Temporary ledger lock")).toBeInTheDocument();
+
+    // Retry reuses the EXACT same Idempotency-Key
+    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Run Monthly Payroll" })
+    );
+
+    await waitFor(() => {
+      expect(mockRunPayroll).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId("payroll-notice")).toHaveTextContent("JE-PAY-2026-12");
+    });
+
+    const firstKey = mockRunPayroll.mock.calls[0]?.[2];
+    const secondKey = mockRunPayroll.mock.calls[1]?.[2];
+    expect(firstKey).toMatch(/^payroll-run-2026-12-/);
+    expect(secondKey).toBe(firstKey);
+    expect(mockRunPayroll).toHaveBeenLastCalledWith(
+      "test-jwt-token",
+      { pay_month: "2026-12", branch_id: "branch-hn" },
+      firstKey
+    );
+  });
+
+  it("hides Create, Edit, Delete, and Run Payroll controls without hrm:write while keeping Detail link", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -271,9 +334,10 @@ describe("HrmAdminView", () => {
     renderView();
 
     expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+    expect(screen.getByTestId("view-employee-emp-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("new-employee-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-employee-emp-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-employee-emp-1")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("EMP-099")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run Monthly Payroll" })).not.toBeInTheDocument();
     expect(screen.getByText("JE-PAY-2026-11")).toBeInTheDocument();
   });
@@ -297,52 +361,106 @@ describe("HrmAdminView", () => {
     expect(mockListPayrollRuns).not.toHaveBeenCalled();
   });
 
-  it("renders payroll run history and submits a monthly payroll run with journal entry banner", async () => {
-    renderView();
+  it("creates an employee on /admin/hrm/new with Idempotency-Key", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/hrm/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/hrm/new" element={<HrmEmployeeFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
 
-    // Existing payroll history rendered
-    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
-    expect(screen.getByText("2026-11")).toBeInTheDocument();
-    expect(screen.getByText("$12,500.00")).toBeInTheDocument();
-    expect(screen.getByText("posted")).toBeInTheDocument();
-
-    // Run monthly payroll form
-    fireEvent.change(screen.getByLabelText("Pay Month (YYYY-MM)"), {
-      target: { value: "2026-12" },
+    fireEvent.change(screen.getByLabelText("Employee Code"), { target: { value: "emp-099" } });
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Linh Pham" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "linh@kuro.dev" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Roasting" } });
+    fireEvent.change(screen.getByLabelText("Job Title"), { target: { value: "Head Roaster" } });
+    fireEvent.change(screen.getByLabelText("Monthly Salary (USD)"), {
+      target: { value: "3200.00" },
     });
-    fireEvent.change(screen.getByLabelText("Payroll Branch"), {
-      target: { value: "branch-hn" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
+    fireEvent.click(screen.getByTestId("submit-employee-form"));
 
     await waitFor(() => {
-      expect(mockRunPayroll).toHaveBeenCalledWith("test-jwt-token", {
-        pay_month: "2026-12",
-        branch_id: "branch-hn",
-      });
+      expect(mockCreateEmployee).toHaveBeenCalledWith(
+        "test-jwt-token",
+        {
+          branch_id: "branch-hq",
+          employee_code: "EMP-099",
+          full_name: "Linh Pham",
+          email: "linh@kuro.dev",
+          department: "Roasting",
+          job_title: "Head Roaster",
+          monthly_salary_cents: 320000,
+        },
+        expect.stringMatching(/^employee-create-/)
+      );
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/hrm");
     });
+  });
+
+  it("edits an employee with version_lock and displays StaleVersionBanner on 409 Conflict", async () => {
+    mockUpdateEmployee.mockRejectedValueOnce(new ApiError("Version conflict", 409));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/hrm/emp-1/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/hrm/:id/edit" element={<HrmEmployeeFormView mode="edit" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByDisplayValue("An Nguyen")).toBeInTheDocument();
+    expect(screen.getByTestId("employee-form-version")).toHaveTextContent("v2");
+
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Roasting" } });
+    fireEvent.click(screen.getByTestId("submit-employee-form"));
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateEmployee).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "emp-1",
+      expect.objectContaining({ department: "Roasting", version_lock: 2 })
+    );
+
+    mockGetEmployeeById.mockResolvedValueOnce({ ...SAMPLE_EMPLOYEES[0], version_lock: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("employee-form-version")).toHaveTextContent("v3");
+    });
+  });
+
+  it("renders HrmEmployeeDetailView and deletes via ConfirmDangerModal redirecting to /admin/hrm", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/hrm/emp-1"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/hrm/:id" element={<HrmEmployeeDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("An Nguyen")).toBeInTheDocument();
+    expect(screen.getByTestId("employee-detail-version")).toHaveTextContent("v2");
+    expect(screen.getByTestId("detail-edit-employee")).toHaveAttribute(
+      "href",
+      "/admin/hrm/emp-1/edit"
+    );
+
+    fireEvent.click(screen.getByTestId("detail-delete-employee"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
-      expect(mockListPayrollRuns).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+      expect(mockDeleteEmployee).toHaveBeenCalledWith("test-jwt-token", "emp-1");
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/hrm");
     });
-
-    expect(screen.getByTestId("payroll-notice")).toHaveTextContent("JE-PAY-2026-12");
   });
 
-  it("displays an error banner when running payroll fails", async () => {
-    mockRunPayroll.mockRejectedValueOnce(new Error("Payroll already executed for 2026-12"));
-
-    renderView();
-
-    expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Run Monthly Payroll" }));
-
-    expect(await screen.findByText("Payroll already executed for 2026-12")).toBeInTheDocument();
-    expect(mockReloadDashboard).not.toHaveBeenCalled();
-  });
-
-  it("defaults payrollBranchId to actor.branch_scope_id when scoped", async () => {
+  it("defaults payrollBranchId to actor.branch_scope_id when scoped and guards hrm:read", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -354,13 +472,12 @@ describe("HrmAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
 
-    renderView();
-
+    const { unmount } = renderView();
     expect(await screen.findByText("JE-PAY-2026-11")).toBeInTheDocument();
     expect(screen.getByLabelText("Payroll Branch")).toHaveValue("branch-hn");
-  });
+    unmount();
 
-  it("shows friendly permission card and skips API calls when actor lacks hrm:read", () => {
+    vi.clearAllMocks();
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -376,7 +493,6 @@ describe("HrmAdminView", () => {
     });
 
     renderView();
-
     expect(screen.getByTestId("hrm-permission-denied")).toHaveTextContent(PERMISSIONS.HRM_READ);
     expect(mockListEmployees).not.toHaveBeenCalled();
     expect(mockListPayrollRuns).not.toHaveBeenCalled();

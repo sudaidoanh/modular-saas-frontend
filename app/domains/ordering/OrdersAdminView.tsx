@@ -1,12 +1,13 @@
-import React, { Fragment, useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router";
-import { RotateCcw, Search } from "lucide-react";
-import { commerceApi } from "~/core/api/domainApis";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useOutletContext } from "react-router";
+import { Eye, RotateCcw, Search } from "lucide-react";
+import { commerceApi, generateIdempotencyKey } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { ORDER_STATUSES, PAGINATION, PERMISSIONS } from "~/core/constants";
+import { ORDER_STATUSES, PAGINATION, PERMISSIONS, adminOrderDetailPath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Order } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
 function paymentBadgeClass(status: string): string {
@@ -14,6 +15,13 @@ function paymentBadgeClass(status: string): string {
   if (status === "partially_refunded") return "bg-amber-50 text-amber-800";
   if (status === "refunded") return "bg-rose-50 text-rose-800";
   return "bg-stone-100 text-stone-700";
+}
+
+function orderStatusBadgeClass(status: string): string {
+  if (status === "delivered" || status === "paid") return "bg-emerald-50 text-emerald-800";
+  if (status === "shipped" || status === "processing") return "bg-sky-50 text-sky-800";
+  if (status === "cancelled" || status === "refunded") return "bg-rose-50 text-rose-800";
+  return "bg-amber-50 text-amber-800";
 }
 
 export function OrdersAdminView() {
@@ -29,11 +37,9 @@ export function OrdersAdminView() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [refundingOrderId, setRefundingOrderId] = useState<string | null>(null);
-  const [refundAmount, setRefundAmount] = useState("");
-  const [refundReason, setRefundReason] = useState("");
-  const [refundRestock, setRefundRestock] = useState(false);
-  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [refundTarget, setRefundTarget] = useState<Order | null>(null);
+  const [refunding, setRefunding] = useState(false);
+  const pendingRefundKeysRef = useRef<Map<string, string>>(new Map());
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -51,63 +57,68 @@ export function OrdersAdminView() {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
   }, [load]);
 
-  async function updateStatus(orderId: string, status: string) {
-    if (!token) return;
+  function openRefundConfirm(order: Order) {
     setError("");
     setNotice("");
-    try {
-      await commerceApi.updateOrderStatus(token, orderId, status);
-      await load();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Update failed");
-    }
-  }
-
-  function openRefundPanel(order: Order) {
-    const remainingCents = order.total_cents - (order.refunded_cents || 0);
-    setError("");
-    setNotice("");
-    setRefundingOrderId(order.id);
-    setRefundAmount((remainingCents / 100).toFixed(2));
-    setRefundReason("");
-    setRefundRestock(false);
-  }
-
-  async function submitRefund(e: React.FormEvent, order: Order) {
-    e.preventDefault();
-    if (!token) return;
-    const remainingCents = order.total_cents - (order.refunded_cents || 0);
-    const amountCents = Math.round(Number(refundAmount) * 100);
-    if (!Number.isFinite(amountCents) || amountCents <= 0 || amountCents > remainingCents) {
-      setError(
-        `Refund amount must be between $0.01 and ${formatMoney(remainingCents, order.currency)}`
+    if (!pendingRefundKeysRef.current.has(order.id)) {
+      pendingRefundKeysRef.current.set(
+        order.id,
+        generateIdempotencyKey(`order-refund-${order.id}`)
       );
+    }
+    setRefundTarget(order);
+  }
+
+  async function confirmQuickRefund() {
+    if (!token || !refundTarget) return;
+    const remainingCents = refundTarget.total_cents - (refundTarget.refunded_cents || 0);
+    if (remainingCents <= 0) {
+      setRefundTarget(null);
       return;
     }
-    setBusyOrderId(order.id);
+
+    let idempotencyKey = pendingRefundKeysRef.current.get(refundTarget.id);
+    if (!idempotencyKey) {
+      idempotencyKey = generateIdempotencyKey(`order-refund-${refundTarget.id}`);
+      pendingRefundKeysRef.current.set(refundTarget.id, idempotencyKey);
+    }
+
+    setRefunding(true);
     setError("");
     setNotice("");
     try {
-      await commerceApi.refundOrder(token, order.id, {
-        amount_cents: amountCents,
-        reason: refundReason,
-        restock_items: refundRestock,
-      });
-      setNotice(
-        `${t.refundTitle} — ${order.order_number} (${formatMoney(amountCents, order.currency)})`
+      await commerceApi.refundOrder(
+        token,
+        refundTarget.id,
+        {
+          amount_cents: remainingCents,
+          reason: "Admin full refund",
+          restock_items: false,
+        },
+        idempotencyKey
       );
-      setRefundingOrderId(null);
+      pendingRefundKeysRef.current.delete(refundTarget.id);
+      setNotice(
+        `${t.refundTitle} — ${refundTarget.order_number} (${formatMoney(
+          remainingCents,
+          refundTarget.currency
+        )})`
+      );
+      setRefundTarget(null);
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Refund failed");
+      setRefundTarget(null);
     } finally {
-      setBusyOrderId(null);
+      setRefunding(false);
     }
   }
 
-  const colCount = canManage ? 8 : 7;
   const totalPages = Math.max(1, Math.ceil(total / PAGINATION.DEFAULT_PAGE_SIZE));
+  const refundTargetRemaining = refundTarget
+    ? refundTarget.total_cents - (refundTarget.refunded_cents || 0)
+    : 0;
 
   return (
     <div className="space-y-5">
@@ -148,6 +159,7 @@ export function OrdersAdminView() {
           </select>
         </div>
       </div>
+
       {notice && (
         <div
           data-testid="orders-notice"
@@ -161,6 +173,7 @@ export function OrdersAdminView() {
           {error}
         </div>
       )}
+
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
@@ -168,188 +181,104 @@ export function OrdersAdminView() {
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">Order</th>
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">Branch</th>
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">Customer</th>
+              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Status</th>
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">Payment</th>
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">Total</th>
               <th className="whitespace-nowrap px-3 py-2.5 font-medium">1% Fee</th>
-              <th className="whitespace-nowrap px-3 py-2.5 font-medium">Status</th>
-              {canManage && (
-                <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Actions</th>
-              )}
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={colCount} className="px-4 py-8 text-center text-stone-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-stone-500">
                   {t.ordersEmpty}
                 </td>
               </tr>
             ) : (
-              orders.map((o) => {
-                const refundedCents = o.refunded_cents || 0;
-                const remainingCents = o.total_cents - refundedCents;
+              orders.map((order) => {
+                const refundedCents = order.refunded_cents || 0;
+                const remainingCents = order.total_cents - refundedCents;
                 const canRefund =
                   canManage &&
-                  (o.payment_status === "paid" || o.payment_status === "partially_refunded") &&
+                  (order.payment_status === "paid" ||
+                    order.payment_status === "partially_refunded") &&
                   remainingCents > 0;
-                const isRefunding = canRefund && refundingOrderId === o.id;
-                const isBusy = busyOrderId === o.id;
 
                 return (
-                  <Fragment key={o.id}>
-                    <tr>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold text-stone-900">
-                        {o.order_number}
-                      </td>
-                      <td className="px-3 py-2.5 text-stone-700">{o.branch_name}</td>
-                      <td className="max-w-[190px] px-3 py-2.5">
-                        <div className="truncate font-medium text-stone-900">{o.customer_name}</div>
-                        <div className="truncate text-stone-500">{o.customer_email}</div>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <span
-                          data-testid={`payment-status-${o.id}`}
-                          className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${paymentBadgeClass(
-                            o.payment_status
-                          )}`}
+                  <tr key={order.id} data-testid={`order-row-${order.id}`}>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold text-stone-900">
+                      {order.order_number}
+                    </td>
+                    <td className="px-3 py-2.5 text-stone-700">{order.branch_name}</td>
+                    <td className="max-w-[190px] px-3 py-2.5">
+                      <div className="truncate font-medium text-stone-900">
+                        {order.customer_name}
+                      </div>
+                      <div className="truncate text-stone-500">{order.customer_email}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <span
+                        data-testid={`order-status-${order.id}`}
+                        className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${orderStatusBadgeClass(
+                          order.status
+                        )}`}
+                      >
+                        {order.status}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <span
+                        data-testid={`payment-status-${order.id}`}
+                        className={`inline-block rounded-full px-2 py-0.5 font-mono text-[11px] ${paymentBadgeClass(
+                          order.payment_status
+                        )}`}
+                      >
+                        {order.payment_status}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-semibold">
+                      <div>{formatMoney(order.total_cents, order.currency)}</div>
+                      {refundedCents > 0 && (
+                        <div
+                          data-testid={`order-refunded-${order.id}`}
+                          className="mt-0.5 font-mono text-[11px] font-normal text-rose-700"
                         >
-                          {o.payment_status}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-semibold">
-                        <div>{formatMoney(o.total_cents, o.currency)}</div>
-                        {refundedCents > 0 && (
-                          <div
-                            data-testid={`order-refunded-${o.id}`}
-                            className="mt-0.5 font-mono text-[11px] font-normal text-rose-700"
-                          >
-                            {t.refundedLabel}: {formatMoney(refundedCents, o.currency)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-teal-800">
-                        {formatMoney(o.commission_cents, o.currency)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <select
-                          disabled={!canManage}
-                          value={o.status}
-                          onChange={(e) => updateStatus(o.id, e.target.value)}
-                          className="rounded border border-stone-300 bg-white px-2 py-1 text-xs disabled:opacity-60"
-                        >
-                          {ORDER_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      {canManage && (
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                          {canRefund && (
-                            <button
-                              type="button"
-                              data-testid={`open-refund-${o.id}`}
-                              disabled={isBusy}
-                              onClick={() => openRefundPanel(o)}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                            >
-                              <RotateCcw className="h-3 w-3 shrink-0" /> {t.refundBtn}
-                            </button>
-                          )}
-                        </td>
+                          {t.refundedLabel}: {formatMoney(refundedCents, order.currency)}
+                        </div>
                       )}
-                    </tr>
-                    {isRefunding && (
-                      <tr className="bg-amber-50/40">
-                        <td colSpan={colCount} className="px-4 py-3.5">
-                          <form onSubmit={(e) => submitRefund(e, o)} className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-stone-900">
-                                {t.refundTitle} —{" "}
-                                <span className="font-mono text-teal-800">{o.order_number}</span>
-                              </p>
-                              <span className="font-mono text-[11px] text-stone-500">
-                                Max: {formatMoney(remainingCents, o.currency)}
-                              </span>
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-3">
-                              <div>
-                                <label
-                                  htmlFor={`refund-amount-${o.id}`}
-                                  className="mb-1 block text-[11px] font-medium text-stone-600"
-                                >
-                                  {t.refundAmountLabel}
-                                </label>
-                                <input
-                                  id={`refund-amount-${o.id}`}
-                                  type="number"
-                                  step="0.01"
-                                  min="0.01"
-                                  max={(remainingCents / 100).toFixed(2)}
-                                  value={refundAmount}
-                                  onChange={(e) => setRefundAmount(e.target.value)}
-                                  required
-                                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs"
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <label
-                                  htmlFor={`refund-reason-${o.id}`}
-                                  className="mb-1 block text-[11px] font-medium text-stone-600"
-                                >
-                                  {t.refundReasonLabel}
-                                </label>
-                                <input
-                                  id={`refund-reason-${o.id}`}
-                                  type="text"
-                                  required
-                                  minLength={3}
-                                  value={refundReason}
-                                  onChange={(e) => setRefundReason(e.target.value)}
-                                  placeholder="Customer requested refund"
-                                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-                                />
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-700">
-                                <input
-                                  type="checkbox"
-                                  checked={refundRestock}
-                                  onChange={(e) => setRefundRestock(e.target.checked)}
-                                  className="h-3.5 w-3.5 rounded border-stone-300"
-                                />
-                                <span>{t.refundRestockLabel}</span>
-                              </label>
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="submit"
-                                  disabled={isBusy}
-                                  className="rounded-lg bg-stone-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-                                >
-                                  {t.refundSubmitBtn}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setRefundingOrderId(null)}
-                                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                                >
-                                  {t.actionCancel}
-                                </button>
-                              </div>
-                            </div>
-                          </form>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-teal-800">
+                      {formatMoney(order.commission_cents, order.currency)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Link
+                          to={adminOrderDetailPath(order.id)}
+                          data-testid={`view-order-${order.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                          <Eye className="h-3 w-3 shrink-0" /> {t.viewDetail}
+                        </Link>
+                        {canRefund && (
+                          <button
+                            type="button"
+                            data-testid={`open-refund-${order.id}`}
+                            onClick={() => openRefundConfirm(order)}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                          >
+                            <RotateCcw className="h-3 w-3 shrink-0" /> {t.refundBtn}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
                 );
               })
             )}
           </tbody>
         </table>
+
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-600">
           <span data-testid="orders-pagination-summary" className="font-mono text-[11px]">
             {t.paginationTotal}: {total} · {page} / {totalPages}
@@ -376,6 +305,24 @@ export function OrdersAdminView() {
           </div>
         </div>
       </div>
+
+      <ConfirmDangerModal
+        open={refundTarget !== null}
+        variant="warning"
+        title={t.dangerRefundTitle}
+        description={
+          refundTarget
+            ? `${refundTarget.order_number} (${formatMoney(
+                refundTargetRemaining,
+                refundTarget.currency
+              )}) — ${t.dangerRefundDesc}`
+            : ""
+        }
+        confirmLabel={t.refundSubmitBtn}
+        loading={refunding}
+        onConfirm={confirmQuickRefund}
+        onCancel={() => setRefundTarget(null)}
+      />
     </div>
   );
 }

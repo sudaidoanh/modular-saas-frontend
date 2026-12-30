@@ -1,13 +1,18 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse, TeamMember } from "~/core/schemas";
 import { TeamAdminView } from "~/domains/team/TeamAdminView";
+import { TeamInviteView } from "~/domains/team/TeamInviteView";
+import { TeamMemberEditView } from "~/domains/team/TeamMemberEditView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockTeamList = vi.fn();
+const mockTeamGetById = vi.fn();
 const mockTeamInvite = vi.fn();
 const mockTeamUpdate = vi.fn();
 const mockTeamRemove = vi.fn();
@@ -22,20 +27,27 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  teamApi: {
-    list: (...args: unknown[]) => mockTeamList(...args),
-    invite: (...args: unknown[]) => mockTeamInvite(...args),
-    update: (...args: unknown[]) => mockTeamUpdate(...args),
-    remove: (...args: unknown[]) => mockTeamRemove(...args),
-  },
-  authApi: {
-    changePassword: (...args: unknown[]) => mockChangePassword(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    teamApi: {
+      list: (...args: unknown[]) => mockTeamList(...args),
+      getById: (...args: unknown[]) => mockTeamGetById(...args),
+      invite: (...args: unknown[]) => mockTeamInvite(...args),
+      update: (...args: unknown[]) => mockTeamUpdate(...args),
+      remove: (...args: unknown[]) => mockTeamRemove(...args),
+    },
+    authApi: {
+      changePassword: (...args: unknown[]) => mockChangePassword(...args),
+    },
+  };
+});
 
 const BASE_DASHBOARD: DashboardResponse = {
   company: {
@@ -58,6 +70,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Minh Tran",
       is_headquarters: true,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-01-01T00:00:00Z",
     },
     {
@@ -69,6 +82,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Linh Pham",
       is_headquarters: false,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-02-01T00:00:00Z",
     },
   ],
@@ -99,6 +113,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -131,7 +146,9 @@ const SAMPLE_MEMBERS: TeamMember[] = [
   },
 ];
 
-describe("TeamAdminView", () => {
+describe("TeamAdminView & Dedicated Invite/Edit Views", () => {
+  const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseAuth.mockReturnValue({
@@ -149,23 +166,30 @@ describe("TeamAdminView", () => {
     });
     mockUseOutletContext.mockReturnValue({
       dashboard: BASE_DASHBOARD,
-      reloadDashboard: vi.fn().mockResolvedValue(undefined),
+      reloadDashboard: mockReloadDashboard,
     });
     mockTeamList.mockResolvedValue(SAMPLE_MEMBERS);
+    mockTeamGetById.mockResolvedValue(SAMPLE_MEMBERS[1]);
     mockTeamInvite.mockResolvedValue({ user_id: "user-new" });
     mockTeamUpdate.mockResolvedValue({ status: "updated" });
     mockTeamRemove.mockResolvedValue({ status: "removed" });
     mockChangePassword.mockResolvedValue({ status: "password_changed" });
   });
 
-  it("renders invited member name, role, and branch scope badge", async () => {
-    render(
-      <LocaleProvider>
-        <TeamAdminView />
-      </LocaleProvider>
+  it("renders a read-only team table with zero inline selects/inputs, badges, and dedicated links", async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <TeamAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("Linh Pham")).toBeInTheDocument();
+    const tbody = container.querySelector("tbody");
+    expect(tbody).not.toBeNull();
+    expect(tbody?.querySelectorAll("input, select, form")).toHaveLength(0);
+
     expect(screen.getByText("manager@kuro.dev")).toBeInTheDocument();
     expect(screen.getByTestId("member-role-badge-user-mgr")).toHaveTextContent("branch_manager");
     expect(screen.getByTestId("member-scope-badge-user-mgr")).toHaveTextContent("Hanoi Flagship");
@@ -173,20 +197,61 @@ describe("TeamAdminView", () => {
       "All Branches (Company-Wide)"
     );
 
-    const selfRevokeBtn = screen.getByTestId("revoke-member-user-owner");
-    expect(selfRevokeBtn).toBeDisabled();
-    const otherRevokeBtn = screen.getByTestId("revoke-member-user-mgr");
-    expect(otherRevokeBtn).toBeEnabled();
+    expect(screen.getByTestId("invite-member-link")).toHaveAttribute("href", "/admin/team/invite");
+    expect(screen.getByTestId("edit-member-user-mgr")).toHaveAttribute(
+      "href",
+      "/admin/team/user-mgr/edit"
+    );
+
+    expect(screen.getByTestId("revoke-member-user-owner")).toBeDisabled();
+    expect(screen.getByTestId("revoke-member-user-mgr")).toBeEnabled();
   });
 
-  it("submitting the invite form invokes teamApi.invite with exact payload", async () => {
+  it("gates member revocation behind ConfirmDangerModal", async () => {
     render(
-      <LocaleProvider>
-        <TeamAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <TeamAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     await screen.findByText("Linh Pham");
+    fireEvent.click(screen.getByTestId("revoke-member-user-mgr"));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockTeamRemove).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockTeamRemove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("revoke-member-user-mgr"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke Access" })
+    );
+
+    await waitFor(() => {
+      expect(mockTeamRemove).toHaveBeenCalledWith("test-jwt-token", "user-mgr");
+      expect(mockTeamList).toHaveBeenCalledTimes(2);
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("invites a member on /admin/team/invite with Idempotency-Key reused across transient retry", async () => {
+    mockTeamInvite
+      .mockRejectedValueOnce(new Error("Temporary network timeout"))
+      .mockResolvedValueOnce({ user_id: "user-new" });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/team/invite"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/team/invite" element={<TeamInviteView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
 
     fireEvent.change(screen.getByLabelText("Full Name"), {
       target: { value: "An Nguyen" },
@@ -204,32 +269,50 @@ describe("TeamAdminView", () => {
       target: { value: "branch-hn" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Invite Team Member" }));
+    fireEvent.click(screen.getByTestId("submit-team-invite"));
+    expect(await screen.findByText("Temporary network timeout")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByTestId("submit-team-invite"));
     await waitFor(() => {
-      expect(mockTeamInvite).toHaveBeenCalledWith("test-jwt-token", {
+      expect(mockTeamInvite).toHaveBeenCalledTimes(2);
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/team");
+    });
+
+    const firstKey = mockTeamInvite.mock.calls[0]?.[2];
+    const secondKey = mockTeamInvite.mock.calls[1]?.[2];
+    expect(firstKey).toMatch(/^team-invite-/);
+    expect(secondKey).toBe(firstKey);
+    expect(mockTeamInvite).toHaveBeenLastCalledWith(
+      "test-jwt-token",
+      {
         full_name: "An Nguyen",
         email: "an@kuro.dev",
         password: "SecurePass123!",
         role: "seller",
         branch_id: "branch-hn",
-      });
-    });
+      },
+      firstKey
+    );
   });
 
-  it("clears branch scope back to All Branches by sending clear_branch_scope: true", async () => {
+  it("edits a team member on /admin/team/:memberId/edit and sends clear_branch_scope: true", async () => {
     render(
-      <LocaleProvider>
-        <TeamAdminView />
-      </LocaleProvider>
+      <MemoryRouter initialEntries={["/admin/team/user-mgr/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/team/:memberId/edit" element={<TeamMemberEditView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
-    await screen.findByText("Linh Pham");
+    expect(await screen.findByText("Linh Pham")).toBeInTheDocument();
+    expect(mockTeamGetById).toHaveBeenCalledWith("test-jwt-token", "user-mgr");
 
-    fireEvent.change(screen.getByLabelText("Branch scope for Linh Pham"), {
+    fireEvent.change(screen.getByLabelText("Branch Scope"), {
       target: { value: "" },
     });
-    fireEvent.click(screen.getByTestId("save-member-user-mgr"));
+    fireEvent.click(screen.getByTestId("submit-team-member-edit"));
 
     await waitFor(() => {
       expect(mockTeamUpdate).toHaveBeenCalledWith("test-jwt-token", "user-mgr", {
@@ -237,8 +320,8 @@ describe("TeamAdminView", () => {
         branch_id: null,
         clear_branch_scope: true,
       });
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/team");
     });
-    expect(await screen.findByText("Save: manager@kuro.dev")).toBeInTheDocument();
   });
 
   it("allows any authenticated user to submit Change Password and shows read-only notice without team:manage", async () => {
@@ -253,16 +336,19 @@ describe("TeamAdminView", () => {
           permissions: [],
         },
       },
-      reloadDashboard: vi.fn().mockResolvedValue(undefined),
+      reloadDashboard: mockReloadDashboard,
     });
 
     render(
-      <LocaleProvider>
-        <TeamAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <TeamAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(mockTeamList).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("invite-member-link")).not.toBeInTheDocument();
     expect(screen.getByText(/read-only/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Current Password"), {

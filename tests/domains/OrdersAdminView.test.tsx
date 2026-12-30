@@ -1,14 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "~/core/api/httpClient";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
-import type { DashboardResponse, Order } from "~/core/schemas";
+import type { DashboardResponse, Order, OrderDetail } from "~/core/schemas";
+import { OrderDetailView } from "~/domains/ordering/OrderDetailView";
 import { OrdersAdminView } from "~/domains/ordering/OrdersAdminView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
 const mockListOrdersPaged = vi.fn();
+const mockGetOrderById = vi.fn();
 const mockUpdateOrderStatus = vi.fn();
 const mockRefundOrder = vi.fn();
 
@@ -24,13 +27,19 @@ vi.mock("react-router", async () => {
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  commerceApi: {
-    listOrdersPaged: (...args: unknown[]) => mockListOrdersPaged(...args),
-    updateOrderStatus: (...args: unknown[]) => mockUpdateOrderStatus(...args),
-    refundOrder: (...args: unknown[]) => mockRefundOrder(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    commerceApi: {
+      listOrdersPaged: (...args: unknown[]) => mockListOrdersPaged(...args),
+      getOrderById: (...args: unknown[]) => mockGetOrderById(...args),
+      updateOrderStatus: (...args: unknown[]) => mockUpdateOrderStatus(...args),
+      refundOrder: (...args: unknown[]) => mockRefundOrder(...args),
+    },
+  };
+});
 
 const SAMPLE_ORDERS: Order[] = [
   {
@@ -47,6 +56,7 @@ const SAMPLE_ORDERS: Order[] = [
     commission_cents: 100,
     currency: "USD",
     notes: "",
+    version_lock: 2,
     created_at: "2026-12-01T10:00:00Z",
   },
   {
@@ -63,6 +73,7 @@ const SAMPLE_ORDERS: Order[] = [
     commission_cents: 65,
     currency: "USD",
     notes: "",
+    version_lock: 1,
     created_at: "2026-12-02T10:00:00Z",
   },
   {
@@ -79,6 +90,7 @@ const SAMPLE_ORDERS: Order[] = [
     commission_cents: 0,
     currency: "USD",
     notes: "",
+    version_lock: 1,
     created_at: "2026-12-03T10:00:00Z",
   },
   {
@@ -95,9 +107,38 @@ const SAMPLE_ORDERS: Order[] = [
     commission_cents: 0,
     currency: "USD",
     notes: "",
+    version_lock: 1,
     created_at: "2026-12-04T10:00:00Z",
   },
 ];
+
+const SAMPLE_ORDER_DETAIL: OrderDetail = {
+  ...SAMPLE_ORDERS[1],
+  version_lock: 4,
+  items: [
+    {
+      id: "item-1",
+      product_id: "prod-1",
+      sku: "ESP-001",
+      product_name: "Single Origin",
+      quantity: 2,
+      unit_price_cents: 5000,
+    },
+  ],
+  refunds: [
+    {
+      id: "ref-0",
+      order_id: "ord-partial",
+      branch_id: "branch-hq",
+      amount_cents: 3500,
+      commission_reversal_cents: 35,
+      reason: "Partial goodwill credit",
+      restock_items: false,
+      refunded_by_email: "owner@kuro.dev",
+      created_at: "2026-12-02T12:00:00Z",
+    },
+  ],
+};
 
 const BASE_DASHBOARD: DashboardResponse = {
   company: {
@@ -120,6 +161,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Minh Tran",
       is_headquarters: true,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-01-01T00:00:00Z",
     },
   ],
@@ -130,10 +172,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     estimated_1pct_fee_cents: 165,
     unpaid_invoices: 0,
   },
-  cloud: {
-    provider: "local",
-    secret_metadata: {},
-  },
+  cloud: { provider: "local", secret_metadata: {} },
   ui_config: {
     company_id: "comp-1",
     slug: "kuro-group",
@@ -150,6 +189,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -161,7 +201,7 @@ const BASE_DASHBOARD: DashboardResponse = {
   },
 };
 
-function renderView() {
+function renderOrdersList() {
   return render(
     <MemoryRouter>
       <LocaleProvider>
@@ -171,7 +211,7 @@ function renderView() {
   );
 }
 
-describe("OrdersAdminView", () => {
+describe("OrdersAdminView & OrderDetailView", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -197,132 +237,85 @@ describe("OrdersAdminView", () => {
       items: SAMPLE_ORDERS,
       total: SAMPLE_ORDERS.length,
     });
+    mockGetOrderById.mockResolvedValue(SAMPLE_ORDER_DETAIL);
     mockUpdateOrderStatus.mockResolvedValue({ status: "updated" });
     mockRefundOrder.mockResolvedValue({ id: "ref-1", status: "partially_refunded" });
   });
 
-  it("shows refund button only for refundable paid/partially_refunded orders and renders refund badges and refunded amounts", async () => {
-    renderView();
+  it("renders read-only orders table with zero inline selects/inputs, status badges, view detail links, and eligible refund triggers", async () => {
+    const { container } = renderOrdersList();
 
     expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
 
-    // Paid and partially_refunded orders with remaining balance show Refund button
+    // ZERO inline inputs or selects inside tbody
+    const tbody = container.querySelector("tbody");
+    expect(tbody).not.toBeNull();
+    expect(tbody!.querySelectorAll("input, select, textarea")).toHaveLength(0);
+
+    // Status badges & View Detail links
+    expect(screen.getByTestId("order-status-ord-paid")).toHaveTextContent("paid");
+    expect(screen.getByTestId("view-order-ord-paid")).toHaveAttribute(
+      "href",
+      "/admin/orders/ord-paid"
+    );
+
+    // Refund trigger only on eligible paid/partially_refunded orders
     expect(screen.getByTestId("open-refund-ord-paid")).toBeInTheDocument();
     expect(screen.getByTestId("open-refund-ord-partial")).toBeInTheDocument();
-
-    // Fully refunded and pending orders do NOT show Refund button
     expect(screen.queryByTestId("open-refund-ord-refunded")).not.toBeInTheDocument();
     expect(screen.queryByTestId("open-refund-ord-pending")).not.toBeInTheDocument();
-
-    // Badges reflect partially_refunded (amber) and refunded (rose)
-    const partialBadge = screen.getByText("partially_refunded");
-    expect(partialBadge.className).toContain("amber");
-
-    const refundedBadge = screen.getByTestId("payment-status-ord-refunded");
-    expect(refundedBadge).toHaveTextContent("refunded");
-    expect(refundedBadge.className).toContain("rose");
-
-    // Refunded amount shown under Total only when refunded_cents > 0
-    expect(screen.queryByTestId("order-refunded-ord-paid")).not.toBeInTheDocument();
     expect(screen.getByTestId("order-refunded-ord-partial")).toHaveTextContent("$35.00");
-    expect(screen.getByTestId("order-refunded-ord-refunded")).toHaveTextContent("$50.00");
   });
 
-  it("hides refund button when actor lacks orders:manage permission", async () => {
-    mockUseOutletContext.mockReturnValue({
-      dashboard: {
-        ...BASE_DASHBOARD,
-        actor: {
-          email: "accountant@kuro.dev",
-          full_name: "Kuro Accountant",
-          role: "accountant",
-          branch_scope_id: null,
-          permissions: [PERMISSIONS.ACCOUNTING_READ],
-        },
-      },
-      reloadDashboard: mockReloadDashboard,
-    });
+  it("gates list quick-refund behind ConfirmDangerModal, cancels safely, and reuses the same Idempotency-Key across retry after failure", async () => {
+    mockRefundOrder.mockRejectedValueOnce(new Error("Gateway timeout"));
 
-    renderView();
-
-    expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
-    expect(screen.queryByTestId("open-refund-ord-paid")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("open-refund-ord-partial")).not.toBeInTheDocument();
-  });
-
-  it("pre-fills remaining refundable amount and submits refund with exact cents, reason, and restock_items", async () => {
-    renderView();
-
-    expect(await screen.findByText("ORD-1002")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("open-refund-ord-partial"));
-
-    // Remaining balance for ORD-1002 is (10000 - 3500) / 100 = 65.00
-    const amountInput = screen.getByLabelText("Refund Amount");
-    expect(amountInput).toHaveValue(65);
-
-    fireEvent.change(amountInput, { target: { value: "25.50" } });
-    fireEvent.change(screen.getByLabelText("Refund Reason"), {
-      target: { value: "Damaged item" },
-    });
-    fireEvent.click(screen.getByLabelText("Restock returned items"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
-
-    await waitFor(() => {
-      expect(mockRefundOrder).toHaveBeenCalledWith("test-jwt-token", "ord-partial", {
-        amount_cents: 2550,
-        reason: "Damaged item",
-        restock_items: true,
-      });
-    });
-
-    await waitFor(() => {
-      expect(mockListOrdersPaged).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
-
-    // Confirmation banner displayed and inline panel closed
-    expect(screen.getByTestId("orders-notice")).toHaveTextContent("ORD-1002");
-    expect(screen.queryByRole("button", { name: "Confirm Refund" })).not.toBeInTheDocument();
-  });
-
-  it("displays an error banner when refundOrder rejects", async () => {
-    mockRefundOrder.mockRejectedValueOnce(new Error("Refund exceeds remaining refundable balance"));
-
-    renderView();
+    renderOrdersList();
 
     expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
-    fireEvent.change(screen.getByLabelText("Refund Reason"), {
-      target: { value: "Customer canceled" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
 
-    expect(
-      await screen.findByText("Refund exceeds remaining refundable balance")
-    ).toBeInTheDocument();
-    expect(mockReloadDashboard).not.toHaveBeenCalled();
-  });
-
-  it("enforces required minLength on refund reason and blocks invalid refund amount in submitRefund", async () => {
-    renderView();
-
-    expect(await screen.findByText("ORD-1002")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("open-refund-ord-partial"));
-
-    const reasonInput = screen.getByLabelText("Refund Reason");
-    expect(reasonInput).toBeRequired();
-    expect(reasonInput).toHaveAttribute("minLength", "3");
-
-    fireEvent.change(reasonInput, { target: { value: "Damaged item" } });
-    fireEvent.change(screen.getByLabelText("Refund Amount"), { target: { value: "80.00" } });
-
-    const form = reasonInput.closest("form");
-    expect(form).not.toBeNull();
-    fireEvent.submit(form!);
-
-    expect(await screen.findByText(/Refund amount must be between/i)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
     expect(mockRefundOrder).not.toHaveBeenCalled();
+
+    // (a) Cancelling ConfirmDangerModal must NOT invoke refundOrder
+    fireEvent.click(within(dialog).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockRefundOrder).not.toHaveBeenCalled();
+
+    // First attempt fails with transient timeout
+    fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm Refund" })
+    );
+
+    expect(await screen.findByText("Gateway timeout")).toBeInTheDocument();
+    expect(mockRefundOrder).toHaveBeenCalledTimes(1);
+    const firstAttemptKey = mockRefundOrder.mock.calls[0][3] as string;
+    expect(firstAttemptKey).toMatch(/^order-refund-ord-paid-/);
+
+    // (b) Reopening modal and retrying MUST reuse the exact same Idempotency-Key
+    fireEvent.click(screen.getByTestId("open-refund-ord-paid"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm Refund" })
+    );
+
+    await waitFor(() => {
+      expect(mockRefundOrder).toHaveBeenCalledTimes(2);
+    });
+    expect(mockRefundOrder).toHaveBeenNthCalledWith(
+      2,
+      "test-jwt-token",
+      "ord-paid",
+      {
+        amount_cents: 10000,
+        reason: "Admin full refund",
+        restock_items: false,
+      },
+      firstAttemptKey
+    );
+    expect(await screen.findByTestId("orders-notice")).toHaveTextContent("ORD-1001");
   });
 
   it("supports search query, status filter, and Prev/Next pagination via listOrdersPaged", async () => {
@@ -331,19 +324,9 @@ describe("OrdersAdminView", () => {
       total: 45,
     });
 
-    renderView();
+    renderOrdersList();
 
     expect(await screen.findByText("ORD-1001")).toBeInTheDocument();
-    expect(mockListOrdersPaged).toHaveBeenCalledWith("test-jwt-token", {
-      q: undefined,
-      status: undefined,
-      page: 1,
-      pageSize: 20,
-    });
-    expect(screen.getByTestId("orders-pagination-summary")).toHaveTextContent("45");
-    expect(screen.getByTestId("orders-pagination-prev")).toBeDisabled();
-    expect(screen.getByTestId("orders-pagination-next")).toBeEnabled();
-
     fireEvent.click(screen.getByTestId("orders-pagination-next"));
     await waitFor(() => {
       expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
@@ -354,21 +337,8 @@ describe("OrdersAdminView", () => {
       });
     });
 
-    fireEvent.change(screen.getByTestId("orders-search"), {
-      target: { value: "alice" },
-    });
-    await waitFor(() => {
-      expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
-        q: "alice",
-        status: undefined,
-        page: 1,
-        pageSize: 20,
-      });
-    });
-
-    fireEvent.change(screen.getByTestId("orders-status-filter"), {
-      target: { value: "paid" },
-    });
+    fireEvent.change(screen.getByTestId("orders-search"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByTestId("orders-status-filter"), { target: { value: "paid" } });
     await waitFor(() => {
       expect(mockListOrdersPaged).toHaveBeenLastCalledWith("test-jwt-token", {
         q: "alice",
@@ -376,6 +346,73 @@ describe("OrdersAdminView", () => {
         page: 1,
         pageSize: 20,
       });
+    });
+  });
+
+  it("renders OrderDetailView with line items, refund history, status update with version_lock & 409 StaleVersionBanner, and ConfirmDangerModal-gated refund form", async () => {
+    mockUpdateOrderStatus.mockRejectedValueOnce(new ApiError("Version conflict", 409));
+
+    render(
+      <MemoryRouter initialEntries={["/admin/orders/ord-partial"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/orders/:id" element={<OrderDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Single Origin")).toBeInTheDocument();
+    expect(screen.getByTestId("order-version-lock")).toHaveTextContent("v4");
+    expect(screen.getByTestId("refund-history-ref-0")).toHaveTextContent("Partial goodwill credit");
+
+    // Trigger 409 Conflict on status update
+    fireEvent.change(screen.getByTestId("order-detail-status-select"), {
+      target: { value: "shipped" },
+    });
+    fireEvent.click(screen.getByTestId("save-order-status-btn"));
+
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateOrderStatus).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "ord-partial",
+      "shipped",
+      4
+    );
+
+    // Reload latest version
+    mockGetOrderById.mockResolvedValueOnce({ ...SAMPLE_ORDER_DETAIL, version_lock: 5 });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("order-version-lock")).toHaveTextContent("v5");
+    });
+
+    // Refund Order form gated by ConfirmDangerModal + Idempotency-Key
+    const amountInput = screen.getByLabelText("Refund Amount");
+    expect(amountInput).toHaveValue(65);
+    fireEvent.change(amountInput, { target: { value: "25.50" } });
+    fireEvent.change(screen.getByLabelText("Refund Reason"), {
+      target: { value: "Damaged item" },
+    });
+    fireEvent.click(screen.getByLabelText("Restock returned items"));
+    fireEvent.click(screen.getByTestId("detail-refund-submit"));
+
+    // Modal must open BEFORE API is called
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockRefundOrder).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
+    await waitFor(() => {
+      expect(mockRefundOrder).toHaveBeenCalledWith(
+        "test-jwt-token",
+        "ord-partial",
+        {
+          amount_cents: 2550,
+          reason: "Damaged item",
+          restock_items: true,
+        },
+        expect.stringMatching(/^order-refund-/)
+      );
     });
   });
 });

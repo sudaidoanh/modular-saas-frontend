@@ -11,6 +11,18 @@ export class ApiError extends Error {
   }
 }
 
+export function isConflictError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409;
+}
+
+export function generateIdempotencyKey(prefix = "idem"): string {
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${rand}`;
+}
+
 export function getApiBase(): string {
   if (typeof window === "undefined") {
     return process.env.INTERNAL_API_BASE || process.env.VITE_API_BASE || "http://127.0.0.1:8000";
@@ -21,6 +33,7 @@ export function getApiBase(): string {
 export interface ApiRequestOptions<T> extends RequestInit {
   token?: string | null;
   companySlug?: string;
+  idempotencyKey?: string;
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
 }
 
@@ -44,7 +57,7 @@ export async function httpRequestWithResponse<T>(
   path: string,
   options: ApiRequestOptions<T> = {}
 ): Promise<{ data: T; headers: Headers }> {
-  const { token, companySlug, schema, headers: rawHeaders, ...rest } = options;
+  const { token, companySlug, idempotencyKey, schema, headers: rawHeaders, ...rest } = options;
   const headers = new Headers(rawHeaders || {});
 
   if (!(rest.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -52,6 +65,9 @@ export async function httpRequestWithResponse<T>(
   }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (idempotencyKey && idempotencyKey.trim()) {
+    headers.set("Idempotency-Key", idempotencyKey.trim());
   }
 
   const mode = detectBrowserHostMode();

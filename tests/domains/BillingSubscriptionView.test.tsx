@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
@@ -12,6 +12,7 @@ const mockOverview = vi.fn();
 const mockCloseMonth = vi.fn();
 const mockPayInvoice = vi.fn();
 const mockFetchPrintableInvoiceHtml = vi.fn();
+const mockSimulateWebhook = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -25,17 +26,22 @@ vi.mock("react-router", async () => {
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  billingApi: {
-    overview: (...args: unknown[]) => mockOverview(...args),
-    closeMonth: (...args: unknown[]) => mockCloseMonth(...args),
-    payInvoice: (...args: unknown[]) => mockPayInvoice(...args),
-    fetchPrintableInvoiceHtml: (...args: unknown[]) => mockFetchPrintableInvoiceHtml(...args),
-  },
-  paymentsApi: {
-    simulateWebhook: vi.fn(),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    billingApi: {
+      overview: (...args: unknown[]) => mockOverview(...args),
+      closeMonth: (...args: unknown[]) => mockCloseMonth(...args),
+      payInvoice: (...args: unknown[]) => mockPayInvoice(...args),
+      fetchPrintableInvoiceHtml: (...args: unknown[]) => mockFetchPrintableInvoiceHtml(...args),
+    },
+    paymentsApi: {
+      simulateWebhook: (...args: unknown[]) => mockSimulateWebhook(...args),
+    },
+  };
+});
 
 const SAMPLE_BILLING: CompanyBilling = {
   current_billing_month: "2026-12",
@@ -46,7 +52,28 @@ const SAMPLE_BILLING: CompanyBilling = {
   plan_code: "enterprise",
   max_branches: 20,
   enabled_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING, MODULE_KEYS.HRM],
-  available_plans: [],
+  available_plans: [
+    {
+      code: "growth",
+      name: "Growth",
+      monthly_price_cents: 9900,
+      commission_rate_bps: 100,
+      max_branches: 5,
+      included_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING],
+      description: "Growth tier",
+      version_lock: 1,
+    },
+    {
+      code: "enterprise",
+      name: "Enterprise",
+      monthly_price_cents: 29900,
+      commission_rate_bps: 100,
+      max_branches: 20,
+      included_modules: [MODULE_KEYS.COMMERCE, MODULE_KEYS.ACCOUNTING, MODULE_KEYS.HRM],
+      description: "Enterprise tier",
+      version_lock: 1,
+    },
+  ],
   invoices: [
     {
       id: "inv-overdue",
@@ -121,6 +148,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -165,11 +193,17 @@ describe("BillingSubscriptionView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockOverview.mockResolvedValue(SAMPLE_BILLING);
+    mockCloseMonth.mockResolvedValue({
+      invoice_number: "INV-1PCT-KURO-202612",
+      due_date: "2027-01-01",
+      commission_due_cents: 1000,
+    });
     mockPayInvoice.mockResolvedValue({ status: "paid" });
     mockFetchPrintableInvoiceHtml.mockResolvedValue("<html><body>Printable Invoice</body></html>");
+    mockSimulateWebhook.mockResolvedValue({ status: "processed" });
   });
 
-  it("renders red Overdue badge alongside Pay button for overdue invoices and allows paying", async () => {
+  it("gates Pay 1% Invoice behind ConfirmDangerModal and pays on confirmation", async () => {
     renderView();
 
     expect(await screen.findByText("INV-1PCT-KURO-202611")).toBeInTheDocument();
@@ -181,12 +215,100 @@ describe("BillingSubscriptionView", () => {
     const payBtn = screen.getByRole("button", { name: "Pay 1% Invoice (Owner)" });
     fireEvent.click(payBtn);
 
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(mockPayInvoice).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockPayInvoice).not.toHaveBeenCalled();
+
+    fireEvent.click(payBtn);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Pay 1% Invoice (Owner)" })
+    );
+
     await waitFor(() => {
       expect(mockPayInvoice).toHaveBeenCalledWith("test-jwt-token", "inv-overdue");
     });
     await waitFor(() => {
       expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("gates Generate 1st-of-Month Invoice behind ConfirmDangerModal and reuses Idempotency-Key across transient retries", async () => {
+    mockCloseMonth.mockRejectedValueOnce(new Error("Temporary 503"));
+
+    renderView();
+    expect(await screen.findByText("INV-1PCT-KURO-202611")).toBeInTheDocument();
+
+    const closeBtn = screen.getByRole("button", { name: "Generate 1st-of-Month Invoice Now" });
+    fireEvent.click(closeBtn);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockCloseMonth).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Generate 1st-of-Month Invoice Now",
+      })
+    );
+    expect(await screen.findByText("Temporary 503")).toBeInTheDocument();
+    const firstKey = mockCloseMonth.mock.calls[0]?.[2] as string;
+    expect(firstKey).toMatch(/^billing-close-/);
+
+    // Retry reuses the exact same Idempotency-Key
+    fireEvent.click(closeBtn);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Generate 1st-of-Month Invoice Now",
+      })
+    );
+    await waitFor(() => {
+      expect(mockCloseMonth).toHaveBeenCalledTimes(2);
+    });
+    expect(mockCloseMonth.mock.calls[1]?.[2]).toBe(firstKey);
+
+    // After success, the next closeMonth generates a fresh Idempotency-Key
+    fireEvent.click(closeBtn);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Generate 1st-of-Month Invoice Now",
+      })
+    );
+    await waitFor(() => {
+      expect(mockCloseMonth).toHaveBeenCalledTimes(3);
+    });
+    expect(mockCloseMonth.mock.calls[2]?.[2]).not.toBe(firstKey);
+  });
+
+  it("persists switchPlan Idempotency-Key per planCode across transient retries and clears on success", async () => {
+    mockSimulateWebhook.mockRejectedValueOnce(new Error("Gateway timeout"));
+
+    renderView();
+    expect(await screen.findByText("Growth")).toBeInTheDocument();
+
+    const switchBtn = screen.getByRole("button", { name: "Switch Plan (Pay via HMAC)" });
+    fireEvent.click(switchBtn);
+    expect(await screen.findByText("Gateway timeout")).toBeInTheDocument();
+
+    const firstPayload = mockSimulateWebhook.mock.calls[0]?.[0] as { idempotency_key: string };
+    expect(firstPayload.idempotency_key).toMatch(/^sub-growth-/);
+
+    // Retry after transient failure reuses exact same Idempotency-Key
+    fireEvent.click(switchBtn);
+    await waitFor(() => {
+      expect(mockSimulateWebhook).toHaveBeenCalledTimes(2);
+    });
+    const secondPayload = mockSimulateWebhook.mock.calls[1]?.[0] as { idempotency_key: string };
+    expect(secondPayload.idempotency_key).toBe(firstPayload.idempotency_key);
+
+    // Subsequent click after success rotates to a new Idempotency-Key
+    fireEvent.click(switchBtn);
+    await waitFor(() => {
+      expect(mockSimulateWebhook).toHaveBeenCalledTimes(3);
+    });
+    const thirdPayload = mockSimulateWebhook.mock.calls[2]?.[0] as { idempotency_key: string };
+    expect(thirdPayload.idempotency_key).not.toBe(firstPayload.idempotency_key);
   });
 
   it("fetches printable invoice HTML and opens a new Blob tab", async () => {

@@ -180,6 +180,17 @@ const ROLE_DEFINITIONS = [
     barrel: null,
   },
   {
+    name: "core_ui",
+    pattern: /^app\/core\/ui\/[^/]+\.tsx$/,
+    maxLines: 180,
+    forbidFetch: true,
+    zodPolicy: "forbid",
+    forbidReact: false,
+    forbidHttpClientRule: "FE_ARCH501",
+    forbidImportLayers: [{ rule: "FE_ARCH501", targets: ["domains", "routes"] }],
+    barrel: null,
+  },
+  {
     name: "domain_view",
     pattern: /^app\/domains\/[a-z][a-z0-9_-]*\/(?:[A-Z][A-Za-z0-9]*)?View\.tsx$/,
     maxLines: 420,

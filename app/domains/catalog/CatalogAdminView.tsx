@@ -1,13 +1,20 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useOutletContext } from "react-router";
+import { Plus } from "lucide-react";
 import { commerceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PAGINATION, PERMISSIONS } from "~/core/constants";
+import { CRUD_ROUTES, PAGINATION, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Category, Product } from "~/core/schemas";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
-import { CatalogCategoriesPanel, type CategoryDraft } from "./CatalogCategoriesPanel";
-import { CatalogProductsPanel, type ProductDraft } from "./CatalogProductsPanel";
+import { CatalogCategoriesPanel } from "./CatalogCategoriesPanel";
+import { CatalogProductsPanel } from "./CatalogProductsPanel";
+
+type DeleteTarget =
+  | { kind: "category"; id: string; label: string }
+  | { kind: "product"; id: string; label: string }
+  | null;
 
 export function CatalogAdminView() {
   const { token } = useAuth();
@@ -21,25 +28,8 @@ export function CatalogAdminView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
-  const [catName, setCatName] = useState("");
-  const [catSlug, setCatSlug] = useState("");
-  const [sku, setSku] = useState("");
-  const [prodName, setProdName] = useState("");
-  const [priceDollars, setPriceDollars] = useState("99");
-  const [stockQty, setStockQty] = useState("25");
-  const [categoryId, setCategoryId] = useState("");
-  const [branchId, setBranchId] = useState(dashboard.branches[0]?.id || "");
-
-  const [editingCatId, setEditingCatId] = useState<string | null>(null);
-  const [catDraft, setCatDraft] = useState<CategoryDraft>({ name: "", slug: "" });
-  const [editingProdId, setEditingProdId] = useState<string | null>(null);
-  const [prodDraft, setProdDraft] = useState<ProductDraft>({
-    name: "",
-    price_cents: "0",
-    stock_qty: "0",
-    branch_id: "",
-  });
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadCategories = useCallback(async () => {
     if (!token) return;
@@ -72,119 +62,53 @@ export function CatalogAdminView() {
     loadProducts().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
   }, [loadProducts]);
 
-  async function addCategory(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
+  async function confirmDelete() {
+    if (!token || !deleteTarget) return;
+    setDeleting(true);
     setError("");
     try {
-      await commerceApi.createCategory(token, { name: catName, slug: catSlug });
-      setCatName("");
-      setCatSlug("");
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed");
-    }
-  }
-
-  function startEditCategory(category: Category) {
-    setError("");
-    setEditingCatId(category.id);
-    setCatDraft({ name: category.name, slug: category.slug });
-  }
-
-  async function saveCategory(e: React.FormEvent, id: string) {
-    e.preventDefault();
-    if (!token) return;
-    setBusyId(id);
-    setError("");
-    try {
-      await commerceApi.updateCategory(token, id, {
-        name: catDraft.name,
-        slug: catDraft.slug,
-      });
-      setEditingCatId(null);
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update category");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function addProduct(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    setError("");
-    try {
-      await commerceApi.createProduct(token, {
-        sku,
-        name: prodName,
-        branch_id: branchId || null,
-        category_id: categoryId || null,
-        price_cents: Math.round(Number(priceDollars) * 100),
-        stock_qty: Number(stockQty),
-      });
-      setSku("");
-      setProdName("");
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed");
-    }
-  }
-
-  function startEditProduct(product: Product) {
-    setError("");
-    setEditingProdId(product.id);
-    setProdDraft({
-      name: product.name,
-      price_cents: String(product.price_cents),
-      stock_qty: String(product.stock_qty),
-      branch_id: product.branch_id ?? "",
-    });
-  }
-
-  async function saveProduct(e: React.FormEvent, id: string) {
-    e.preventDefault();
-    if (!token) return;
-    setBusyId(id);
-    setError("");
-    try {
-      await commerceApi.updateProduct(token, id, {
-        name: prodDraft.name,
-        price_cents: Math.round(Number(prodDraft.price_cents)),
-        stock_qty: Math.round(Number(prodDraft.stock_qty)),
-        branch_id: prodDraft.branch_id || null,
-      });
-      setEditingProdId(null);
-      await load();
-      await reloadDashboard();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update product");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function runDelete(action: (authToken: string) => Promise<unknown>) {
-    if (!token) return;
-    setError("");
-    try {
-      await action(token);
+      if (deleteTarget.kind === "category") {
+        await commerceApi.deleteCategory(token, deleteTarget.id);
+      } else {
+        await commerceApi.deleteProduct(token, deleteTarget.id);
+      }
+      setDeleteTarget(null);
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Delete failed");
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-stone-900">{t.catalogTitle}</h1>
-        <p className="font-mono text-xs text-stone-500">{dashboard.company.schema_name}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{t.catalogTitle}</h1>
+          <p className="font-mono text-xs text-stone-500">{dashboard.company.schema_name}</p>
+        </div>
+
+        {canWrite && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={CRUD_ROUTES.ADMIN_CATALOG_CATEGORY_NEW}
+              data-testid="new-category-link"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+            >
+              <Plus className="h-3.5 w-3.5" /> {t.newCategoryBtn}
+            </Link>
+            <Link
+              to={CRUD_ROUTES.ADMIN_CATALOG_NEW}
+              data-testid="new-product-link"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            >
+              <Plus className="h-3.5 w-3.5" /> {t.newProductBtn}
+            </Link>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -193,67 +117,43 @@ export function CatalogAdminView() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="space-y-6">
         <CatalogCategoriesPanel
           categories={categories}
           canWrite={canWrite}
           hasToken={Boolean(token)}
-          catName={catName}
-          catSlug={catSlug}
-          editingCatId={editingCatId}
-          catDraft={catDraft}
-          busyId={busyId}
-          onCatNameChange={setCatName}
-          onCatSlugChange={setCatSlug}
-          onCatDraftChange={setCatDraft}
-          onAddCategory={addCategory}
-          onStartEditCategory={startEditCategory}
-          onSaveCategory={saveCategory}
-          onCancelEditCategory={() => setEditingCatId(null)}
-          onDeleteCategory={(id) =>
-            runDelete((authToken) => commerceApi.deleteCategory(authToken, id))
+          onRequestDeleteCategory={(category) =>
+            setDeleteTarget({ kind: "category", id: category.id, label: category.name })
           }
         />
 
         <CatalogProductsPanel
           products={products}
-          categories={categories}
-          branches={dashboard.branches}
           totalProducts={totalProducts}
           searchQuery={searchQuery}
           page={page}
           canWrite={canWrite}
           hasToken={Boolean(token)}
-          sku={sku}
-          prodName={prodName}
-          priceDollars={priceDollars}
-          stockQty={stockQty}
-          categoryId={categoryId}
-          branchId={branchId}
-          editingProdId={editingProdId}
-          prodDraft={prodDraft}
-          busyId={busyId}
           onSearchChange={(value) => {
             setSearchQuery(value);
             setPage(1);
           }}
           onPageChange={setPage}
-          onSkuChange={setSku}
-          onProdNameChange={setProdName}
-          onPriceDollarsChange={setPriceDollars}
-          onStockQtyChange={setStockQty}
-          onCategoryIdChange={setCategoryId}
-          onBranchIdChange={setBranchId}
-          onProdDraftChange={setProdDraft}
-          onAddProduct={addProduct}
-          onStartEditProduct={startEditProduct}
-          onSaveProduct={saveProduct}
-          onCancelEditProduct={() => setEditingProdId(null)}
-          onDeleteProduct={(id) =>
-            runDelete((authToken) => commerceApi.deleteProduct(authToken, id))
+          onRequestDeleteProduct={(product) =>
+            setDeleteTarget({ kind: "product", id: product.id, label: product.name })
           }
         />
       </div>
+
+      <ConfirmDangerModal
+        open={deleteTarget !== null}
+        title={t.dangerDeleteTitle}
+        description={deleteTarget ? `${deleteTarget.label} — ${t.dangerDeleteDesc}` : ""}
+        confirmLabel={t.actionDelete}
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -13,8 +13,10 @@ export const DirectoryCompanySchema = z.object({
   enabled_modules: z.array(z.string()),
   monthly_price_cents: z.number(),
   max_branches: z.number(),
+  version_lock: z.number().int().optional().default(1),
 });
 export type DirectoryCompany = z.infer<typeof DirectoryCompanySchema>;
+export const CompanySummarySchema = DirectoryCompanySchema;
 
 export const DirectoryResponseSchema = z.object({
   plans: z.array(PlanSchema),

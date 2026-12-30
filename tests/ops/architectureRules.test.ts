@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe("Frontend architecture file-role classification", () => {
-  it("classifies all 13 registered frontend file roles and normalizes backslashes", () => {
+  it("classifies all 14 registered frontend file roles and normalizes backslashes", () => {
     expect(classifyFile("app/root.tsx")).toBe("app_entry");
     expect(classifyFile("app\\routes.ts")).toBe("app_entry");
     expect(classifyFile("app/routes/admin.team.tsx")).toBe("route_module");
@@ -88,6 +88,8 @@ describe("Frontend architecture file-role classification", () => {
     expect(classifyFile("app/core/auth/AuthContext.tsx")).toBe("core_support");
     expect(classifyFile("app/core/seo/buildMeta.ts")).toBe("core_support");
     expect(classifyFile("app/core/tenant/tenantHost.ts")).toBe("core_support");
+    expect(classifyFile("app/core/ui/ConfirmDangerModal.tsx")).toBe("core_ui");
+    expect(classifyFile("app/core/ui/StaleVersionBanner.tsx")).toBe("core_ui");
     expect(classifyFile("app/domains/team/TeamAdminView.tsx")).toBe("domain_view");
     expect(classifyFile("app/domains/identity/DemoRoleButtons.tsx")).toBe("domain_component");
     expect(classifyFile("app/domains/team/components/MemberTable.tsx")).toBe("domain_component");
@@ -103,6 +105,7 @@ describe("Frontend architecture file-role classification", () => {
     expect(classifyFile("app/core/schemas/helper.ts")).toBeNull();
     expect(classifyFile("app/core/constants/misc.ts")).toBeNull();
     expect(classifyFile("app/core/i18n/fr.ts")).toBeNull();
+    expect(classifyFile("app/core/ui/helper.ts")).toBeNull();
     expect(classifyFile("app/domains/team/lowercase.tsx")).toBeNull();
     expect(classifyFile("app/domains/team/hooks/helper.ts")).toBeNull();
     expect(classifyFile("app/domains/team/hooks/userHelper.ts")).toBeNull();
@@ -110,7 +113,7 @@ describe("Frontend architecture file-role classification", () => {
 });
 
 describe("Frontend architecture clean-tree fixture", () => {
-  it("passes with 0 violations for a clean tree covering all 13 roles and app/app.css", () => {
+  it("passes with 0 violations for a clean tree covering all 14 roles and app/app.css", () => {
     const longI18nEntries = Array.from({ length: 500 }, (_, i) => `  key_${i}: "value_${i}",`).join(
       "\n"
     );
@@ -164,6 +167,7 @@ describe("Frontend architecture clean-tree fixture", () => {
       ].join("\n"),
       "app/core/seo/buildMeta.ts": `export function buildMeta(title: string) { return [{ title }]; }\n`,
       "app/core/tenant/tenantHost.ts": `export function getTenantHost() { return "hub"; }\n`,
+      "app/core/ui/ConfirmDangerModal.tsx": `import React from "react";\nexport function ConfirmDangerModal() { return <div role="dialog" />; }\n`,
       "app/domains/team/TeamAdminView.tsx": [
         `import React from "react";`,
         `import { authApi } from "~/core/api/domainApis";`,
@@ -183,7 +187,7 @@ describe("Frontend architecture clean-tree fixture", () => {
     });
 
     const result = scanTree(rootDir);
-    expect(result.filesScanned).toBe(24);
+    expect(result.filesScanned).toBe(25);
     expect(result.violations).toEqual([]);
   });
 });
@@ -596,6 +600,30 @@ describe("Frontend architecture rule enforcement", () => {
       ["app/core/i18n/LocaleContext.tsx", "FE_ARCH501"],
       ["app/core/seo/buildMeta.ts", "FE_ARCH501"],
       ["app/core/tenant/tenantHost.ts", "FE_ARCH501"],
+    ]);
+  });
+
+  it("enforces FE_ARCH501, FE_ARCH101, FE_ARCH102, and FE_ARCH002 on core_ui", () => {
+    const oversizedCoreUi = Array.from({ length: 181 }, (_, i) => `const l${i} = ${i};`).join("\n");
+    const rootDir = createFixtureTree({
+      "app/core/ui/BadModal.tsx": [
+        `import { z } from "zod";`,
+        `import { httpRequest } from "../api/httpClient";`,
+        `import { TeamAdminView } from "~/domains/team/TeamAdminView";`,
+        `import Home from "../../routes/home";`,
+        `export function BadModal() { void z; void httpRequest; void TeamAdminView; void Home; return fetch("/api/x"); }`,
+      ].join("\n"),
+      "app/core/ui/OversizedBanner.tsx": oversizedCoreUi,
+    });
+
+    const result = scanTree(rootDir);
+    expect(result.violations.map((v) => [v.file, v.rule])).toEqual([
+      ["app/core/ui/BadModal.tsx", "FE_ARCH102"],
+      ["app/core/ui/BadModal.tsx", "FE_ARCH501"],
+      ["app/core/ui/BadModal.tsx", "FE_ARCH501"],
+      ["app/core/ui/BadModal.tsx", "FE_ARCH501"],
+      ["app/core/ui/BadModal.tsx", "FE_ARCH101"],
+      ["app/core/ui/OversizedBanner.tsx", "FE_ARCH002"],
     ]);
   });
 

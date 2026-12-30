@@ -1,5 +1,10 @@
 import { API_ENDPOINTS } from "../constants";
-import { LoginResponseSchema, TeamMemberListSchema, UserInfoSchema } from "../schemas";
+import {
+  LoginResponseSchema,
+  TeamMemberListSchema,
+  TeamMemberSchema,
+  UserInfoSchema,
+} from "../schemas";
 import { httpRequest } from "./httpClient";
 
 export const authApi = {
@@ -21,6 +26,8 @@ export const authApi = {
 export const teamApi = {
   list: (token: string) =>
     httpRequest(API_ENDPOINTS.ADMIN_TEAM, { token, schema: TeamMemberListSchema }),
+  getById: (token: string, id: string) =>
+    httpRequest(`${API_ENDPOINTS.ADMIN_TEAM}/${id}`, { token, schema: TeamMemberSchema }),
   invite: (
     token: string,
     payload: {
@@ -29,11 +36,13 @@ export const teamApi = {
       password: string;
       role: string;
       branch_id?: string | null;
-    }
+    },
+    idempotencyKey?: string
   ) =>
     httpRequest(API_ENDPOINTS.ADMIN_TEAM, {
       method: "POST",
       token,
+      idempotencyKey,
       body: JSON.stringify(payload),
     }),
   update: (

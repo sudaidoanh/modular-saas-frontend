@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, Check, Database, Lock, SearchCheck } from "lucide
 import { APP_ROUTES, MODULE_KEYS, PAGINATION } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { HomepageBlock, PortalBundle } from "~/core/schemas";
-import { formatMoney } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveBlogCoverImage } from "~/core/tenant/tenantHost";
 
 interface StorefrontEditorialSectionProps {
   bundle: PortalBundle;
@@ -107,37 +107,55 @@ export function StorefrontEditorialSection({
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            {paginatedPosts.map((post) => (
-              <article
-                key={post.id}
-                className="flex min-w-0 flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
-              >
-                <div>
-                  <p className="truncate font-mono text-[11px] text-stone-500">
-                    /{post.slug} · {post.author_name}
-                  </p>
-                  <h3 className="mt-1.5 text-base font-semibold text-stone-900">
-                    <Link
-                      to={`${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`}
-                      className="hover:underline"
-                    >
-                      {post.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-stone-600">{post.excerpt}</p>
-                </div>
-                <div className="mt-4 border-t border-stone-100 pt-3">
+            {paginatedPosts.map((post) => {
+              const coverImg = resolveBlogCoverImage(
+                post.cover_image_url,
+                post.slug,
+                bundle.company.industry
+              );
+              const postHref = `${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`;
+              return (
+                <article
+                  key={post.id}
+                  className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs"
+                >
                   <Link
-                    to={`${APP_ROUTES.BLOG_BASE}/${encodeURIComponent(post.slug)}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-                    style={{ color: accent }}
+                    to={postHref}
+                    className="block overflow-hidden border-b border-stone-100 bg-stone-100"
                   >
-                    {t.readArticleBtn}
-                    <ArrowRight className="h-3 w-3" />
+                    <img
+                      src={coverImg}
+                      alt={post.title}
+                      className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                      loading="lazy"
+                    />
                   </Link>
-                </div>
-              </article>
-            ))}
+                  <div className="flex flex-1 flex-col justify-between p-5">
+                    <div>
+                      <p className="truncate font-mono text-[11px] text-stone-500">
+                        /{post.slug} · {post.author_name}
+                      </p>
+                      <h3 className="mt-1.5 text-base font-semibold text-stone-900">
+                        <Link to={postHref} className="hover:underline">
+                          {post.title}
+                        </Link>
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-stone-600">{post.excerpt}</p>
+                    </div>
+                    <div className="mt-4 border-t border-stone-100 pt-3">
+                      <Link
+                        to={postHref}
+                        className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                        style={{ color: accent }}
+                      >
+                        {t.readArticleBtn}
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {totalBlogPages > 1 && (

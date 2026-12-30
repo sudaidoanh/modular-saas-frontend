@@ -1,13 +1,15 @@
+import { useState } from "react";
 import { Database, Play } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PlatformMigrationsStatus, PlatformOverview } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 
 interface PlatformOpsPanelProps {
   overview: PlatformOverview;
   migrations: PlatformMigrationsStatus | null;
   busy: boolean;
-  onRunPendingMigrations: () => void;
+  onRunPendingMigrations: () => Promise<void>;
 }
 
 export function PlatformOpsPanel({
@@ -17,6 +19,12 @@ export function PlatformOpsPanel({
   onRunPendingMigrations,
 }: PlatformOpsPanelProps) {
   const { t } = useLocale();
+  const [migrationsConfirmOpen, setMigrationsConfirmOpen] = useState(false);
+
+  async function confirmRunMigrations() {
+    await onRunPendingMigrations();
+    setMigrationsConfirmOpen(false);
+  }
 
   return (
     <>
@@ -94,7 +102,7 @@ export function PlatformOpsPanel({
               type="button"
               data-testid="platform-run-migrations-btn"
               disabled={busy}
-              onClick={onRunPendingMigrations}
+              onClick={() => setMigrationsConfirmOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
@@ -154,6 +162,17 @@ export function PlatformOpsPanel({
           </div>
         </section>
       )}
+
+      <ConfirmDangerModal
+        open={migrationsConfirmOpen}
+        variant="warning"
+        title={t.dangerMigrationsTitle}
+        description={t.dangerMigrationsDesc}
+        confirmLabel={t.platformRunMigrationsBtn}
+        loading={busy}
+        onConfirm={confirmRunMigrations}
+        onCancel={() => setMigrationsConfirmOpen(false)}
+      />
     </>
   );
 }

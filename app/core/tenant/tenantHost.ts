@@ -1,4 +1,4 @@
-import { SUBDOMAINS } from "../constants";
+import { CURATED_IMAGES, SUBDOMAINS } from "../constants";
 
 export type HostMode = { kind: "hub" } | { kind: "platform" } | { kind: "company"; slug: string };
 
@@ -92,4 +92,66 @@ export function formatMoney(cents: number, currency = "USD", locale = "en-US"): 
     style: "currency",
     currency,
   }).format(cents / 100);
+}
+
+const SAFE_LOCAL_IMAGE_RE = /^\/images\/[a-zA-Z0-9._/-]+$/;
+const TOTE_HINT_RE = /tote|bag|leather/;
+const DAC_HINT_RE = /dac|audio|amp/;
+const HARDWARE_HINT_RE = /volt|key|mech|tech|electr|hardware|hw|desk|audio/;
+
+function isValidHttpUrl(trimmed: string): boolean {
+  const lower = trimmed.toLowerCase();
+  if (!lower.startsWith("https://") && !lower.startsWith("http://")) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** Allow local `/images/...` assets and `http(s)://` URLs; reject javascript:, data:, vbscript:, //evil.com. */
+export function isSafeAssetUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed || stripControlChars(trimmed) !== trimmed || trimmed.startsWith("//")) return false;
+  if (trimmed.startsWith("/images/")) {
+    return SAFE_LOCAL_IMAGE_RE.test(trimmed) && !trimmed.includes("..") && !trimmed.includes("//");
+  }
+  return isValidHttpUrl(trimmed);
+}
+
+/** Allow `#anchor`, single-slash `/path`, and `http(s)://` links; block javascript:, data:, vbscript:, //evil.com. */
+export function isSafeHref(href: string | null | undefined): href is string {
+  if (!href) return false;
+  const trimmed = href.trim();
+  if (!trimmed || stripControlChars(trimmed) !== trimmed || trimmed.startsWith("//")) return false;
+  if (trimmed.startsWith("#")) return trimmed.length > 1;
+  if (trimmed.startsWith("/")) return !trimmed.includes("\\");
+  return isValidHttpUrl(trimmed);
+}
+
+/** Resolve a product's safe image URL or choose a curated SVG matching its SKU/category. */
+export function resolveProductImage(
+  imageUrl: string | null | undefined,
+  sku?: string,
+  categorySlug?: string | null
+): string {
+  if (isSafeAssetUrl(imageUrl)) return imageUrl.trim();
+  const hint = `${sku || ""} ${categorySlug || ""}`.toLowerCase();
+  if (TOTE_HINT_RE.test(hint)) return CURATED_IMAGES.PRODUCT_TOTE;
+  if (DAC_HINT_RE.test(hint)) return CURATED_IMAGES.PRODUCT_DAC;
+  if (HARDWARE_HINT_RE.test(hint)) return CURATED_IMAGES.PRODUCT_KEYBOARD;
+  return CURATED_IMAGES.PRODUCT_COAT;
+}
+
+/** Resolve a blog post's safe cover URL or choose a curated editorial SVG. */
+export function resolveBlogCoverImage(
+  coverImageUrl: string | null | undefined,
+  slug?: string,
+  industry?: string
+): string {
+  if (isSafeAssetUrl(coverImageUrl)) return coverImageUrl.trim();
+  const hint = `${slug || ""} ${industry || ""}`.toLowerCase();
+  return HARDWARE_HINT_RE.test(hint) ? CURATED_IMAGES.BLOG_HARDWARE : CURATED_IMAGES.BLOG_RETAIL;
 }

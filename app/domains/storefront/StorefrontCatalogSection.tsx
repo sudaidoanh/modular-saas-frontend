@@ -4,7 +4,7 @@ import { ArrowRight, Building2, Search } from "lucide-react";
 import { APP_ROUTES, PAGINATION } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { HomepageBlock, PortalBundle, Product } from "~/core/schemas";
-import { formatMoney } from "~/core/tenant/tenantHost";
+import { formatMoney, resolveProductImage } from "~/core/tenant/tenantHost";
 
 interface StorefrontCatalogSectionProps {
   bundle: PortalBundle;
@@ -154,65 +154,77 @@ export function StorefrontCatalogSection({
           {paginatedProducts.map((p) => {
             const resolvedBranchName =
               p.branch_name || (p.branch_id ? branchNameById.get(p.branch_id) : null);
+            const productImg = resolveProductImage(p.image_url, p.sku, p.category_slug);
+            const productHref = `${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(p.sku)}`;
 
             return (
               <div
                 key={p.id}
-                className="flex min-w-0 flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+                className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-[11px] text-stone-400">{p.sku}</span>
-                    {p.category_name && (
-                      <span className="shrink-0 rounded bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
-                        {p.category_name}
+                <Link
+                  to={productHref}
+                  className="block overflow-hidden border-b border-stone-100 bg-stone-100"
+                >
+                  <img
+                    src={productImg}
+                    alt={p.name}
+                    className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    loading="lazy"
+                  />
+                </Link>
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-mono text-[11px] text-stone-400">{p.sku}</span>
+                      {p.category_name && (
+                        <span className="shrink-0 rounded bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
+                          {p.category_name}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-2 text-base font-semibold text-stone-900">
+                      <Link to={productHref} className="hover:underline">
+                        {p.name}
+                      </Link>
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{p.description}</p>
+                    {resolvedBranchName && (
+                      <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-medium text-teal-800">
+                        <Building2 className="h-3 w-3 shrink-0" /> {resolvedBranchName}
                       </span>
                     )}
+                    <div className="mt-3">
+                      <Link
+                        to={productHref}
+                        className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                        style={{ color: accent }}
+                      >
+                        {t.viewDetailsBtn}
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
-                  <h3 className="mt-2 text-base font-semibold text-stone-900">
-                    <Link
-                      to={`${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(p.sku)}`}
-                      className="hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{p.description}</p>
-                  {resolvedBranchName && (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-medium text-teal-800">
-                      <Building2 className="h-3 w-3 shrink-0" /> {resolvedBranchName}
-                    </span>
-                  )}
-                  <div className="mt-3">
-                    <Link
-                      to={`${APP_ROUTES.PRODUCTS_BASE}/${encodeURIComponent(p.sku)}`}
-                      className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                      style={{ color: accent }}
-                    >
-                      {t.viewDetailsBtn}
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </div>
 
-                <div className="mt-5 flex items-center justify-between gap-2 border-t border-stone-100 pt-4">
-                  <div>
-                    <p className="text-base font-bold text-stone-900">
-                      {formatMoney(p.price_cents, p.currency)}
-                    </p>
-                    <p className="text-[11px] text-stone-500">
-                      {p.stock_qty} {t.inStock}
-                    </p>
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-stone-100 pt-4">
+                    <div>
+                      <p className="text-base font-bold text-stone-900">
+                        {formatMoney(p.price_cents, p.currency)}
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        {p.stock_qty} {t.inStock}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onAddToCart(p)}
+                      disabled={p.stock_qty <= 0}
+                      className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
+                      style={{ backgroundColor: accent }}
+                    >
+                      {featured?.cta_label || t.cartLabel}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onAddToCart(p)}
-                    disabled={p.stock_qty <= 0}
-                    className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
-                    style={{ backgroundColor: accent }}
-                  >
-                    {featured?.cta_label || t.cartLabel}
-                  </button>
                 </div>
               </div>
             );

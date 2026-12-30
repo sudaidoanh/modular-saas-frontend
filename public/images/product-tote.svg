@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Weatherproof Canvas Tote">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6f4ef"/>
+      <stop offset="100%" stop-color="#e5e0d5"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#44483e"/>
+      <stop offset="100%" stop-color="#2c3028"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1c1917" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#1c1917" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <ellipse cx="400" cy="508" rx="185" ry="26" fill="url(#shadow)"/>
+  <!-- Straps -->
+  <path d="M312 220 C312 108, 488 108, 488 220" fill="none" stroke="#1f221c" stroke-width="20" stroke-linecap="round"/>
+  <path d="M312 220 C312 118, 488 118, 488 220" fill="none" stroke="#373b31" stroke-width="8" stroke-linecap="round"/>
+  <!-- Bag body -->
+  <path d="M236 210 L564 210 L542 490 Q540 502 526 502 L274 502 Q260 502 258 490 Z" fill="url(#bag)"/>
+  <!-- Top cuff -->
+  <rect x="236" y="206" width="328" height="28" rx="4" fill="#373b32"/>
+  <!-- Vertical webbing strips -->
+  <rect x="302" y="206" width="20" height="296" fill="#232620"/>
+  <rect x="478" y="206" width="20" height="296" fill="#232620"/>
+  <!-- Front utility pocket -->
+  <rect x="322" y="294" width="156" height="146" rx="6" fill="#3a3e34" stroke="#52574b" stroke-width="2"/>
+  <line x1="322" y1="330" x2="478" y2="330" stroke="#232620" stroke-width="3"/>
+  <!-- Terracotta tag & snap -->
+  <circle cx="400" cy="312" r="5" fill="#d6d3d1"/>
+  <rect x="444" y="408" width="22" height="10" rx="2" fill="#c2410c"/>
+</svg>

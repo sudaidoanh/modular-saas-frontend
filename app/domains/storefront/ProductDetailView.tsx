@@ -4,13 +4,7 @@ import { APP_ROUTES, SEO_DEFAULTS, STORAGE_KEYS, SUBDOMAINS } from "~/core/const
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { PublicProductDetail } from "~/core/schemas";
-import { formatMoney } from "~/core/tenant/tenantHost";
-
-function isSafeHttpImageUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
-}
+import { formatMoney, isSafeAssetUrl, resolveProductImage } from "~/core/tenant/tenantHost";
 
 export function ProductDetailView({ detail }: { detail: PublicProductDetail | null }) {
   const { t } = useLocale();
@@ -39,7 +33,12 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
   const { company, ui_config: ui, product, branch_stock: branchStock } = detail;
   const accent = ui.accent_color || SEO_DEFAULTS.DEFAULT_ACCENT;
   const hasStock = product.stock_qty > 0 || branchStock.some((row) => row.stock_qty > 0);
-  const safeImageUrl = isSafeHttpImageUrl(product.image_url) ? product.image_url.trim() : null;
+  const rawImageUrl = product.image_url?.trim() || "";
+  const safeImageUrl = rawImageUrl
+    ? isSafeAssetUrl(rawImageUrl)
+      ? rawImageUrl
+      : null
+    : resolveProductImage(null, product.sku, product.category_slug);
 
   function handleAddToCart() {
     if (!hasStock) return;
@@ -147,7 +146,7 @@ export function ProductDetailView({ detail }: { detail: PublicProductDetail | nu
                   <img
                     src={safeImageUrl}
                     alt={product.name}
-                    className="max-h-72 max-w-full rounded-xl border border-stone-200 object-cover"
+                    className="aspect-[4/3] max-h-80 w-full max-w-xl rounded-xl border border-stone-200 bg-stone-100 object-cover"
                   />
                 </div>
               )}

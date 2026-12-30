@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import {
   AlertTriangle,
@@ -8,12 +8,22 @@ import {
   Printer,
   Sparkles,
 } from "lucide-react";
-import { billingApi, paymentsApi } from "~/core/api/domainApis";
+import { billingApi, generateIdempotencyKey, paymentsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { CompanyBilling } from "~/core/schemas";
+import type { CommissionInvoice, CompanyBilling } from "~/core/schemas";
 import { formatMoney } from "~/core/tenant/tenantHost";
+import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
+
+type BillingConfirmAction =
+  { kind: "close-month" } | { kind: "pay-invoice"; invoice: CommissionInvoice } | null;
+
+interface PendingPlanSwitch {
+  referenceId: string;
+  intentId: string;
+  idempotencyKey: string;
+}
 
 export function BillingSubscriptionView() {
   const { token } = useAuth();
@@ -23,6 +33,9 @@ export function BillingSubscriptionView() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [confirmAction, setConfirmAction] = useState<BillingConfirmAction>(null);
+  const closeMonthKeyRef = useRef<string | null>(null);
+  const planSwitchKeysRef = useRef<Record<string, PendingPlanSwitch>>({});
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -37,15 +50,23 @@ export function BillingSubscriptionView() {
     setBusy(true);
     setError("");
     setMsg("");
+    const pending =
+      planSwitchKeysRef.current[planCode] ??
+      (planSwitchKeysRef.current[planCode] = {
+        referenceId: crypto.randomUUID(),
+        intentId: `pi_sub_${crypto.randomUUID().slice(0, 12)}`,
+        idempotencyKey: generateIdempotencyKey(`sub-${planCode}`),
+      });
     try {
       await paymentsApi.simulateWebhook({
         flow_type: "subscription",
-        reference_id: crypto.randomUUID(),
-        intent_id: `pi_sub_${Date.now()}`,
+        reference_id: pending.referenceId,
+        intent_id: pending.intentId,
         event_type: "payment.succeeded",
-        idempotency_key: `sub-${planCode}-${Date.now()}`,
+        idempotency_key: pending.idempotencyKey,
         plan_code: planCode,
       });
+      delete planSwitchKeysRef.current[planCode];
       setMsg(`Switched subscription to ${planCode.toUpperCase()} via HMAC Sandbox Payment!`);
       await load();
       await reloadDashboard();
@@ -56,41 +77,57 @@ export function BillingSubscriptionView() {
     }
   }
 
-  async function generateInvoiceNow() {
+  async function executeCloseMonth() {
     if (!token) return;
     setBusy(true);
     setError("");
     setMsg("");
+    const idempotencyKey = closeMonthKeyRef.current ?? generateIdempotencyKey("billing-close");
+    closeMonthKeyRef.current = idempotencyKey;
     try {
-      const inv = await billingApi.closeMonth(token);
+      const inv = await billingApi.closeMonth(token, undefined, idempotencyKey);
+      closeMonthKeyRef.current = null;
+      setConfirmAction(null);
       setMsg(
         `Issued ${inv.invoice_number} (Due ${inv.due_date}): 1% fee = ${formatMoney(inv.commission_due_cents)}`
       );
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
+      setConfirmAction(null);
       setError(err instanceof Error ? err.message : "Failed to close month");
     } finally {
       setBusy(false);
     }
   }
 
-  async function payInvoice(invoiceId: string) {
+  async function executePayInvoice(invoiceId: string) {
     if (!token) return;
     setBusy(true);
     setError("");
     setMsg("");
     try {
       await billingApi.payInvoice(token, invoiceId);
+      setConfirmAction(null);
       setMsg(
         "1% Monthly Commission Invoice paid! Clearing Double-Entry journal posted (DR 2150 / CR 1120)."
       );
       await load();
       await reloadDashboard();
     } catch (err: unknown) {
+      setConfirmAction(null);
       setError(err instanceof Error ? err.message : "Payment failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleConfirmModal() {
+    if (!confirmAction) return;
+    if (confirmAction.kind === "close-month") {
+      await executeCloseMonth();
+    } else {
+      await executePayInvoice(confirmAction.invoice.id);
     }
   }
 
@@ -123,8 +160,9 @@ export function BillingSubscriptionView() {
           <p className="text-xs text-stone-500">{t.billingSubtitle}</p>
         </div>
         <button
+          type="button"
           disabled={busy}
-          onClick={generateInvoiceNow}
+          onClick={() => setConfirmAction({ kind: "close-month" })}
           className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
         >
           <CalendarCheck2 className="h-4 w-4" />
@@ -280,8 +318,11 @@ export function BillingSubscriptionView() {
                               </span>
                             )}
                             <button
+                              type="button"
                               disabled={busy}
-                              onClick={() => payInvoice(inv.id)}
+                              onClick={() =>
+                                setConfirmAction({ kind: "pay-invoice", invoice: inv })
+                              }
                               className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
@@ -353,6 +394,25 @@ export function BillingSubscriptionView() {
           </section>
         </>
       )}
+
+      <ConfirmDangerModal
+        open={confirmAction !== null}
+        variant="warning"
+        title={
+          confirmAction?.kind === "pay-invoice" ? t.dangerPayInvoiceTitle : t.dangerCloseMonthTitle
+        }
+        description={
+          confirmAction?.kind === "pay-invoice"
+            ? `${confirmAction.invoice.invoice_number} (${formatMoney(confirmAction.invoice.commission_due_cents)}) — ${t.dangerPayInvoiceDesc}`
+            : t.dangerBillingCloseMonthDesc
+        }
+        confirmLabel={
+          confirmAction?.kind === "pay-invoice" ? t.billingPayInvoiceBtn : t.billingCloseMonthBtn
+        }
+        loading={busy}
+        onConfirm={handleConfirmModal}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

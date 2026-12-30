@@ -1,13 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "~/core/api/httpClient";
 import { PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { DashboardResponse, LookupAdminRecord } from "~/core/schemas";
 import { LookupAdminView } from "~/domains/lookup/LookupAdminView";
+import { LookupRecordDetailView } from "~/domains/lookup/LookupRecordDetailView";
+import { LookupRecordFormView } from "~/domains/lookup/LookupRecordFormView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockListAdminRecords = vi.fn();
+const mockGetRecordById = vi.fn();
 const mockCreateRecord = vi.fn();
 const mockUpdateRecord = vi.fn();
 const mockDeleteRecord = vi.fn();
@@ -21,17 +27,24 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  lookupApi: {
-    listAdminRecords: (...args: unknown[]) => mockListAdminRecords(...args),
-    createRecord: (...args: unknown[]) => mockCreateRecord(...args),
-    updateRecord: (...args: unknown[]) => mockUpdateRecord(...args),
-    deleteRecord: (...args: unknown[]) => mockDeleteRecord(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    lookupApi: {
+      listAdminRecords: (...args: unknown[]) => mockListAdminRecords(...args),
+      getRecordById: (...args: unknown[]) => mockGetRecordById(...args),
+      createRecord: (...args: unknown[]) => mockCreateRecord(...args),
+      updateRecord: (...args: unknown[]) => mockUpdateRecord(...args),
+      deleteRecord: (...args: unknown[]) => mockDeleteRecord(...args),
+    },
+  };
+});
 
 const SAMPLE_RECORDS: LookupAdminRecord[] = [
   {
@@ -43,6 +56,7 @@ const SAMPLE_RECORDS: LookupAdminRecord[] = [
     summary: "Verified organic single-origin batch",
     details: { issued_by: "Kuro Lab", origin: "Da Lat" },
     query_fee_cents: 350,
+    version_lock: 2,
     created_at: "2026-05-01T00:00:00Z",
   },
 ];
@@ -86,6 +100,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -97,7 +112,7 @@ const BASE_DASHBOARD: DashboardResponse = {
   },
 };
 
-describe("LookupAdminView", () => {
+describe("LookupAdminView & Dedicated Detail/Form Views", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -120,148 +135,184 @@ describe("LookupAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
     mockListAdminRecords.mockResolvedValue(SAMPLE_RECORDS);
+    mockGetRecordById.mockResolvedValue(SAMPLE_RECORDS[0]);
     mockCreateRecord.mockResolvedValue({ id: "rec-new" });
     mockUpdateRecord.mockResolvedValue({ status: "updated" });
     mockDeleteRecord.mockResolvedValue({ status: "deleted" });
   });
 
-  it("loads existing lookup records via lookupApi.listAdminRecords and renders them", async () => {
-    render(
-      <LocaleProvider>
-        <LookupAdminView />
-      </LocaleProvider>
+  it("renders a read-only lookup table with zero inline forms and dedicated links", async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LocaleProvider>
+          <LookupAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(await screen.findByText("CERT-2026-01")).toBeInTheDocument();
+    expect(container.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+
     expect(screen.getByText("Organic Lot #01")).toBeInTheDocument();
-    expect(mockListAdminRecords).toHaveBeenCalledWith("test-jwt-token");
+    expect(screen.getByTestId("lookup-status-rec-1")).toHaveTextContent("verified");
+    expect(screen.getByTestId("lookup-version-rec-1")).toHaveTextContent("v2");
+    expect(screen.getByTestId("new-lookup-link")).toHaveAttribute("href", "/admin/lookup/new");
+    expect(screen.getByTestId("view-lookup-rec-1")).toHaveAttribute("href", "/admin/lookup/rec-1");
+    expect(screen.getByTestId("edit-lookup-rec-1")).toHaveAttribute(
+      "href",
+      "/admin/lookup/rec-1/edit"
+    );
   });
 
-  it("sends details (NOT full_payload) when creating a lookup record and reloads list and dashboard", async () => {
+  it("gates lookup record deletion behind ConfirmDangerModal", async () => {
     render(
-      <LocaleProvider>
-        <LookupAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <LookupAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     await screen.findByText("CERT-2026-01");
+    fireEvent.click(screen.getByTestId("delete-lookup-rec-1"));
 
-    fireEvent.change(screen.getByPlaceholderText("CERT-2026-09"), {
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockDeleteRecord).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByText("Cancel"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(mockDeleteRecord).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("delete-lookup-rec-1"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(mockDeleteRecord).toHaveBeenCalledWith("test-jwt-token", "rec-1");
+      expect(mockListAdminRecords).toHaveBeenCalledTimes(2);
+      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("creates a lookup record on /admin/lookup/new sending details (not full_payload) with Idempotency-Key", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/lookup/new"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/lookup/new" element={<LookupRecordFormView mode="create" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Record Code"), {
       target: { value: "cert-2026-99" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Subject Name/i), {
+    fireEvent.change(screen.getByLabelText("Subject Name"), {
       target: { value: "Authenticity Batch #99" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Public teaser summary/i), {
+    fireEvent.change(screen.getByLabelText("Summary"), {
       target: { value: "Verified batch summary" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Create Paid Lookup Record/i }));
+    fireEvent.click(screen.getByTestId("submit-lookup-form"));
 
     await waitFor(() => {
       expect(mockCreateRecord).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/lookup");
     });
 
-    const [calledToken, payload] = mockCreateRecord.mock.calls[0] as [
+    const [calledToken, payload, key] = mockCreateRecord.mock.calls[0] as [
       string,
       Record<string, unknown>,
+      string,
     ];
     expect(calledToken).toBe("test-jwt-token");
     expect(payload.record_code).toBe("CERT-2026-99");
     expect(payload.details).toBeDefined();
     expect(payload).not.toHaveProperty("full_payload");
     expect(payload.query_fee_cents).toBe(350);
-
-    await waitFor(() => {
-      expect(mockListAdminRecords).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
+    expect(key).toMatch(/^lookup-create-/);
   });
 
-  it("supports inline edit of subject_name, summary, status_badge, query_fee_cents, and JSON details", async () => {
+  it("validates JSON details, sends version_lock, and renders StaleVersionBanner on 409 Conflict", async () => {
+    mockUpdateRecord.mockRejectedValueOnce(new ApiError("Version conflict", 409));
+
     render(
-      <LocaleProvider>
-        <LookupAdminView />
-      </LocaleProvider>
+      <MemoryRouter initialEntries={["/admin/lookup/rec-1/edit"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/lookup/:id/edit" element={<LookupRecordFormView mode="edit" />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
-    await screen.findByText("CERT-2026-01");
+    expect(await screen.findByDisplayValue("Organic Lot #01")).toBeInTheDocument();
+    expect(screen.getByTestId("lookup-form-version")).toHaveTextContent("v2");
 
-    fireEvent.click(screen.getByTestId("edit-lookup-rec-1"));
-    expect(screen.getByLabelText("Edit subject_name for CERT-2026-01")).toHaveValue(
-      "Organic Lot #01"
-    );
-    expect(screen.getByLabelText("Edit summary for CERT-2026-01")).toHaveValue(
-      "Verified organic single-origin batch"
-    );
-    expect(screen.getByLabelText("Edit status_badge for CERT-2026-01")).toHaveValue("verified");
-    expect(screen.getByLabelText("Edit query_fee_cents for CERT-2026-01")).toHaveValue(350);
-
-    // Invalid JSON blocks save and surfaces error
-    fireEvent.change(screen.getByLabelText("Edit details JSON for CERT-2026-01"), {
+    // Invalid JSON blocks save
+    fireEvent.change(screen.getByLabelText("Details (JSON)"), {
       target: { value: "{bad json" },
     });
-    fireEvent.click(screen.getByTestId("save-lookup-rec-1"));
+    fireEvent.click(screen.getByTestId("submit-lookup-form"));
     expect(await screen.findByText(/valid JSON/i)).toBeInTheDocument();
     expect(mockUpdateRecord).not.toHaveBeenCalled();
 
-    // Cancel closes edit without calling update
-    fireEvent.click(screen.getByTestId("cancel-lookup-rec-1"));
-    expect(mockUpdateRecord).not.toHaveBeenCalled();
-
-    // Valid edit + save
-    fireEvent.click(screen.getByTestId("edit-lookup-rec-1"));
-    fireEvent.change(screen.getByLabelText("Edit subject_name for CERT-2026-01"), {
+    // Valid edit triggers 409 conflict -> StaleVersionBanner
+    fireEvent.change(screen.getByLabelText("Subject Name"), {
       target: { value: "Organic Lot #01 Reserve" },
     });
-    fireEvent.change(screen.getByLabelText("Edit summary for CERT-2026-01"), {
-      target: { value: "Updated verification teaser" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit status_badge for CERT-2026-01"), {
-      target: { value: "certified" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit query_fee_cents for CERT-2026-01"), {
-      target: { value: "500" },
-    });
-    fireEvent.change(screen.getByLabelText("Edit details JSON for CERT-2026-01"), {
+    fireEvent.change(screen.getByLabelText("Details (JSON)"), {
       target: { value: '{"issued_by":"Kuro Lab","grade":"A+"}' },
     });
-    fireEvent.click(screen.getByTestId("save-lookup-rec-1"));
+    fireEvent.click(screen.getByTestId("submit-lookup-form"));
 
-    await waitFor(() => {
-      expect(mockUpdateRecord).toHaveBeenCalledWith("test-jwt-token", "rec-1", {
+    expect(await screen.findByTestId("stale-version-banner")).toBeInTheDocument();
+    expect(mockUpdateRecord).toHaveBeenCalledWith(
+      "test-jwt-token",
+      "rec-1",
+      expect.objectContaining({
         subject_name: "Organic Lot #01 Reserve",
-        summary: "Updated verification teaser",
-        status_badge: "certified",
-        query_fee_cents: 500,
         details: { issued_by: "Kuro Lab", grade: "A+" },
-      });
-    });
+        version_lock: 2,
+      })
+    );
+
+    mockGetRecordById.mockResolvedValueOnce({ ...SAMPLE_RECORDS[0], version_lock: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Reload latest" }));
     await waitFor(() => {
-      expect(mockListAdminRecords).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("lookup-form-version")).toHaveTextContent("v3");
     });
   });
 
-  it("deletes a lookup record and reloads list and dashboard", async () => {
+  it("renders LookupRecordDetailView and deletes via ConfirmDangerModal", async () => {
     render(
-      <LocaleProvider>
-        <LookupAdminView />
-      </LocaleProvider>
+      <MemoryRouter initialEntries={["/admin/lookup/rec-1"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/lookup/:id" element={<LookupRecordDetailView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
-    await screen.findByText("CERT-2026-01");
-    fireEvent.click(screen.getByTestId("delete-lookup-rec-1"));
+    expect(await screen.findByText("Organic Lot #01")).toBeInTheDocument();
+    expect(screen.getByTestId("lookup-detail-version")).toHaveTextContent("v2");
+    expect(screen.getByTestId("lookup-detail-json")).toHaveTextContent("Da Lat");
+    expect(screen.getByTestId("detail-edit-lookup")).toHaveAttribute(
+      "href",
+      "/admin/lookup/rec-1/edit"
+    );
+
+    fireEvent.click(screen.getByTestId("detail-delete-lookup"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(mockDeleteRecord).toHaveBeenCalledWith("test-jwt-token", "rec-1");
-    });
-    await waitFor(() => {
-      expect(mockListAdminRecords).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/lookup");
     });
   });
 
-  it("hides Create, Edit, and Delete controls and skips admin fetch when user lacks lookup:manage", () => {
+  it("hides Create, Edit, and Delete controls and skips admin fetch without lookup:manage", () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -277,15 +328,17 @@ describe("LookupAdminView", () => {
     });
 
     render(
-      <LocaleProvider>
-        <LookupAdminView />
-      </LocaleProvider>
+      <MemoryRouter>
+        <LocaleProvider>
+          <LookupAdminView />
+        </LocaleProvider>
+      </MemoryRouter>
     );
 
     expect(mockListAdminRecords).not.toHaveBeenCalled();
     expect(screen.getByText(/No lookup records published yet/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("new-lookup-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("edit-lookup-rec-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-lookup-rec-1")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("CERT-2026-09")).not.toBeInTheDocument();
   });
 });

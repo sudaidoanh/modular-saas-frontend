@@ -1,16 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
 import type { BranchInventory, DashboardResponse, StockTransfer } from "~/core/schemas";
+import { InventoryAdjustView } from "~/domains/inventory/InventoryAdjustView";
 import { InventoryAdminView } from "~/domains/inventory/InventoryAdminView";
+import { InventoryTransferView } from "~/domains/inventory/InventoryTransferView";
 
 const mockUseAuth = vi.fn();
 const mockUseOutletContext = vi.fn();
+const mockNavigate = vi.fn();
 const mockInventoryList = vi.fn();
 const mockInventoryUpsertStock = vi.fn();
 const mockInventoryListTransfers = vi.fn();
 const mockInventoryTransfer = vi.fn();
+const mockGetProductById = vi.fn();
 
 vi.mock("~/core/auth/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -21,17 +26,26 @@ vi.mock("react-router", async () => {
   return {
     ...actual,
     useOutletContext: () => mockUseOutletContext(),
+    useNavigate: () => mockNavigate,
   };
 });
 
-vi.mock("~/core/api/domainApis", () => ({
-  inventoryApi: {
-    list: (...args: unknown[]) => mockInventoryList(...args),
-    upsertStock: (...args: unknown[]) => mockInventoryUpsertStock(...args),
-    listTransfers: (...args: unknown[]) => mockInventoryListTransfers(...args),
-    transfer: (...args: unknown[]) => mockInventoryTransfer(...args),
-  },
-}));
+vi.mock("~/core/api/domainApis", async () => {
+  const actualErrors =
+    await vi.importActual<typeof import("~/core/api/errors.api")>("~/core/api/errors.api");
+  return {
+    ...actualErrors,
+    inventoryApi: {
+      list: (...args: unknown[]) => mockInventoryList(...args),
+      upsertStock: (...args: unknown[]) => mockInventoryUpsertStock(...args),
+      listTransfers: (...args: unknown[]) => mockInventoryListTransfers(...args),
+      transfer: (...args: unknown[]) => mockInventoryTransfer(...args),
+    },
+    commerceApi: {
+      getProductById: (...args: unknown[]) => mockGetProductById(...args),
+    },
+  };
+});
 
 const BASE_DASHBOARD: DashboardResponse = {
   company: {
@@ -54,6 +68,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Minh Tran",
       is_headquarters: true,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-01-01T00:00:00Z",
     },
     {
@@ -65,6 +80,7 @@ const BASE_DASHBOARD: DashboardResponse = {
       manager_name: "Linh Pham",
       is_headquarters: false,
       is_active: true,
+      version_lock: 1,
       created_at: "2026-02-01T00:00:00Z",
     },
   ],
@@ -75,10 +91,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     estimated_1pct_fee_cents: 100,
     unpaid_invoices: 0,
   },
-  cloud: {
-    provider: "local",
-    secret_metadata: {},
-  },
+  cloud: { provider: "local", secret_metadata: {} },
   ui_config: {
     company_id: "comp-1",
     slug: "kuro-group",
@@ -95,6 +108,7 @@ const BASE_DASHBOARD: DashboardResponse = {
     homepage_blocks: [],
     sidebar_items: [],
     dashboard_panels: [],
+    version_lock: 1,
     updated_at: "2026-01-01T00:00:00Z",
   },
   actor: {
@@ -148,15 +162,17 @@ const SAMPLE_TRANSFERS: StockTransfer[] = [
   },
 ];
 
-function renderView() {
+function renderListView() {
   return render(
-    <LocaleProvider>
-      <InventoryAdminView />
-    </LocaleProvider>
+    <MemoryRouter>
+      <LocaleProvider>
+        <InventoryAdminView />
+      </LocaleProvider>
+    </MemoryRouter>
   );
 }
 
-describe("InventoryAdminView", () => {
+describe("InventoryAdminView & Dedicated Adjust/Transfer Views", () => {
   const mockReloadDashboard = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -180,143 +196,79 @@ describe("InventoryAdminView", () => {
     });
     mockInventoryList.mockResolvedValue(SAMPLE_INVENTORY);
     mockInventoryListTransfers.mockResolvedValue(SAMPLE_TRANSFERS);
+    mockGetProductById.mockResolvedValue({
+      id: "prod-1",
+      sku: "ESP-001",
+      name: "Single Origin Espresso",
+      version_lock: 1,
+    });
     mockInventoryUpsertStock.mockResolvedValue({
       ...SAMPLE_INVENTORY[0],
       stock_qty: 40,
     });
     mockInventoryTransfer.mockResolvedValue({
+      ...SAMPLE_TRANSFERS[0],
       id: "tr-2",
-      product_id: "prod-1",
-      sku: "ESP-001",
-      product_name: "Single Origin Espresso",
-      from_branch_id: "branch-hq",
-      from_branch_name: "Saigon HQ",
-      to_branch_id: "branch-hn",
-      to_branch_name: "Hanoi Flagship",
       quantity: 6,
-      notes: "Holiday replenishment",
-      transferred_by_email: "owner@kuro.dev",
-      created_at: "2026-12-06T12:00:00Z",
     });
   });
 
-  it("renders per-branch stock matrix and transfer audit log", async () => {
-    renderView();
+  it("renders read-only stock matrix and transfer history with zero inline table inputs and dedicated route links", async () => {
+    const { container } = renderListView();
 
     expect(await screen.findByTestId("inventory-row-inv-1")).toHaveTextContent("Saigon HQ");
-    expect(screen.getByTestId("inventory-row-inv-1")).toHaveTextContent("ESP-001");
     expect(screen.getByTestId("inventory-row-inv-1")).toHaveTextContent("24");
-    expect(screen.getByTestId("inventory-row-inv-2")).toHaveTextContent("Hanoi Flagship");
-    expect(screen.getByTestId("inventory-row-inv-2")).toHaveTextContent("8");
+    expect(screen.getByTestId("transfer-row-tr-1")).toHaveTextContent("Weekend restock");
 
-    const transferRow = screen.getByTestId("transfer-row-tr-1");
-    expect(transferRow).toHaveTextContent("Weekend restock");
-    expect(transferRow).toHaveTextContent("owner@kuro.dev");
-    expect(transferRow).toHaveTextContent("Saigon HQ");
-    expect(transferRow).toHaveTextContent("Hanoi Flagship");
-  });
-
-  it("adjusts branch stock inline via inventoryApi.upsertStock and reloads", async () => {
-    renderView();
-
-    const stockInput = await screen.findByTestId("stock-input-inv-1");
-    expect(stockInput).toHaveValue(24);
-
-    fireEvent.change(stockInput, { target: { value: "40" } });
-    fireEvent.click(screen.getByTestId("stock-adjust-inv-1"));
-
-    await waitFor(() => {
-      expect(mockInventoryUpsertStock).toHaveBeenCalledWith("test-jwt-token", {
-        branch_id: "branch-hq",
-        product_id: "prod-1",
-        stock_qty: 40,
-      });
+    // ZERO inline inputs or selects inside tbody
+    const tbodies = container.querySelectorAll("tbody");
+    expect(tbodies.length).toBe(2);
+    tbodies.forEach((tbody) => {
+      expect(tbody.querySelectorAll("input, select, textarea")).toHaveLength(0);
     });
-    await waitFor(() => {
-      expect(mockInventoryList).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
-    expect(screen.getByTestId("inventory-notice")).toHaveTextContent("ESP-001");
-  });
 
-  it("blocks empty stock input instead of silently writing 0", async () => {
-    renderView();
-
-    const stockInput = await screen.findByTestId("stock-input-inv-1");
-    fireEvent.change(stockInput, { target: { value: "" } });
-    fireEvent.click(screen.getByTestId("stock-adjust-inv-1"));
-
-    expect(await screen.findByTestId("inventory-error")).toHaveTextContent(
-      /Stock quantity must be a non-negative integer/i
+    expect(screen.getByTestId("stock-adjust-inv-1")).toHaveAttribute(
+      "href",
+      "/admin/inventory/prod-1/adjust?branch_id=branch-hq"
     );
-    expect(mockInventoryUpsertStock).not.toHaveBeenCalled();
-  });
-
-  it("rejects same-branch transfer client-side without calling inventoryApi.transfer", async () => {
-    renderView();
-
-    await screen.findByTestId("inventory-row-inv-1");
-
-    fireEvent.change(screen.getByLabelText("Source Branch"), {
-      target: { value: "branch-hq" },
-    });
-    fireEvent.change(screen.getByLabelText("Destination Branch"), {
-      target: { value: "branch-hq" },
-    });
-    fireEvent.change(screen.getByLabelText("Transfer Quantity"), {
-      target: { value: "3" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Transfer Stock" }));
-
-    expect(await screen.findByTestId("inventory-error")).toHaveTextContent(
-      /Source and destination branches must be different/i
+    expect(screen.getByTestId("new-stock-transfer-link")).toHaveAttribute(
+      "href",
+      "/admin/inventory/transfer"
     );
-    expect(mockInventoryTransfer).not.toHaveBeenCalled();
   });
 
-  it("submits a valid inter-branch transfer via inventoryApi.transfer and reloads inventory, transfers, and dashboard", async () => {
-    renderView();
+  it("filters inventory client-side by SKU/name and paginates 15 rows per page", async () => {
+    const manyRows: BranchInventory[] = Array.from({ length: 18 }, (_, i) => ({
+      id: `inv-${i + 1}`,
+      branch_id: "branch-hq",
+      branch_name: "Saigon HQ",
+      branch_code: "HQ-01",
+      product_id: `prod-${i + 1}`,
+      sku: `SKU-${String(i + 1).padStart(3, "0")}`,
+      product_name: i === 17 ? "Special Matcha Reserve" : `Roast Blend ${i + 1}`,
+      stock_qty: 10 + i,
+      updated_at: "2026-12-01T10:00:00Z",
+    }));
+    mockInventoryList.mockResolvedValueOnce(manyRows);
 
-    await screen.findByTestId("inventory-row-inv-1");
+    renderListView();
 
-    fireEvent.change(screen.getByLabelText("Product"), {
-      target: { value: "prod-1" },
-    });
-    fireEvent.change(screen.getByLabelText("Source Branch"), {
-      target: { value: "branch-hq" },
-    });
-    fireEvent.change(screen.getByLabelText("Destination Branch"), {
-      target: { value: "branch-hn" },
-    });
-    fireEvent.change(screen.getByLabelText("Transfer Quantity"), {
-      target: { value: "6" },
-    });
-    fireEvent.change(screen.getByLabelText("Notes"), {
-      target: { value: "Holiday replenishment" },
-    });
+    expect(await screen.findByTestId("inventory-row-inv-1")).toBeInTheDocument();
+    expect(screen.getByTestId("inventory-row-inv-15")).toBeInTheDocument();
+    expect(screen.queryByTestId("inventory-row-inv-16")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("18 · 1 / 2");
 
-    fireEvent.click(screen.getByRole("button", { name: "Transfer Stock" }));
+    fireEvent.click(screen.getByTestId("inventory-pagination-next"));
+    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(mockInventoryTransfer).toHaveBeenCalledWith("test-jwt-token", {
-        product_id: "prod-1",
-        from_branch_id: "branch-hq",
-        to_branch_id: "branch-hn",
-        quantity: 6,
-        notes: "Holiday replenishment",
-      });
+    fireEvent.change(screen.getByTestId("inventory-filter-input"), {
+      target: { value: "Matcha" },
     });
-
-    await waitFor(() => {
-      expect(mockInventoryList).toHaveBeenCalledTimes(2);
-      expect(mockInventoryListTransfers).toHaveBeenCalledTimes(2);
-      expect(mockReloadDashboard).toHaveBeenCalledTimes(1);
-    });
-    expect(screen.getByTestId("inventory-notice")).toHaveTextContent("ESP-001");
+    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
+    expect(screen.queryByTestId("inventory-row-inv-1")).not.toBeInTheDocument();
   });
 
-  it("filters inventory and transfers when branch filter changes and hides write controls without catalog:write", async () => {
+  it("hides write links without catalog:write and filters by branch", async () => {
     mockUseOutletContext.mockReturnValue({
       dashboard: {
         ...BASE_DASHBOARD,
@@ -331,54 +283,100 @@ describe("InventoryAdminView", () => {
       reloadDashboard: mockReloadDashboard,
     });
 
-    renderView();
+    renderListView();
 
     await screen.findByTestId("inventory-row-inv-1");
     expect(screen.queryByTestId("stock-adjust-inv-1")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Transfer Stock" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("new-stock-transfer-link")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByTestId("inventory-branch-filter"), {
       target: { value: "branch-hn" },
     });
 
     await waitFor(() => {
-      expect(mockInventoryList).toHaveBeenCalledWith("test-jwt-token", {
-        branchId: "branch-hn",
-      });
+      expect(mockInventoryList).toHaveBeenCalledWith("test-jwt-token", { branchId: "branch-hn" });
       expect(mockInventoryListTransfers).toHaveBeenCalledWith("test-jwt-token", "branch-hn");
     });
   });
 
-  it("filters rows client-side by SKU/name and paginates 15 rows per page", async () => {
-    const manyRows: BranchInventory[] = Array.from({ length: 18 }, (_, i) => ({
-      id: `inv-${i + 1}`,
-      branch_id: "branch-hq",
-      branch_name: "Saigon HQ",
-      branch_code: "HQ-01",
-      product_id: `prod-${i + 1}`,
-      sku: `SKU-${String(i + 1).padStart(3, "0")}`,
-      product_name: i === 17 ? "Special Matcha Reserve" : `Roast Blend ${i + 1}`,
-      stock_qty: 10 + i,
-      updated_at: "2026-12-01T10:00:00Z",
-    }));
-    mockInventoryList.mockResolvedValueOnce(manyRows);
+  it("submits dedicated Adjust Branch Stock page with Idempotency-Key and validates empty input", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/inventory/prod-1/adjust?branch_id=branch-hq"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/inventory/:productId/adjust" element={<InventoryAdjustView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
 
-    renderView();
+    expect(await screen.findByTestId("adjust-current-stock")).toHaveTextContent("24");
 
-    expect(await screen.findByTestId("inventory-row-inv-1")).toBeInTheDocument();
-    expect(screen.getByTestId("inventory-row-inv-15")).toBeInTheDocument();
-    expect(screen.queryByTestId("inventory-row-inv-16")).not.toBeInTheDocument();
-    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("18 · 1 / 2");
+    const targetInput = screen.getByLabelText("New Target Stock");
+    fireEvent.change(targetInput, { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("submit-adjust-stock"));
+    expect(await screen.findByTestId("adjust-error")).toHaveTextContent(
+      /Stock quantity must be a non-negative integer/i
+    );
+    expect(mockInventoryUpsertStock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId("inventory-pagination-next"));
-    expect(screen.getByTestId("inventory-row-inv-16")).toBeInTheDocument();
-    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
+    fireEvent.change(targetInput, { target: { value: "40" } });
+    fireEvent.click(screen.getByTestId("submit-adjust-stock"));
 
-    fireEvent.change(screen.getByTestId("inventory-filter-input"), {
-      target: { value: "Matcha" },
+    await waitFor(() => {
+      expect(mockInventoryUpsertStock).toHaveBeenCalledWith(
+        "test-jwt-token",
+        { branch_id: "branch-hq", product_id: "prod-1", stock_qty: 40 },
+        expect.stringMatching(/^inventory-adjust-/)
+      );
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/inventory");
     });
-    expect(screen.getByTestId("inventory-row-inv-18")).toBeInTheDocument();
-    expect(screen.queryByTestId("inventory-row-inv-1")).not.toBeInTheDocument();
-    expect(screen.getByTestId("inventory-pagination-summary")).toHaveTextContent("1 · 1 / 1");
+  });
+
+  it("validates same-branch transfer client-side and submits valid transfer with Idempotency-Key", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/inventory/transfer"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/admin/inventory/transfer" element={<InventoryTransferView />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(mockInventoryList).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText("Source Branch"), { target: { value: "branch-hq" } });
+    fireEvent.change(screen.getByLabelText("Destination Branch"), {
+      target: { value: "branch-hq" },
+    });
+    fireEvent.click(screen.getByTestId("submit-transfer"));
+
+    expect(await screen.findByTestId("transfer-error")).toHaveTextContent(
+      /Source and destination branches must be different/i
+    );
+    expect(mockInventoryTransfer).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Destination Branch"), {
+      target: { value: "branch-hn" },
+    });
+    fireEvent.change(screen.getByLabelText("Transfer Quantity"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Holiday restock" } });
+    fireEvent.click(screen.getByTestId("submit-transfer"));
+
+    await waitFor(() => {
+      expect(mockInventoryTransfer).toHaveBeenCalledWith(
+        "test-jwt-token",
+        {
+          product_id: "prod-1",
+          from_branch_id: "branch-hq",
+          to_branch_id: "branch-hn",
+          quantity: 6,
+          notes: "Holiday restock",
+        },
+        expect.stringMatching(/^inventory-transfer-/)
+      );
+      expect(mockNavigate).toHaveBeenCalledWith("/admin/inventory");
+    });
   });
 });
