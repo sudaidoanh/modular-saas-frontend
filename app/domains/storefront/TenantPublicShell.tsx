@@ -236,8 +236,8 @@ export function TenantPublicShell({
               <LanguageSwitcher />
             </Group>
 
-            <div className="col-span-2 flex items-center justify-between gap-1.5 lg:order-3 lg:col-span-1 lg:justify-end lg:gap-2">
-              <Group gap={6} wrap="nowrap">
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-1.5 lg:order-3 lg:col-span-1 lg:flex-nowrap lg:justify-end lg:gap-2">
+              <Group gap={6} wrap="wrap">
                 <Button
                   component={Link}
                   to={APP_ROUTES.MY_PORTAL}

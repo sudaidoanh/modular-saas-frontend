@@ -72,7 +72,7 @@ export function PlatformCompaniesPanel({
             {t.hubDirectoryTitle}
           </Title>
 
-          <Table.ScrollContainer minWidth={680}>
+          <Table.ScrollContainer minWidth={760}>
             <Table highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
@@ -96,10 +96,10 @@ export function PlatformCompaniesPanel({
                         {c.max_branches}
                       </Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
                       <StatusBadge value={c.plan_code} kind="plan" size="xs" />
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
                       <StatusBadge value={c.status} size="xs" />
                     </Table.Td>
                     <Table.Td>
