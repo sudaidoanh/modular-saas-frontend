@@ -48,6 +48,7 @@ export const MigrationSchemaStatusSchema = z.object({
   latest_version: z.string().nullable(),
   up_to_date: z.boolean(),
   last_applied_at: z.string().nullable(),
+  executed_by_role: z.string().nullable().optional().default(null),
 });
 export type MigrationSchemaStatus = z.infer<typeof MigrationSchemaStatusSchema>;
 
@@ -56,6 +57,7 @@ export const PlatformMigrationsStatusSchema = z.object({
   latest_company_version: z.string(),
   total_control_migrations: z.number(),
   total_company_migrations: z.number(),
+  tenant_migrations_managed_by: z.string().optional().default("msb_owner"),
   schemas: z.array(MigrationSchemaStatusSchema),
 });
 export type PlatformMigrationsStatus = z.infer<typeof PlatformMigrationsStatusSchema>;

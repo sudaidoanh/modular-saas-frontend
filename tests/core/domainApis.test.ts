@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accountingApi,
   auditApi,
+  authApi,
   billingApi,
   blogApi,
   branchesApi,
@@ -918,5 +919,57 @@ describe("domainApis PR #4 endpoints", () => {
     expect(employee.employee_code).toBe("EMP-001");
     expect(employee.version_lock).toBe(5);
     expect(fetchSpy.mock.calls[2]?.[0]).toContain(`${API_ENDPOINTS.ADMIN_HRM_EMPLOYEES}/emp-1`);
+  });
+
+  it("supports Phase 4A X-Auth-Realm login header and modular billing / retention endpoints", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse({
+          access_token: "jwt-1",
+          token_type: "bearer",
+          user: {
+            id: "u-1",
+            email: "owner@kuro.dev",
+            full_name: "Kuro Owner",
+            is_platform_admin: false,
+            realm: "tenant",
+            memberships: { "kuro-group": { role: "company_owner", branch_id: null } },
+          },
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ status: "active" }))
+      .mockResolvedValueOnce(mockJsonResponse({ status: "pending_deletion" }))
+      .mockResolvedValueOnce(mockJsonResponse({ status: "active" }))
+      .mockResolvedValueOnce(mockJsonResponse({ status: "pending_deletion" }))
+      .mockResolvedValueOnce(mockJsonResponse({ status: "active" }));
+
+    const loginRes = await authApi.login("owner@kuro.dev", "DemoPass123!", "tenant");
+    expect(loginRes.user.realm).toBe("tenant");
+    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("X-Auth-Realm")).toBe("tenant");
+
+    await billingApi.subscribeModule("tok-1", "hrm", "mod-hrm-key");
+    expect(fetchSpy.mock.calls[1]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/hrm/subscribe`
+    );
+    expect(new Headers(fetchSpy.mock.calls[1]?.[1]?.headers).get("Idempotency-Key")).toBe(
+      "mod-hrm-key"
+    );
+
+    await billingApi.cancelModule("tok-1", "hrm");
+    expect(fetchSpy.mock.calls[2]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/hrm/cancel`
+    );
+
+    await billingApi.restoreModule("tok-1", "hrm");
+    expect(fetchSpy.mock.calls[3]?.[0]).toContain(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/hrm/restore`
+    );
+
+    await billingApi.cancelPlan("tok-1");
+    expect(fetchSpy.mock.calls[4]?.[0]).toContain(API_ENDPOINTS.ADMIN_BILLING_PLAN_CANCEL);
+
+    await billingApi.restorePlan("tok-1");
+    expect(fetchSpy.mock.calls[5]?.[0]).toContain(API_ENDPOINTS.ADMIN_BILLING_PLAN_RESTORE);
   });
 });

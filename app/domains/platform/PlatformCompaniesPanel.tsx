@@ -8,7 +8,6 @@ import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
 
 interface PlatformCompaniesPanelProps {
   overview: PlatformOverview;
-  token: string;
   busy: boolean;
   slug: string;
   name: string;
@@ -26,7 +25,6 @@ interface PlatformCompaniesPanelProps {
 
 export function PlatformCompaniesPanel({
   overview,
-  token,
   busy,
   slug,
   name,
@@ -111,16 +109,10 @@ export function PlatformCompaniesPanel({
                   {c.status === "active" ? t.companySuspendBtn : t.companyReactivateBtn}
                 </button>
                 <a
-                  href={companyPortalUrl(c.slug, APP_ROUTES.HOME, token)}
+                  href={companyPortalUrl(c.slug, APP_ROUTES.HOME)}
                   className="whitespace-nowrap rounded border border-stone-300 px-2.5 py-1 font-medium text-stone-700 hover:bg-stone-50"
                 >
                   {t.platformPortalLink}
-                </a>
-                <a
-                  href={companyPortalUrl(c.slug, APP_ROUTES.ADMIN, token)}
-                  className="whitespace-nowrap rounded bg-stone-900 px-2.5 py-1 font-medium text-white"
-                >
-                  {t.platformAdminLink}
                 </a>
               </div>
             </div>
@@ -188,7 +180,8 @@ export function PlatformCompaniesPanel({
                 {overview.plans.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.name} ({formatMoney(p.monthly_price_cents)}
-                    {t.perMonthSuffix})
+                    {t.perMonthSuffix}
+                    {p.module_discount_pct > 0 ? ` · -${p.module_discount_pct}%` : ""})
                   </option>
                 ))}
               </select>

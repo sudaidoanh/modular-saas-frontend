@@ -26,8 +26,8 @@ import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TranslationDictionary } from "~/core/i18n/types";
-import type { DashboardResponse } from "~/core/schemas";
-import { platformUrl, resolveAssetUrl } from "~/core/tenant/tenantHost";
+import type { DashboardResponse, RetentionNotice } from "~/core/schemas";
+import { resolveAssetUrl } from "~/core/tenant/tenantHost";
 
 export interface AdminSidebarItem {
   id: string;
@@ -56,7 +56,7 @@ const SIDEBAR_ICONS: Record<string, React.ReactNode> = {
 
 const SIDEBAR_MODULE_GATE: Record<string, string> = {
   catalog: MODULE_KEYS.COMMERCE,
-  inventory: MODULE_KEYS.COMMERCE,
+  inventory: MODULE_KEYS.INVENTORY,
   orders: MODULE_KEYS.COMMERCE,
   accounting: MODULE_KEYS.ACCOUNTING,
   hrm: MODULE_KEYS.HRM,
@@ -83,14 +83,34 @@ const SIDEBAR_LABEL_KEY_BY_ID: Record<string, keyof TranslationDictionary> = {
   audit: "sidebarAudit",
 };
 
+const SIDEBAR_GROUPS: readonly {
+  key: string;
+  labelKey: keyof TranslationDictionary;
+  itemIds: readonly string[];
+}[] = [
+  {
+    key: "core",
+    labelKey: "sidebarGroupCore",
+    itemIds: ["dashboard", "branches", "team", "builder"],
+  },
+  { key: "billing", labelKey: "sidebarGroupBilling", itemIds: ["billing"] },
+  {
+    key: "commerce",
+    labelKey: "sidebarGroupCommerce",
+    itemIds: ["catalog", "inventory", "orders"],
+  },
+  { key: "accounting", labelKey: "sidebarGroupAccounting", itemIds: ["accounting"] },
+  { key: "hrm", labelKey: "sidebarGroupHrm", itemIds: ["hrm"] },
+  { key: "content", labelKey: "sidebarGroupContent", itemIds: ["blog", "lookup"] },
+  { key: "ops", labelKey: "sidebarGroupOps", itemIds: ["jobs", "audit", "isolation"] },
+];
+
 interface AdminSidebarContentProps {
   dashboard: DashboardResponse;
   accent: string;
   sidebarItems: AdminSidebarItem[];
   enabledModules: Set<string>;
   scopedBranchName: string | null;
-  isPlatformAdmin: boolean;
-  token: string;
   onLogout: () => void;
   onNavigate?: () => void;
   onClose?: () => void;
@@ -102,8 +122,6 @@ export function AdminSidebarContent({
   sidebarItems,
   enabledModules,
   scopedBranchName,
-  isPlatformAdmin,
-  token,
   onLogout,
   onNavigate,
   onClose,
@@ -112,6 +130,21 @@ export function AdminSidebarContent({
   const ui = dashboard.ui_config;
   const safeLogoUrl = resolveAssetUrl(ui.logo_url);
   const displayBrandName = ui.translations?.[locale]?.brand_name?.trim() || ui.brand_name;
+
+  const itemsById = new Map(sidebarItems.map((item) => [item.id, item]));
+  const retentionByModule = new Map<string, RetentionNotice>();
+  let planRetention: RetentionNotice | undefined;
+  for (const notice of dashboard.retention_notices ?? []) {
+    if (notice.status !== "pending_deletion") continue;
+    if (notice.scope === "module") {
+      retentionByModule.set(notice.target_code, notice);
+    } else if (notice.scope === "plan") {
+      planRetention = notice;
+    }
+  }
+
+  const assignedIds = new Set(SIDEBAR_GROUPS.flatMap((g) => g.itemIds));
+  const extraItems = sidebarItems.filter((item) => !assignedIds.has(item.id));
 
   return (
     <>
@@ -161,36 +194,70 @@ export function AdminSidebarContent({
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {sidebarItems.map((item) => {
-          const reqMod = SIDEBAR_MODULE_GATE[item.id];
-          const locked = reqMod ? !enabledModules.has(reqMod) : false;
-          const labelKey = SIDEBAR_LABEL_KEY_BY_ID[item.id];
-          const localizedLabel = labelKey ? t[labelKey] : item.label;
+      <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+        {SIDEBAR_GROUPS.map((group) => {
+          const groupItems = group.itemIds
+            .map((id) => itemsById.get(id))
+            .filter((item): item is AdminSidebarItem => Boolean(item));
+          if (group.key === "core" && extraItems.length > 0) {
+            groupItems.push(...extraItems);
+          }
+          if (groupItems.length === 0) return null;
+
           return (
-            <NavLink
-              key={item.id}
-              to={item.path}
-              end={item.path === APP_ROUTES.ADMIN}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                `flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                  isActive
-                    ? "bg-stone-900 text-white"
-                    : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
-                }`
-              }
+            <div
+              key={group.key}
+              data-testid={`admin-sidebar-group-${group.key}`}
+              className="space-y-1"
             >
-              <span className="flex min-w-0 items-center gap-2.5">
-                {SIDEBAR_ICONS[item.id] || <Layers className="h-4 w-4 shrink-0" />}
-                <span className="truncate">{localizedLabel}</span>
-              </span>
-              {locked && (
-                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] uppercase text-amber-900">
-                  {t.moduleLockedBadge}
-                </span>
-              )}
-            </NavLink>
+              <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                {t[group.labelKey]}
+              </p>
+              {groupItems.map((item) => {
+                const reqMod = SIDEBAR_MODULE_GATE[item.id];
+                const retentionNotice = reqMod
+                  ? retentionByModule.get(reqMod)
+                  : item.id === "billing"
+                    ? planRetention
+                    : undefined;
+                const locked = reqMod ? !enabledModules.has(reqMod) : false;
+                const labelKey = SIDEBAR_LABEL_KEY_BY_ID[item.id];
+                const localizedLabel = labelKey ? t[labelKey] : item.label;
+
+                return (
+                  <NavLink
+                    key={item.id}
+                    to={item.path}
+                    end={item.path === APP_ROUTES.ADMIN}
+                    onClick={onNavigate}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                        isActive
+                          ? "bg-stone-900 text-white"
+                          : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
+                      }`
+                    }
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      {SIDEBAR_ICONS[item.id] || <Layers className="h-4 w-4 shrink-0" />}
+                      <span className="truncate">{localizedLabel}</span>
+                    </span>
+                    {retentionNotice ? (
+                      <span
+                        data-testid={`sidebar-retention-badge-${item.id}`}
+                        className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-red-800"
+                      >
+                        {retentionNotice.days_remaining}d
+                      </span>
+                    ) : locked ? (
+                      <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] uppercase text-amber-900">
+                        {t.moduleLockedBadge}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
@@ -214,23 +281,13 @@ export function AdminSidebarContent({
         >
           <Store className="h-3.5 w-3.5 shrink-0" /> {t.viewLivePortal}
         </Link>
-        <div className="flex gap-1.5">
-          {isPlatformAdmin && (
-            <a
-              href={platformUrl(APP_ROUTES.HOME, token)}
-              className="flex-1 rounded-lg border border-stone-200 py-1.5 text-center text-[11px] text-stone-600 hover:bg-stone-50"
-            >
-              Platform
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={onLogout}
-            className="flex-1 rounded-lg border border-stone-200 py-1.5 text-[11px] text-stone-600 hover:bg-stone-50"
-          >
-            {t.signOut}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full rounded-lg border border-stone-200 py-1.5 text-center text-[11px] text-stone-600 hover:bg-stone-50"
+        >
+          {t.signOut}
+        </button>
       </div>
     </>
   );

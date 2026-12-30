@@ -15,6 +15,18 @@ function formatHostLabel(mode: HostMode | null): string {
   return "localhost";
 }
 
+function defaultEmailForHost(mode: HostMode): string {
+  if (mode.kind === "platform") return DEMO_ACCOUNTS[0].email;
+  if (mode.kind === "company") {
+    const slugHint = mode.slug.split("-")[0]?.toLowerCase() ?? "";
+    const matched = DEMO_ACCOUNTS.find(
+      (a) => a.email !== DEMO_ACCOUNTS[0].email && a.email.toLowerCase().includes(slugHint)
+    );
+    return matched ? matched.email : DEMO_ACCOUNTS[1].email;
+  }
+  return DEMO_ACCOUNTS[0].email;
+}
+
 export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: string }) {
   const { login } = useAuth();
   const { t } = useLocale();
@@ -27,7 +39,9 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    setHostMode(detectBrowserHostMode());
+    const detected = detectBrowserHostMode();
+    setHostMode(detected);
+    setEmail(defaultEmailForHost(detected));
     setBackHref(hubUrl());
   }, []);
 
@@ -105,6 +119,7 @@ export function LoginView({ redirectTo = APP_ROUTES.ADMIN }: { redirectTo?: stri
 
         <div className="mt-6 border-t border-stone-100 pt-5">
           <DemoRoleButtons
+            hostMode={hostMode}
             onSelect={(selectedEmail) => {
               setEmail(selectedEmail);
               setPassword(DEMO_PASSWORD);

@@ -321,7 +321,6 @@ export function PlatformConsoleView() {
 
             <PlatformCompaniesPanel
               overview={overview}
-              token={token}
               busy={busy}
               slug={slug}
               name={name}

@@ -16,6 +16,7 @@ export const UserInfoSchema = z.object({
   email: z.string(),
   full_name: z.string(),
   is_platform_admin: z.boolean(),
+  realm: z.enum(["platform", "tenant"]).optional(),
   memberships: z.record(MembershipSchema),
 });
 export type UserInfo = z.infer<typeof UserInfoSchema>;

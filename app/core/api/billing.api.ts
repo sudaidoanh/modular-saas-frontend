@@ -27,6 +27,31 @@ export const billingApi = {
       token,
       companySlug,
     }),
+  subscribeModule: (token: string, moduleCode: string, idempotencyKey?: string) =>
+    httpRequest<Record<string, unknown>>(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/${encodeURIComponent(moduleCode)}/subscribe`,
+      { method: "POST", token, idempotencyKey }
+    ),
+  cancelModule: (token: string, moduleCode: string) =>
+    httpRequest<Record<string, unknown>>(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/${encodeURIComponent(moduleCode)}/cancel`,
+      { method: "POST", token }
+    ),
+  restoreModule: (token: string, moduleCode: string) =>
+    httpRequest<Record<string, unknown>>(
+      `${API_ENDPOINTS.ADMIN_BILLING_MODULES}/${encodeURIComponent(moduleCode)}/restore`,
+      { method: "POST", token }
+    ),
+  cancelPlan: (token: string) =>
+    httpRequest<Record<string, unknown>>(API_ENDPOINTS.ADMIN_BILLING_PLAN_CANCEL, {
+      method: "POST",
+      token,
+    }),
+  restorePlan: (token: string) =>
+    httpRequest<Record<string, unknown>>(API_ENDPOINTS.ADMIN_BILLING_PLAN_RESTORE, {
+      method: "POST",
+      token,
+    }),
 };
 
 export const paymentsApi = {

@@ -100,7 +100,7 @@ export function PortalHubView({
             <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{t.hubDescription}</p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a
-                href={platformUrl(APP_ROUTES.HOME, token)}
+                href={platformUrl(APP_ROUTES.HOME, user?.is_platform_admin ? token : null)}
                 className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800"
               >
                 <Building2 className="h-4 w-4" />
@@ -123,7 +123,7 @@ export function PortalHubView({
           <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-5">
             <h3 className="mb-2 text-sm font-semibold text-stone-900">{t.hubAuthTitle}</h3>
             <p className="mb-4 text-xs text-stone-500">{t.hubAuthSubtitle}</p>
-            <DemoRoleButtons onSelect={quickLogin} />
+            <DemoRoleButtons onSelect={quickLogin} hostMode={{ kind: "hub" }} />
             {busyEmail && (
               <p className="mt-2 text-xs text-teal-700">
                 {t.signingInPrefix} {busyEmail}...
@@ -155,8 +155,16 @@ export function PortalHubView({
                     {t.maxBranchesLabel}: {plan.max_branches} · +{plan.commission_rate_bps / 100}%
                     GMV
                   </p>
+                  {plan.module_discount_pct > 0 && (
+                    <span className="mt-2 inline-block rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
+                      {plan.module_discount_pct}% {t.billingModuleDiscountBadge}
+                    </span>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {plan.included_modules.map((m) => (
+                    {(plan.default_modules.length > 0
+                      ? plan.default_modules
+                      : plan.included_modules
+                    ).map((m) => (
                       <span
                         key={m}
                         className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] text-stone-700"
@@ -231,13 +239,21 @@ export function PortalHubView({
 
                 <div className="mt-5 flex items-center gap-2 border-t border-stone-100 pt-4">
                   <a
-                    href={companyPortalUrl(company.slug, APP_ROUTES.HOME, token)}
+                    href={companyPortalUrl(
+                      company.slug,
+                      APP_ROUTES.HOME,
+                      !user?.is_platform_admin && user?.memberships?.[company.slug] ? token : null
+                    )}
                     className="flex-1 rounded-lg bg-stone-900 px-3 py-2 text-center text-xs font-medium text-white hover:bg-stone-800"
                   >
                     {t.visitPortal}
                   </a>
                   <a
-                    href={companyPortalUrl(company.slug, APP_ROUTES.ADMIN, token)}
+                    href={companyPortalUrl(
+                      company.slug,
+                      APP_ROUTES.ADMIN,
+                      !user?.is_platform_admin && user?.memberships?.[company.slug] ? token : null
+                    )}
                     className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-center text-xs font-medium text-stone-800 hover:bg-stone-50"
                   >
                     {t.adminPanel}

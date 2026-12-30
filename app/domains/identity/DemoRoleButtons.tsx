@@ -1,17 +1,51 @@
 import { ShieldCheck } from "lucide-react";
 import { DEMO_ACCOUNTS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
+import type { HostMode } from "~/core/tenant/tenantHost";
 
-export function DemoRoleButtons({ onSelect }: { onSelect: (email: string) => void }) {
+const PLATFORM_EMAIL = "platform@nexus.dev";
+
+function selectAccountsForHost(hostMode?: HostMode | null) {
+  if (hostMode?.kind === "platform") {
+    return DEMO_ACCOUNTS.filter((acc) => acc.email === PLATFORM_EMAIL);
+  }
+  if (hostMode?.kind === "company") {
+    const tenantOnly = DEMO_ACCOUNTS.filter((acc) => acc.email !== PLATFORM_EMAIL);
+    const slugHint = hostMode.slug.split("-")[0]?.toLowerCase() ?? "";
+    if (!slugHint) return tenantOnly;
+    return [...tenantOnly].sort((a, b) => {
+      const aMatches = a.email.toLowerCase().includes(slugHint) ? 0 : 1;
+      const bMatches = b.email.toLowerCase().includes(slugHint) ? 0 : 1;
+      return aMatches - bMatches;
+    });
+  }
+  return DEMO_ACCOUNTS;
+}
+
+export function DemoRoleButtons({
+  onSelect,
+  hostMode,
+}: {
+  onSelect: (email: string) => void;
+  hostMode?: HostMode | null;
+}) {
   const { t } = useLocale();
+  const accounts = selectAccountsForHost(hostMode);
+  const heading =
+    hostMode?.kind === "platform"
+      ? t.demoAccountsPlatformOnly
+      : hostMode?.kind === "company"
+        ? t.demoAccountsTenantOnly
+        : t.demoAccountsHeading;
+
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-stone-500">
         <ShieldCheck className="h-3.5 w-3.5" />
-        <span>{t.demoAccountsHeading}</span>
+        <span>{heading}</span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {DEMO_ACCOUNTS.map((acc) => (
+        {accounts.map((acc) => (
           <button
             key={acc.email}
             type="button"
