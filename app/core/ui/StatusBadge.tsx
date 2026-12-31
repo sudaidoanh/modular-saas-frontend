@@ -65,22 +65,31 @@ const ENUM_KEY_MAP: Record<string, keyof TranslationDictionary> = {
   waiting_tenant: "ticketStatusWaitingTenant",
   resolved: "ticketStatusResolved",
   closed: "ticketStatusClosed",
+  backlog: "kanbanStatusBacklog",
+  todo: "kanbanStatusTodo",
+  in_progress: "kanbanStatusInProgress",
+  in_review: "kanbanStatusInReview",
+  done: "kanbanStatusDone",
+  blocked: "kanbanStatusBlocked",
 };
 
 const COLOR_GROUPS: ReadonlyArray<readonly [MantineColor, string]> = [
   [
     "teal",
-    "active paid completed sent published verified delivered approved resolved enterprise sale asset revenue",
+    "active paid completed sent published verified delivered approved resolved done enterprise sale asset revenue",
   ],
-  ["yellow", "pending pending_payment processing shipped growth triaging waiting_tenant liability"],
+  [
+    "yellow",
+    "pending pending_payment processing shipped growth triaging waiting_tenant in_review liability",
+  ],
   ["orange", "partially_refunded investigating maintenance_tech"],
   [
     "red",
-    "failed dead_lettered overdue suspended revoked expired refunded cancelled rejected refund_reversal expense",
+    "failed dead_lettered overdue suspended revoked expired refunded cancelled rejected blocked refund_reversal expense",
   ],
-  ["gray", "draft archived unpaid inactive starter closed"],
+  ["gray", "draft archived unpaid inactive starter closed backlog todo"],
   ["indigo", "platform_admin company_owner equity"],
-  ["blue", "platform_ops branch_manager accountant seller customer_service new"],
+  ["blue", "platform_ops branch_manager accountant seller customer_service new in_progress"],
 ];
 
 const COLOR_MAP: Record<string, MantineColor> = {};

@@ -23,6 +23,9 @@ const VI_EVENTS: Record<string, readonly [badge: string, title: string]> = {
   "support.ticket_message": ["Tin nhắn phiếu hỗ trợ", "Tin nhắn mới trên phiếu hỗ trợ"],
   "support.ticket_updated": ["Cập nhật phiếu hỗ trợ", "Cập nhật phiếu hỗ trợ"],
   "support.ticket_reply": ["Phản hồi phiếu hỗ trợ", "Phản hồi mới trên phiếu hỗ trợ"],
+  "kanban.task_created": ["Tạo công việc", "Công việc Kanban mới"],
+  "kanban.task_updated": ["Cập nhật công việc", "Cập nhật công việc Kanban"],
+  "kanban.task_commented": ["Bình luận công việc", "Bình luận mới trên công việc"],
   "company.provisioned": ["Khởi tạo công ty", "Đã khởi tạo công ty"],
   "company.status_changed": ["Trạng thái công ty", "Đã cập nhật trạng thái công ty"],
   "billing.monthly_close": ["Chốt sổ tháng", "Hoàn tất chốt sổ thanh toán tháng"],
@@ -41,7 +44,7 @@ const VI_EVENTS: Record<string, readonly [badge: string, title: string]> = {
 
 function localizeViTitle(item: NotificationEvent, baseTitle: string): string {
   const rawTitle = item.title || "";
-  const ticketCode = rawTitle.match(/\b(TKT-[A-Z0-9-]+)\b/i)?.[1];
+  const ticketCode = rawTitle.match(/\b((?:TKT|SUP|TSK|TASK|KAN)-[A-Z0-9-]+)\b/i)?.[1];
   if (ticketCode) return `${baseTitle} (${ticketCode})`;
   const orderCode = rawTitle.match(/\bORD-[A-Z0-9-]+\b|#\d+\b/i)?.[0];
   if (orderCode) return `${baseTitle} (${orderCode})`;
@@ -77,10 +80,21 @@ function localizeViMessage(item: NotificationEvent, t: TranslationDictionary): s
   const statusChange = msg.match(/(?:status\s+(?:changed|updated)|moved)\s+to\s+([a-z0-9_-]+)/i);
   if (statusChange) {
     const label = translateEnum(statusChange[1], t);
-    const code = msg.match(/\b(TKT-[A-Z0-9-]+)\b/i)?.[1];
+    const taskCode = msg.match(/\b((?:TSK|TASK|KAN)-[A-Z0-9-]+)\b/i)?.[1];
+    if (taskCode) return `Công việc ${taskCode} đã chuyển sang trạng thái "${label}".`;
+    const code = msg.match(/\b((?:TKT|SUP)-[A-Z0-9-]+)\b/i)?.[1];
     return code
       ? `Phiếu ${code} đã chuyển sang trạng thái "${label}".`
       : `Trạng thái đã chuyển sang "${label}".`;
+  }
+  const commentMatch = msg.match(/^New comment from\s+([^:]+):\s*(.*)$/i);
+  if (commentMatch) return `Bình luận mới từ ${commentMatch[1].trim()}: ${commentMatch[2]}`;
+  const taskCreated = msg.match(/^Task\s+(\S+)\s+created(?::\s*(.*))?$/i);
+  if (taskCreated) {
+    const detail = taskCreated[2]?.trim();
+    return detail
+      ? `Đã tạo công việc ${taskCreated[1]}: ${detail}`
+      : `Đã tạo công việc ${taskCreated[1]}.`;
   }
 
   const invited = msg.match(/^(.+?)\s+(?:was\s+)?invited\b/i);

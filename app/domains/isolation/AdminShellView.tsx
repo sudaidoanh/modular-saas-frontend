@@ -59,11 +59,17 @@ const SIDEBAR_PERMISSION_GATE: Record<string, readonly string[]> = {
   jobs: [PERMISSIONS.JOBS_IMPORT, PERMISSIONS.JOBS_EXPORT],
   isolation: [PERMISSIONS.ISOLATION_INSPECT],
   audit: [PERMISSIONS.ISOLATION_INSPECT],
+  kanban: [],
   messages: [],
   maintenance: [PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE, PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
 };
 
-const MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS = new Set(["dashboard", "messages", "maintenance"]);
+const MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS = new Set([
+  "dashboard",
+  "kanban",
+  "messages",
+  "maintenance",
+]);
 
 function canViewSidebarItem(
   itemId: string,
@@ -71,7 +77,9 @@ function canViewSidebarItem(
   isTempMaintenance: boolean
 ): boolean {
   if (isTempMaintenance) return MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS.has(itemId);
-  if (itemId === "dashboard" || itemId === "messages" || itemId === "team") return true;
+  if (itemId === "dashboard" || itemId === "kanban" || itemId === "messages" || itemId === "team") {
+    return true;
+  }
   const requiredAny = SIDEBAR_PERMISSION_GATE[itemId];
   if (!requiredAny || requiredAny.length === 0) return true;
   return requiredAny.some((perm) => actorPermissions.has(perm));
@@ -80,7 +88,7 @@ function canViewSidebarItem(
 function buildSidebarItems(
   baseItems: AdminSidebarItem[],
   actorPermissions: Set<string>,
-  labels: Record<"team" | "inventory" | "audit" | "messages" | "maintenance", string>
+  labels: Record<"team" | "inventory" | "audit" | "kanban" | "messages" | "maintenance", string>
 ): AdminSidebarItem[] {
   const items = baseItems.filter((i) => i.enabled);
   const ensure = (
@@ -109,6 +117,7 @@ function buildSidebarItems(
       APP_ROUTES.ADMIN_ISOLATION,
     ]);
   }
+  ensure("kanban", labels.kanban, APP_ROUTES.ADMIN_KANBAN);
   ensure("messages", labels.messages, PHASE4C_ROUTES.ADMIN_MESSAGES);
   if (
     actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
@@ -255,6 +264,7 @@ export function AdminShellView() {
     team: t.sidebarTeam,
     inventory: t.sidebarInventory,
     audit: t.sidebarAudit,
+    kanban: t.sidebarKanban,
     messages: t.sidebarMessages,
     maintenance: t.sidebarMaintenance,
   });

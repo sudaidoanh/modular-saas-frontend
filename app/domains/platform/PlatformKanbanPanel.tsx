@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Badge,
   Button,
   Drawer,
   Group,
   NativeSelect,
   Paper,
-  SimpleGrid,
+  SegmentedControl,
   Stack,
   Text,
   TextInput,
   Title,
-  UnstyledButton,
 } from "@mantine/core";
 import { Kanban, RefreshCw, Search } from "lucide-react";
 import { isConflictError, platformSupportApi } from "~/core/api/domainApis";
@@ -30,22 +28,21 @@ import type {
   SupportTicketDetail,
 } from "~/core/schemas";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
+import { PlatformKanbanBoard } from "./PlatformKanbanBoard";
+import { PlatformKanbanTable } from "./PlatformKanbanTable";
 import { PlatformTicketDetailPanel } from "./PlatformTicketDetailPanel";
 
 interface PlatformKanbanPanelProps {
   token: string;
   lastNotification?: NotificationEvent | null;
 }
-const PRIO_COLOR = { low: "gray", medium: "blue", high: "orange", urgent: "red" } as const;
-const prioColor = (p: string) => PRIO_COLOR[p as keyof typeof PRIO_COLOR] ?? "gray";
-const LANE_BG = { backgroundColor: "var(--mantine-color-default-hover)" } as const;
-const BORDER_TOP = { borderTop: "1px solid var(--mantine-color-default-border)" } as const;
-const CTRL_SX = { flex: 1, justifyContent: "flex-end" } as const;
 
 export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanPanelProps) {
   const { t } = useLocale();
   const [board, setBoard] = useState<PlatformKanbanResponse | null>(null);
+  const [viewMode, setViewMode] = useState<"board" | "table">("board");
   const [priorityFilter, setPriorityFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDetail, setSelectedDetail] = useState<SupportTicketDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,17 +61,25 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
     { value: "", label: t.kanbanAllPriorities },
     ...TICKET_PRIORITIES.map((p) => ({ value: p, label: labelPriority(p) })),
   ];
+  const assigneeOptions = [
+    { value: "", label: t.kanbanAllAssignees },
+    ...(board?.assignees ?? []).map((a) => ({ value: a.user_id, label: a.full_name })),
+  ];
 
   const loadBoard = useCallback(async () => {
     setError("");
     try {
-      const q = searchQuery.trim() || undefined;
-      const priority = priorityFilter || undefined;
-      setBoard(await platformSupportApi.getKanban(token, { priority, q }));
+      setBoard(
+        await platformSupportApi.getKanban(token, {
+          priority: priorityFilter || undefined,
+          assignee_user_id: assigneeFilter || undefined,
+          q: searchQuery.trim() || undefined,
+        })
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load Kanban board");
     }
-  }, [token, priorityFilter, searchQuery]);
+  }, [token, priorityFilter, assigneeFilter, searchQuery]);
 
   const reloadDetail = useCallback(
     async (ticketId: string) => {
@@ -170,92 +175,48 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
       </Alert>
     ) : null;
 
-  function renderLane(status: (typeof TICKET_STATUSES)[number]) {
-    const laneTickets = board?.columns[status] ?? [];
-    const count = board?.column_counts[status] ?? laneTickets.length;
-    return (
-      <Paper key={status} withBorder p="sm" data-testid={`kanban-lane-${status}`} style={LANE_BG}>
-        <Group justify="space-between" mb="xs">
-          <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-            {labelStatus(status)}
-          </Text>
-          <Badge variant="default" size="sm" ff="monospace" data-testid={`kanban-count-${status}`}>
-            {count}
-          </Badge>
-        </Group>
-        <Stack gap="xs">
-          {laneTickets.length === 0 ? (
-            <Paper withBorder p="md" style={{ borderStyle: "dashed" }}>
-              <Text size="xs" c="dimmed" ta="center">
-                {t.kanbanEmptyLane}
-              </Text>
-            </Paper>
-          ) : (
-            laneTickets.map((ticket) => (
-              <Paper key={ticket.id} withBorder p="sm" data-testid={`kanban-ticket-${ticket.id}`}>
-                <UnstyledButton
-                  type="button"
-                  w="100%"
-                  onClick={() => void reloadDetail(ticket.id)}
-                  data-testid={`kanban-open-${ticket.id}`}
-                >
-                  <Group justify="space-between" gap="xs">
-                    <Text size="xs" ff="monospace" fw={700} c="teal">
-                      {ticket.ticket_number}
-                    </Text>
-                    <Badge size="xs" variant="light" color={prioColor(ticket.priority)}>
-                      {labelPriority(ticket.priority)}
-                    </Badge>
-                  </Group>
-                  <Text size="xs" fw={600} mt={4} className="hover:underline">
-                    {ticket.subject}
-                  </Text>
-                  <Text size="11px" ff="monospace" c="dimmed" mt={2}>
-                    {ticket.company_name} · {ticket.assignee_name || t.supportUnassigned} · v
-                    {ticket.version_lock}
-                  </Text>
-                </UnstyledButton>
-                <Group justify="space-between" gap="xs" mt="xs" pt="xs" style={BORDER_TOP}>
-                  <Text size="11px" c="dimmed">
-                    {t.kanbanMoveToLabel}:
-                  </Text>
-                  <NativeSelect
-                    size="xs"
-                    aria-label={`${t.kanbanMoveToLabel} ${ticket.ticket_number}`}
-                    value={ticket.status}
-                    disabled={busy}
-                    onChange={(e) => handleMove(ticket, e.currentTarget.value)}
-                    data-testid={`kanban-move-${ticket.id}`}
-                    data={statusOptions}
-                  />
-                </Group>
-              </Paper>
-            ))
-          )}
-        </Stack>
-      </Paper>
-    );
-  }
-
   return (
     <Stack gap="md" data-testid="platform-kanban-panel">
-      <Paper withBorder p="md">
-        <Group justify="space-between" align="center" gap="md" wrap="wrap">
-          <Group align="flex-start" gap="xs" wrap="nowrap">
-            <Kanban className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
-            <div>
-              <Title order={2} size="h5">
-                {t.kanbanTitle}
-              </Title>
-              <Text size="xs" c="dimmed">
-                {t.kanbanSubtitle}
-              </Text>
-            </div>
+      <Paper withBorder radius="md" p="md">
+        <Stack gap="sm">
+          <Group justify="space-between" align="center" gap="md" wrap="wrap">
+            <Group align="flex-start" gap="xs" wrap="nowrap">
+              <Kanban className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
+              <div>
+                <Title order={2} size="h5">
+                  {t.kanbanTitle}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {t.kanbanSubtitle} · {t.kanbanDragHint}
+                </Text>
+              </div>
+            </Group>
+            <Group gap="xs" wrap="wrap">
+              <SegmentedControl
+                size="xs"
+                value={viewMode}
+                onChange={(val) => setViewMode(val as "board" | "table")}
+                data-testid="platform-kanban-view-switch"
+                data={[
+                  { value: "board", label: t.kanbanViewBoard },
+                  { value: "table", label: t.kanbanViewTable },
+                ]}
+              />
+              <Button
+                type="button"
+                variant="default"
+                size="xs"
+                onClick={() => void loadBoard()}
+                leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {t.refresh}
+              </Button>
+            </Group>
           </Group>
-          <Group gap="xs" wrap="wrap" style={CTRL_SX}>
+          <Group gap="xs" wrap="wrap">
             <TextInput
               flex={1}
-              miw={{ base: "100%", sm: 300 }}
+              miw={{ base: "100%", sm: 240 }}
               size="xs"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.currentTarget.value)}
@@ -270,26 +231,40 @@ export function PlatformKanbanPanel({ token, lastNotification }: PlatformKanbanP
               data-testid="kanban-priority-filter"
               data={priorityOptions}
             />
-            <Button
-              type="button"
-              variant="default"
+            <NativeSelect
               size="xs"
-              onClick={() => void loadBoard()}
-              leftSection={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-            >
-              {t.refresh}
-            </Button>
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.currentTarget.value)}
+              data-testid="kanban-assignee-filter"
+              data={assigneeOptions}
+            />
           </Group>
-        </Group>
+        </Stack>
       </Paper>
 
       {staleConflict && !selectedDetail && (
         <StaleVersionBanner onReload={reloadBoth} reloading={busy} />
       )}
       {!selectedDetail && feedbackAlert}
-      <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="sm">
-        {TICKET_STATUSES.map(renderLane)}
-      </SimpleGrid>
+
+      {viewMode === "board" ? (
+        <PlatformKanbanBoard
+          board={board}
+          statusOptions={statusOptions}
+          busy={busy}
+          onOpenTicket={(id) => void reloadDetail(id)}
+          onMoveTicket={handleMove}
+        />
+      ) : (
+        <PlatformKanbanTable
+          tickets={board?.tickets ?? []}
+          statusOptions={statusOptions}
+          busy={busy}
+          onOpenTicket={(id) => void reloadDetail(id)}
+          onMoveTicket={handleMove}
+        />
+      )}
+
       <Drawer
         opened={Boolean(selectedDetail)}
         onClose={closeDrawer}
