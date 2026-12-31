@@ -62,7 +62,7 @@ export function TenantKanbanBoard({
 
   function handleDrop(targetStatus: string, e: React.DragEvent) {
     e.preventDefault();
-    if (readOnly) return;
+    if (readOnly || busy) return;
     const id = e.dataTransfer?.getData("text/plain") || draggedId;
     setDragOverStatus(null);
     setDraggedId(null);
@@ -96,12 +96,17 @@ export function TenantKanbanBoard({
             data-drop-active={isDropTarget ? "true" : "false"}
             style={isDropTarget ? LANE_DROP : LANE_BASE}
             onDragOver={(e) => {
-              if (readOnly) return;
+              if (readOnly || busy) return;
               e.preventDefault();
               if (dragOverStatus !== status) setDragOverStatus(status);
             }}
-            onDragLeave={() => {
-              if (dragOverStatus === status) setDragOverStatus(null);
+            onDragLeave={(e) => {
+              if (
+                dragOverStatus === status &&
+                !e.currentTarget.contains(e.relatedTarget as Node | null)
+              ) {
+                setDragOverStatus(null);
+              }
             }}
             onDrop={(e) => handleDrop(status, e)}
           >

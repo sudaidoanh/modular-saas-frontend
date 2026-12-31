@@ -915,6 +915,7 @@ export interface TranslationDictionary {
   httpErrPeriodLocked: string;
   // Notion-Style Kanban Boards (Tenant Workspace & Platform/Tenant Support)
   sidebarKanban: string;
+  tenantKanbanSearchPlaceholder: string;
   kanbanStatusBacklog: string;
   kanbanStatusTodo: string;
   kanbanStatusInProgress: string;

@@ -300,8 +300,8 @@ export function TenantKanbanDrawer(p: TenantKanbanDrawerProps) {
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={async () => {
           if (!task) return;
-          setConfirmDeleteOpen(false);
           await p.onDelete(task.id);
+          setConfirmDeleteOpen(false);
         }}
       />
     </>

@@ -87,7 +87,7 @@ function localizeViMessage(item: NotificationEvent, t: TranslationDictionary): s
       ? `Phiếu ${code} đã chuyển sang trạng thái "${label}".`
       : `Trạng thái đã chuyển sang "${label}".`;
   }
-  const commentMatch = msg.match(/^New comment from\s+([^:]+):\s*(.*)$/i);
+  const commentMatch = msg.match(/^New comment from\s+([^:]+):\s*([\s\S]*)$/i);
   if (commentMatch) return `Bình luận mới từ ${commentMatch[1].trim()}: ${commentMatch[2]}`;
   const taskCreated = msg.match(/^Task\s+(\S+)\s+created(?::\s*(.*))?$/i);
   if (taskCreated) {

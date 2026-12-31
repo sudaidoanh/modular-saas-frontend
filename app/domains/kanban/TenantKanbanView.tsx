@@ -58,6 +58,7 @@ export function TenantKanbanView() {
   const [error, setError] = useState("");
   const lastNotifRef = useRef<string | null>(null);
   const selectedIdRef = useRef<string | null>(null);
+  const createIdemRef = useRef<{ sig: string; key: string } | null>(null);
 
   const labelStatus = (s: string) =>
     t[KANBAN_TASK_STATUS_LABEL_KEY[s as keyof typeof KANBAN_TASK_STATUS_LABEL_KEY]] ?? s;
@@ -138,13 +139,16 @@ export function TenantKanbanView() {
 
   async function handleCreateTask(payload: Parameters<typeof tenantKanbanApi.createTask>[1]) {
     if (!token || isReadOnly) return false;
+    const sig = JSON.stringify(payload);
+    const idemKey =
+      createIdemRef.current?.sig === sig
+        ? createIdemRef.current.key
+        : generateIdempotencyKey("kanban-task");
+    createIdemRef.current = { sig, key: idemKey };
     return runMutation(
       async () => {
-        const created = await tenantKanbanApi.createTask(
-          token,
-          payload,
-          generateIdempotencyKey("kanban-task")
-        );
+        const created = await tenantKanbanApi.createTask(token, payload, idemKey);
+        createIdemRef.current = null;
         setMsg(`${created.task_number}: ${t.kanbanTaskCreatedSuccess}`);
         await loadBoard();
       },
@@ -276,7 +280,7 @@ export function TenantKanbanView() {
             size="xs"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.currentTarget.value)}
-            placeholder={t.kanbanSearchPlaceholder}
+            placeholder={t.tenantKanbanSearchPlaceholder}
             data-testid="tenant-kanban-search"
             leftSection={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
           />

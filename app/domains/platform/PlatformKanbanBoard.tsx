@@ -54,6 +54,7 @@ export function PlatformKanbanBoard({
 
   function handleDrop(targetStatus: string, e: React.DragEvent) {
     e.preventDefault();
+    if (busy) return;
     const id = e.dataTransfer?.getData("text/plain") || draggedId;
     setDragOverStatus(null);
     setDraggedId(null);
@@ -78,11 +79,17 @@ export function PlatformKanbanBoard({
             data-drop-active={isDropTarget ? "true" : "false"}
             style={isDropTarget ? LANE_DROP : LANE_BASE}
             onDragOver={(e) => {
+              if (busy) return;
               e.preventDefault();
               if (dragOverStatus !== status) setDragOverStatus(status);
             }}
-            onDragLeave={() => {
-              if (dragOverStatus === status) setDragOverStatus(null);
+            onDragLeave={(e) => {
+              if (
+                dragOverStatus === status &&
+                !e.currentTarget.contains(e.relatedTarget as Node | null)
+              ) {
+                setDragOverStatus(null);
+              }
             }}
             onDrop={(e) => handleDrop(status, e)}
           >

@@ -411,6 +411,60 @@ describe("Notion-Style Kanban Boards (Tenant Workspace, Platform Support & Tenan
     });
   });
 
+  it("TenantKanbanView: reuses identical Idempotency-Key on failed createTask retry and clears it after success", async () => {
+    mockGetBoard.mockResolvedValue(SAMPLE_BOARD);
+    mockCreateTask
+      .mockRejectedValueOnce(new Error("Transient network failure"))
+      .mockResolvedValueOnce({
+        ...SAMPLE_TASK,
+        id: "task-retry-1",
+        task_number: "TSK-2026-0003",
+        title: "Verify grinder calibration",
+        status: "backlog",
+      })
+      .mockResolvedValueOnce({
+        ...SAMPLE_TASK,
+        id: "task-retry-2",
+        task_number: "TSK-2026-0004",
+        title: "Verify grinder calibration",
+        status: "backlog",
+      });
+
+    renderWithOutletContext(buildDashboard(), <TenantKanbanView />);
+    expect(await screen.findByTestId("tenant-kanban-search")).toHaveAttribute(
+      "placeholder",
+      en.tenantKanbanSearchPlaceholder
+    );
+
+    // Attempt 1 (fails transiently): input remains open so user retries with Enter
+    fireEvent.click(screen.getByTestId("lane-quick-add-btn-backlog"));
+    const input = screen.getByTestId("lane-quick-add-input-backlog");
+    fireEvent.change(input, { target: { value: "Verify grinder calibration" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mockCreateTask).toHaveBeenCalledTimes(1));
+    const firstKey = mockCreateTask.mock.calls[0]?.[2] as string;
+    expect(firstKey).toMatch(/^kanban-task-/);
+
+    // Attempt 2 (retry with identical payload): MUST reuse the exact same Idempotency-Key
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mockCreateTask).toHaveBeenCalledTimes(2));
+    const secondKey = mockCreateTask.mock.calls[1]?.[2] as string;
+    expect(secondKey).toBe(firstKey);
+
+    // Attempt 3 (after success): MUST generate a fresh Idempotency-Key even for same title/status
+    await waitFor(() => {
+      expect(screen.getByTestId("lane-quick-add-btn-backlog")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("lane-quick-add-btn-backlog"));
+    const input2 = screen.getByTestId("lane-quick-add-input-backlog");
+    fireEvent.change(input2, { target: { value: "Verify grinder calibration" } });
+    fireEvent.keyDown(input2, { key: "Enter" });
+    await waitFor(() => expect(mockCreateTask).toHaveBeenCalledTimes(3));
+    const thirdKey = mockCreateTask.mock.calls[2]?.[2] as string;
+    expect(thirdKey).toMatch(/^kanban-task-/);
+    expect(thirdKey).not.toBe(firstKey);
+  });
+
   it("TenantKanbanView: enforces maintenance_tech read-only mode (no create/drag/edit/comment/delete)", async () => {
     mockGetBoard.mockResolvedValue(SAMPLE_BOARD);
     mockGetTaskDetail.mockResolvedValue(SAMPLE_DETAIL);
@@ -629,7 +683,7 @@ describe("Notion-Style Kanban Boards (Tenant Workspace, Platform Support & Tenan
       id: "n-3",
       event_type: "kanban.task_commented",
       title: "Comment on TSK-2026-0001",
-      message: "New comment from Kuro Owner: Ready for audit",
+      message: "New comment from Kuro Owner: Ready for audit\nLine 2 details",
     };
 
     expect(localizeNotification(createdEv, "en", en)).toMatchObject({
@@ -650,7 +704,7 @@ describe("Notion-Style Kanban Boards (Tenant Workspace, Platform Support & Tenan
     expect(localizeNotification(commentedEv, "vi", viDict)).toMatchObject({
       eventLabel: "Bình luận công việc",
       title: "Bình luận mới trên công việc (TSK-2026-0001)",
-      message: "Bình luận mới từ Kuro Owner: Ready for audit",
+      message: "Bình luận mới từ Kuro Owner: Ready for audit\nLine 2 details",
     });
 
     // Verify Zod schemas & tenantKanbanApi POST sends Idempotency-Key
