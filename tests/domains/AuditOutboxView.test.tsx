@@ -50,6 +50,7 @@ const SAMPLE_LOGS: AuditLog[] = [
     resource_type: "order",
     resource_id: "ord-1001",
     metadata: { amount_cents: 2500, restock_items: true },
+    request_id: "req-audit-1001",
     created_at: "2026-12-20T09:15:00Z",
   },
   {
@@ -62,6 +63,7 @@ const SAMPLE_LOGS: AuditLog[] = [
     resource_type: "accounting_period_lock",
     resource_id: "2026-11",
     metadata: { period_month: "2026-11" },
+    request_id: null,
     created_at: "2026-12-21T10:30:00Z",
   },
 ];
@@ -78,6 +80,7 @@ const SAMPLE_OUTBOX: OutboxEvent[] = [
     max_attempts: 5,
     last_error: "",
     processed_at: null,
+    request_id: "req-audit-1001",
     created_at: "2026-12-20T09:15:01Z",
   },
   {
@@ -91,6 +94,7 @@ const SAMPLE_OUTBOX: OutboxEvent[] = [
     max_attempts: 5,
     last_error: "",
     processed_at: "2026-12-21T11:00:00Z",
+    request_id: "req-payroll-2026",
     created_at: "2026-12-21T10:59:55Z",
   },
   {
@@ -104,6 +108,7 @@ const SAMPLE_OUTBOX: OutboxEvent[] = [
     max_attempts: 5,
     last_error: "SMTP timeout after 5 attempts",
     processed_at: null,
+    request_id: null,
     created_at: "2026-12-22T08:00:00Z",
   },
 ];

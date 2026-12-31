@@ -668,6 +668,7 @@ describe("Notion-Style Kanban Boards (Tenant Workspace, Platform Support & Tenan
       title: "Task TSK-2026-0001 Created",
       message: "Task TSK-2026-0001 created: Audit Q4 coffee bean stock",
       metadata: {},
+      request_id: null,
       read: false,
       created_at: "2026-12-30T14:25:00",
     };

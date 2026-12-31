@@ -66,6 +66,10 @@ export function adminLookupEditPath(id: string): string {
   return `/admin/lookup/${encodeURIComponent(id)}/edit`;
 }
 
+export function adminAuditTracePath(requestId: string): string {
+  return `/admin/audit?request_id=${encodeURIComponent(requestId)}`;
+}
+
 export const PRODUCT_IMAGE_PRESETS = [
   { label: "Atelier Coat", url: "/images/product-coat.svg" },
   { label: "Canvas Tote", url: "/images/product-tote.svg" },

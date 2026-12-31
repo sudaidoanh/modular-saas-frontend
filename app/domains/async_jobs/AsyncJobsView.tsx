@@ -1,13 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router";
-import { Alert, Badge, Button, Code, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
-import { AlertTriangle, Download, Play, Upload } from "lucide-react";
+import { useNavigate, useOutletContext } from "react-router";
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Code,
+  Group,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { Activity, AlertTriangle, Download, Play, Upload, X } from "lucide-react";
 import { jobsApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PAGINATION, PAGINATION_LIMITS } from "~/core/constants";
+import { PAGINATION, PAGINATION_LIMITS, adminAuditTracePath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { JobsResponse } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { RequestIdBadge } from "~/core/ui/RequestIdBadge";
 import { StatusBadge } from "~/core/ui/StatusBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 
@@ -100,21 +114,28 @@ function JobArtifactCell({
 export function AsyncJobsView() {
   const { token } = useAuth();
   const { t } = useLocale();
+  const navigate = useNavigate();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const [data, setData] = useState<JobsResponse | null>(null);
   const [totalJobs, setTotalJobs] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(PAGINATION.DEFAULT_PAGE_SIZE);
+  const [requestIdFilter, setRequestIdFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!token) return;
-    const res = await jobsApi.listPaginated(token, { page, pageSize });
+    const reqId = requestIdFilter.trim();
+    const res = await jobsApi.listPaginated(token, {
+      page,
+      pageSize,
+      ...(reqId ? { requestId: reqId } : {}),
+    });
     setData({ cloud_provider: res.cloud_provider, jobs: res.items, dlq: res.dlq });
     setTotalJobs(res.total);
-  }, [token, page, pageSize]);
+  }, [token, page, pageSize, requestIdFilter]);
 
   useEffect(() => {
     load().catch((e: unknown) => setError(e instanceof Error ? e.message : "Load failed"));
@@ -250,16 +271,47 @@ export function AsyncJobsView() {
         >
           {t.runWorker}
         </Button>
+        <TextInput
+          data-testid="jobs-request-id-filter"
+          aria-label={t.auditColRequestId}
+          placeholder={t.auditRequestIdPlaceholder}
+          value={requestIdFilter}
+          onChange={(e) => {
+            setRequestIdFilter(e.currentTarget.value);
+            setPage(1);
+          }}
+          leftSection={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
+          rightSection={
+            requestIdFilter ? (
+              <ActionIcon
+                type="button"
+                size="xs"
+                variant="subtle"
+                color="gray"
+                aria-label={t.clearRequestIdFilter}
+                onClick={() => {
+                  setRequestIdFilter("");
+                  setPage(1);
+                }}
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </ActionIcon>
+            ) : undefined
+          }
+          size="xs"
+          w={{ base: "100%", sm: 230 }}
+        />
       </Group>
 
       <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-        <Table.ScrollContainer minWidth={720}>
+        <Table.ScrollContainer minWidth={840}>
           <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colJob}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colLaneCloud}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColRequestId}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colArtifact}</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -278,6 +330,13 @@ export function AsyncJobsView() {
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: "nowrap" }}>
                     <StatusBadge value={j.status} size="xs" />
+                  </Table.Td>
+                  <Table.Td style={{ whiteSpace: "nowrap" }}>
+                    <RequestIdBadge
+                      requestId={j.request_id}
+                      emptyPlaceholder="—"
+                      onTrace={(id) => navigate(adminAuditTracePath(id))}
+                    />
                   </Table.Td>
                   <Table.Td>
                     <JobArtifactCell

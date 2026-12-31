@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Badge,
   Code,
   Group,
@@ -9,11 +10,12 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { Search } from "lucide-react";
+import { Activity, Search, X } from "lucide-react";
 import { AUDIT_ACTIONS, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { AuditLog } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { RequestIdBadge } from "~/core/ui/RequestIdBadge";
 import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
 
 interface AuditLogsPanelProps {
@@ -23,8 +25,11 @@ interface AuditLogsPanelProps {
   logsPageSize: number;
   searchQuery: string;
   actionFilter: string;
+  requestIdFilter: string;
   onSearchQueryChange: (value: string) => void;
   onActionFilterChange: (value: string) => void;
+  onRequestIdFilterChange: (value: string) => void;
+  onTraceRequestId: (requestId: string) => void;
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextSize: number) => void;
 }
@@ -36,8 +41,11 @@ export function AuditLogsPanel({
   logsPageSize,
   searchQuery,
   actionFilter,
+  requestIdFilter,
   onSearchQueryChange,
   onActionFilterChange,
+  onRequestIdFilterChange,
+  onTraceRequestId,
   onPageChange,
   onPageSizeChange,
 }: AuditLogsPanelProps) {
@@ -55,7 +63,7 @@ export function AuditLogsPanel({
           onChange={(e) => onSearchQueryChange(e.currentTarget.value)}
           leftSection={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
           size="xs"
-          w={{ base: "100%", sm: 260 }}
+          w={{ base: "100%", sm: 240 }}
         />
         <NativeSelect
           data-testid="audit-action-filter"
@@ -68,10 +76,34 @@ export function AuditLogsPanel({
             ...AUDIT_ACTIONS.map((action) => ({ value: action, label: action })),
           ]}
         />
+        <TextInput
+          data-testid="audit-logs-request-id-filter"
+          aria-label={t.auditColRequestId}
+          placeholder={t.auditRequestIdPlaceholder}
+          value={requestIdFilter}
+          onChange={(e) => onRequestIdFilterChange(e.currentTarget.value)}
+          leftSection={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
+          rightSection={
+            requestIdFilter ? (
+              <ActionIcon
+                type="button"
+                size="xs"
+                variant="subtle"
+                color="gray"
+                aria-label={t.clearRequestIdFilter}
+                onClick={() => onRequestIdFilterChange("")}
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </ActionIcon>
+            ) : undefined
+          }
+          size="xs"
+          w={{ base: "100%", sm: 230 }}
+        />
       </Group>
 
       <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-        <Table.ScrollContainer minWidth={880}>
+        <Table.ScrollContainer minWidth={1000}>
           <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
             <Table.Thead>
               <Table.Tr>
@@ -80,13 +112,14 @@ export function AuditLogsPanel({
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colActor}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColBranch}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColResource}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColRequestId}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColMetadata}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {logs.length === 0 ? (
                 <Table.Tr>
-                  <Table.Td colSpan={6} py="xl">
+                  <Table.Td colSpan={7} py="xl">
                     <Text size="xs" c="dimmed" ta="center">
                       {t.auditNoLogs}
                     </Text>
@@ -123,6 +156,13 @@ export function AuditLogsPanel({
                         <Text ff="monospace" size="11px" c="dimmed">
                           {log.resource_id}
                         </Text>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: "nowrap" }}>
+                        <RequestIdBadge
+                          requestId={log.request_id}
+                          emptyPlaceholder="—"
+                          onTrace={onTraceRequestId}
+                        />
                       </Table.Td>
                       <Table.Td>
                         <Code

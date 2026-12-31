@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Group, Stack, Text, ThemeIcon, Title } from "@man
 import { RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import { maintenanceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PHASE4C_PERMISSIONS, PHASE4C_ROLES } from "~/core/constants";
+import { PHASE4C_DEFAULTS, PHASE4C_PERMISSIONS, PHASE4C_ROLES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type {
   MaintenanceAccessRequest,
@@ -36,6 +36,7 @@ export function MaintenanceTraceView() {
   const [inspectorTab, setInspectorTab] = useState<"data" | "logs">("data");
   const [traceData, setTraceData] = useState<TraceDataResponse | null>(null);
   const [traceLogs, setTraceLogs] = useState<TraceLogsResponse | null>(null);
+  const [traceRequestIdFilter, setTraceRequestIdFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [inspectLoading, setInspectLoading] = useState(false);
   const [msg, setMsg] = useState("");
@@ -67,15 +68,21 @@ export function MaintenanceTraceView() {
   }, [lastNotification, loadAll]);
 
   const loadTraceForModule = useCallback(
-    async (moduleCode: string) => {
+    async (moduleCode: string, requestIdOverride?: string) => {
       if (!token) return;
+      const reqId = (requestIdOverride ?? traceRequestIdFilter).trim();
       setActiveModule(moduleCode);
       setInspectLoading(true);
       setError("");
       try {
         const [dataRes, logsRes] = await Promise.all([
           maintenanceApi.traceData(token, moduleCode),
-          maintenanceApi.traceLogs(token, moduleCode),
+          maintenanceApi.traceLogs(
+            token,
+            moduleCode,
+            PHASE4C_DEFAULTS.TRACE_LIMIT,
+            reqId || undefined
+          ),
         ]);
         setTraceData(dataRes);
         setTraceLogs(logsRes);
@@ -85,7 +92,31 @@ export function MaintenanceTraceView() {
         setInspectLoading(false);
       }
     },
-    [token, t.auditLoadFailed]
+    [token, traceRequestIdFilter, t.auditLoadFailed]
+  );
+
+  const loadTraceLogsForActiveModule = useCallback(
+    async (nextRequestId: string) => {
+      if (!token || !activeModule) return;
+      const reqId = nextRequestId.trim();
+      setTraceRequestIdFilter(reqId);
+      setInspectLoading(true);
+      setError("");
+      try {
+        const logsRes = await maintenanceApi.traceLogs(
+          token,
+          activeModule,
+          PHASE4C_DEFAULTS.TRACE_LIMIT,
+          reqId || undefined
+        );
+        setTraceLogs(logsRes);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : t.auditLoadFailed);
+      } finally {
+        setInspectLoading(false);
+      }
+    },
+    [token, activeModule, t.auditLoadFailed]
   );
 
   async function handleCreateTech(payload: {
@@ -307,6 +338,9 @@ export function MaintenanceTraceView() {
           loading={inspectLoading}
           traceData={traceData}
           traceLogs={traceLogs}
+          requestIdFilter={traceRequestIdFilter}
+          onRequestIdFilterChange={setTraceRequestIdFilter}
+          onApplyRequestIdFilter={(id) => void loadTraceLogsForActiveModule(id)}
           onTabChange={setInspectorTab}
           onRefresh={() => {
             if (activeModule) void loadTraceForModule(activeModule);

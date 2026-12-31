@@ -892,6 +892,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
       title: "Ticket Updated",
       message: "SUP-2026-0001 updated",
       metadata: {},
+      request_id: null,
       read: false,
       created_at: "2026-12-30T10:30:00Z",
     };

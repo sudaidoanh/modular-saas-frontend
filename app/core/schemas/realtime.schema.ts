@@ -13,6 +13,7 @@ export const NotificationEventSchema = z.object({
   title: z.string(),
   message: z.string(),
   metadata: z.record(z.unknown()).optional().default({}),
+  request_id: z.string().nullable().optional().default(null),
   read: z.boolean().optional().default(false),
   created_at: z.string(),
 });

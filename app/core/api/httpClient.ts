@@ -6,6 +6,7 @@ import {
   failHttpRequest,
   generateIdempotencyKey,
   isConflictError,
+  resolveResponseRequestId,
   type ApiValidationFieldError,
 } from "./errors.api";
 
@@ -61,11 +62,11 @@ function resolveSlug(companySlug?: string): string | undefined {
   return mode.kind === "company" ? mode.slug : undefined;
 }
 
-/** Execute an HTTP request and return both parsed data and response headers. */
+/** Execute an HTTP request and return parsed data, response headers, and gateway/server requestId. */
 export async function httpRequestWithResponse<T>(
   path: string,
   options: ApiRequestOptions<T> = {}
-): Promise<{ data: T; headers: Headers }> {
+): Promise<{ data: T; headers: Headers; requestId?: string }> {
   const {
     token,
     companySlug,
@@ -91,16 +92,25 @@ export async function httpRequestWithResponse<T>(
   }
 
   const res = await fetch(`${getApiBase()}${path}`, { ...rest, headers });
-  if (res.status === 204) return { data: undefined as T, headers: res.headers };
+  if (res.status === 204) {
+    const requestId = resolveResponseRequestId(res.headers);
+    return { data: undefined as T, headers: res.headers, requestId };
+  }
 
   const contentType = res.headers.get("content-type") || "";
   const raw = contentType.includes("application/json") ? await res.json() : await res.text();
+  const requestId = resolveResponseRequestId(res.headers, raw);
   if (!res.ok) {
-    failHttpRequest(res.status, raw, path, { token, suppressGlobalError, suppressAuthRedirect });
+    failHttpRequest(res.status, raw, path, {
+      token,
+      suppressGlobalError,
+      suppressAuthRedirect,
+      requestId,
+    });
   }
 
   const data = schema ? schema.parse(raw) : (raw as T);
-  return { data, headers: res.headers };
+  return { data, headers: res.headers, requestId };
 }
 
 export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
@@ -147,23 +157,16 @@ async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Pr
     } catch {
       // Fallback to HTTP status when response body is not JSON
     }
-    failHttpRequest(res.status, raw, path, options);
+    const requestId = resolveResponseRequestId(res.headers, raw);
+    failHttpRequest(res.status, raw, path, { ...options, requestId });
   }
   return res;
 }
 
-export async function httpRequestText(
-  path: string,
-  options: RawRequestOptions = {}
-): Promise<string> {
-  const res = await httpRequestRaw(path, options);
-  return res.text();
+export async function httpRequestText(path: string, options?: RawRequestOptions): Promise<string> {
+  return (await httpRequestRaw(path, options)).text();
 }
 
-export async function httpRequestBlob(
-  path: string,
-  options: RawRequestOptions = {}
-): Promise<Blob> {
-  const res = await httpRequestRaw(path, options);
-  return res.blob();
+export async function httpRequestBlob(path: string, options?: RawRequestOptions): Promise<Blob> {
+  return (await httpRequestRaw(path, options)).blob();
 }

@@ -9,15 +9,24 @@ import {
 } from "./httpClient";
 
 export const jobsApi = {
-  list: (token: string) =>
-    httpRequest(API_ENDPOINTS.ADMIN_JOBS, { token, schema: JobsResponseSchema }),
+  list: (token: string, requestId?: string) => {
+    const qs = buildQueryString({ request_id: requestId });
+    return httpRequest(`${API_ENDPOINTS.ADMIN_JOBS}${qs}`, { token, schema: JobsResponseSchema });
+  },
   listPaginated: async (
     token: string,
-    params?: { status?: string; jobType?: string; page?: number; pageSize?: number }
+    params?: {
+      status?: string;
+      jobType?: string;
+      requestId?: string;
+      page?: number;
+      pageSize?: number;
+    }
   ) => {
     const qs = buildQueryString({
       status: params?.status,
       job_type: params?.jobType,
+      request_id: params?.requestId,
       page: params?.page,
       page_size: params?.pageSize,
     });

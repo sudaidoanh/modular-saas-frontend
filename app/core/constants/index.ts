@@ -96,6 +96,7 @@ export const API_ENDPOINTS = {
   ADMIN_AUDIT_LOGS: "/api/admin/audit/logs",
   ADMIN_AUDIT_OUTBOX: "/api/admin/audit/outbox",
   ADMIN_AUDIT_OUTBOX_RELAY: "/api/admin/audit/outbox/relay",
+  ADMIN_AUDIT_TRACE: "/api/admin/audit/trace",
   ADMIN_KANBAN_BOARD: "/api/admin/kanban/board",
   ADMIN_KANBAN_TASKS: "/api/admin/kanban/tasks",
   ...REALTIME_API_ENDPOINTS,

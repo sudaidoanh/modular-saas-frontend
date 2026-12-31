@@ -37,6 +37,7 @@ const SAMPLE_NOTIFICATION: NotificationEvent = {
   title: "Order Paid",
   message: "Order #1001 settled.",
   metadata: {},
+  request_id: null,
   read: false,
   created_at: "2026-12-30T10:00:00Z",
 };
