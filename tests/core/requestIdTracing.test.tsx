@@ -5,7 +5,12 @@ import { Notifications, notifications } from "@mantine/notifications";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMantine as render } from "../testUtils";
 import { auditApi, jobsApi, maintenanceApi } from "~/core/api/domainApis";
-import { ApiError, httpRequest, httpRequestWithResponse } from "~/core/api/httpClient";
+import {
+  ApiError,
+  httpRequest,
+  httpRequestText,
+  httpRequestWithResponse,
+} from "~/core/api/httpClient";
 import {
   API_ENDPOINTS,
   APP_ROUTES,
@@ -234,11 +239,13 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
   });
 
   afterEach(() => {
-    notifications.clean();
+    act(() => {
+      notifications.clean();
+    });
     vi.restoreAllMocks();
   });
 
-  it("httpClient sends X-Request-ID, resolves echoed header/body request_id, and attaches to ApiError + HTTP_ERROR_EVENT", async () => {
+  it("httpClient NEVER sends X-Request-ID from browser, reads gateway/server response header or body request_id, and leaves requestId undefined when absent", async () => {
     const events: HttpErrorEventDetail[] = [];
     const listener = (ev: Event) => events.push((ev as CustomEvent<HttpErrorEventDetail>).detail);
     window.addEventListener(HTTP_ERROR_EVENT, listener);
@@ -246,33 +253,45 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        mockJsonResponse({ ok: true }, 200, { [REQUEST_ID_HEADER]: "srv-echo-1234" })
+        mockJsonResponse({ ok: true }, 200, { [REQUEST_ID_HEADER]: "gw-echo-1234" })
       )
       .mockResolvedValueOnce(
         mockJsonResponse({ detail: "Internal crash", request_id: "body-req-5678" }, 500)
-      );
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Unproxied error" }, 502))
+      .mockResolvedValueOnce(new Response("<html>ok</html>", { status: 200 }));
 
     try {
-      const okRes = await httpRequestWithResponse<{ ok: boolean }>("/api/health", {
-        headers: { [REQUEST_ID_HEADER]: "caller-req-0001" },
-      });
-      expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get(REQUEST_ID_HEADER)).toBe(
-        "caller-req-0001"
-      );
-      expect(okRes.requestId).toBe("srv-echo-1234");
+      const okRes = await httpRequestWithResponse<{ ok: boolean }>("/api/health");
+      expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).has(REQUEST_ID_HEADER)).toBe(false);
+      expect(okRes.requestId).toBe("gw-echo-1234");
 
-      let caught: unknown;
+      let caughtWithBody: unknown;
       try {
         await httpRequest("/api/admin/orders", { token: "trace-jwt" });
       } catch (err) {
-        caught = err;
+        caughtWithBody = err;
       }
-      expect(new Headers(fetchSpy.mock.calls[1]?.[1]?.headers).get(REQUEST_ID_HEADER)).toBeTruthy();
-      expect(caught).toBeInstanceOf(ApiError);
-      expect((caught as ApiError).status).toBe(500);
-      expect((caught as ApiError).requestId).toBe("body-req-5678");
-      expect(events).toHaveLength(1);
+      expect(new Headers(fetchSpy.mock.calls[1]?.[1]?.headers).has(REQUEST_ID_HEADER)).toBe(false);
+      expect(caughtWithBody).toBeInstanceOf(ApiError);
+      expect((caughtWithBody as ApiError).status).toBe(500);
+      expect((caughtWithBody as ApiError).requestId).toBe("body-req-5678");
       expect(events[0]?.requestId).toBe("body-req-5678");
+
+      let caughtWithoutId: unknown;
+      try {
+        await httpRequest("/api/admin/orders", { token: "trace-jwt" });
+      } catch (err) {
+        caughtWithoutId = err;
+      }
+      expect(new Headers(fetchSpy.mock.calls[2]?.[1]?.headers).has(REQUEST_ID_HEADER)).toBe(false);
+      expect(caughtWithoutId).toBeInstanceOf(ApiError);
+      expect((caughtWithoutId as ApiError).status).toBe(502);
+      expect((caughtWithoutId as ApiError).requestId).toBeUndefined();
+      expect(events[1]?.requestId).toBeUndefined();
+
+      await httpRequestText("/api/admin/billing/invoices/1/printable", { token: "trace-jwt" });
+      expect(new Headers(fetchSpy.mock.calls[3]?.[1]?.headers).has(REQUEST_ID_HEADER)).toBe(false);
     } finally {
       window.removeEventListener(HTTP_ERROR_EVENT, listener);
     }
@@ -365,7 +384,8 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
         mockJsonResponse({ detail: "Bad input", request_id: "req-real-400-root" }, 400, {
           [REQUEST_ID_HEADER]: "req-real-400-root",
         })
-      );
+      )
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Upstream gateway timeout" }, 504));
 
     // Exact app/root.tsx hierarchy: <Notifications /> is a sibling ABOVE <LocaleProvider>!
     const adminTree = rawRender(
@@ -400,7 +420,9 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
         "/admin/audit?request_id=req-real-500-root"
       );
     });
-    notifications.clean();
+    act(() => {
+      notifications.clean();
+    });
     adminTree.unmount();
 
     // Non-admin route `/administrator` must NOT match `/admin` prefix for Trace button
@@ -428,7 +450,24 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
     const badge400 = await screen.findByTestId("request-id-badge");
     expect(badge400).toHaveAttribute("data-request-id", "req-real-400-root");
     expect(screen.queryByTestId("request-id-trace-btn")).not.toBeInTheDocument();
-    notifications.clean();
+    act(() => {
+      notifications.clean();
+    });
+
+    // When neither header nor body includes request_id, toast renders cleanly with NO empty badge
+    await act(async () => {
+      await expect(
+        httpRequest("/api/public/timeout", { token: "trace-jwt" })
+      ).rejects.toMatchObject({
+        status: 504,
+        requestId: undefined,
+      });
+    });
+    expect(await screen.findByText("Upstream gateway timeout")).toBeInTheDocument();
+    expect(screen.queryByTestId("request-id-badge")).not.toBeInTheDocument();
+    act(() => {
+      notifications.clean();
+    });
     nonAdminTree.unmount();
   });
 

@@ -185,7 +185,6 @@ describe("domainApis PR #2 endpoints", () => {
     expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
       Authorization: "Bearer tok-1",
       "X-Company-Slug": "kuro-group",
-      "X-Request-ID": expect.any(String),
     });
 
     const overdue = await platformApi.markOverdueInvoices("tok-1", "2027-01-15");
@@ -696,7 +695,6 @@ describe("domainApis PR #4 endpoints", () => {
     expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
       Authorization: "Bearer tok-1",
       "X-Company-Slug": "kuro-group",
-      "X-Request-ID": expect.any(String),
     });
 
     await expect(
@@ -725,7 +723,6 @@ describe("domainApis PR #4 endpoints", () => {
     await billingApi.fetchPrintableInvoiceHtml("tok-1", "", "inv-1");
     expect(fetchSpy.mock.calls[0]?.[1]?.headers).toEqual({
       Authorization: "Bearer tok-1",
-      "X-Request-ID": expect.any(String),
     });
 
     await accountingApi.unlockPeriod("tok-1", "2026/12?foo=bar");

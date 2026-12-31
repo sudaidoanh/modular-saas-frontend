@@ -38,15 +38,12 @@ export function isConflictError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 409;
 }
 
-export function generateRequestId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function generateIdempotencyKey(prefix = "idem"): string {
-  return `${prefix}-${generateRequestId()}`;
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${rand}`;
 }
 
 export function extractBodyRequestId(raw: unknown): string | undefined {
@@ -57,8 +54,8 @@ export function extractBodyRequestId(raw: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-export function resolveResponseRequestId(headers: Headers, raw: unknown, fallback: string): string {
-  return headers.get(REQUEST_ID_HEADER)?.trim() || extractBodyRequestId(raw) || fallback;
+export function resolveResponseRequestId(headers: Headers, raw?: unknown): string | undefined {
+  return headers.get(REQUEST_ID_HEADER)?.trim() || extractBodyRequestId(raw);
 }
 
 export function parseHttpErrorBody(

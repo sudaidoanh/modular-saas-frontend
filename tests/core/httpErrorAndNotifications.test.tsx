@@ -198,28 +198,26 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
     await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
       status: 409,
     });
-    const last409En = toastSpy.mock.calls.at(-1)?.[0];
-    expect(last409En).toMatchObject({ color: "orange", title: en.http409Title });
-    const rendered409En = render(
-      <LocaleProvider initialLocale="en">{last409En?.message}</LocaleProvider>
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "orange",
+        title: en.http409Title,
+        message: en.httpErrStaleVersion,
+      })
     );
-    expect(rendered409En.container).toHaveTextContent(en.httpErrStaleVersion);
-    expect(rendered409En.getByTestId("request-id-badge")).toBeInTheDocument();
-    rendered409En.unmount();
     unmount();
 
     renderWithBridge("/admin/catalog", "vi");
     await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
       status: 409,
     });
-    const last409Vi = toastSpy.mock.calls.at(-1)?.[0];
-    expect(last409Vi).toMatchObject({ color: "orange", title: viDict.http409Title });
-    const rendered409Vi = render(
-      <LocaleProvider initialLocale="vi">{last409Vi?.message}</LocaleProvider>
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "orange",
+        title: viDict.http409Title,
+        message: viDict.httpErrStaleVersion,
+      })
     );
-    expect(rendered409Vi.container).toHaveTextContent(viDict.httpErrStaleVersion);
-    expect(rendered409Vi.getByTestId("request-id-badge")).toBeInTheDocument();
-    rendered409Vi.unmount();
   });
 
   it("422 parses FastAPI detail array, translates EN/VI, highlights & focuses DOM fields, and clears on input", async () => {
@@ -284,14 +282,13 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
     expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 2 ký tự"))).toBe(true);
     expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 0"))).toBe(true);
 
-    const last422 = toastSpy.mock.calls.at(-1)?.[0];
-    expect(last422).toMatchObject({ color: "red", title: viDict.http422Title });
-    const rendered422 = render(
-      <LocaleProvider initialLocale="vi">{last422?.message}</LocaleProvider>
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http422Title,
+        message: expect.stringContaining("Tối thiểu 2 ký tự"),
+      })
     );
-    expect(rendered422.container).toHaveTextContent("Tối thiểu 2 ký tự");
-    expect(rendered422.getByTestId("request-id-badge")).toBeInTheDocument();
-    rendered422.unmount();
 
     // Editing the input clears its field highlight and alert message automatically
     fireEvent.input(brandInput, { target: { value: "Kuro" } });
@@ -325,28 +322,26 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
       status: 400,
     });
     expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("Accept-Language")).toBe("vi");
-    const last400 = toastSpy.mock.calls.at(-1)?.[0];
-    expect(last400).toMatchObject({ color: "red", title: viDict.http400Title });
-    const rendered400 = render(
-      <LocaleProvider initialLocale="vi">{last400?.message}</LocaleProvider>
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http400Title,
+        message: viDict.httpErrInsufficientStock,
+      })
     );
-    expect(rendered400.container).toHaveTextContent(viDict.httpErrInsufficientStock);
-    expect(rendered400.getByTestId("request-id-badge")).toBeInTheDocument();
-    rendered400.unmount();
 
     await expect(
       httpRequestBlob("/api/admin/jobs/1/download", { token: "tok" })
     ).rejects.toMatchObject({
       status: 400,
     });
-    const last400Blob = toastSpy.mock.calls.at(-1)?.[0];
-    expect(last400Blob).toMatchObject({ color: "red", title: viDict.http400Title });
-    const rendered400Blob = render(
-      <LocaleProvider initialLocale="vi">{last400Blob?.message}</LocaleProvider>
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http400Title,
+        message: "Không thể xóa: active branch",
+      })
     );
-    expect(rendered400Blob.container).toHaveTextContent("Không thể xóa: active branch");
-    expect(rendered400Blob.getByTestId("request-id-badge")).toBeInTheDocument();
-    rendered400Blob.unmount();
 
     expect(localizeHttpErrorMessage("Insufficient stock", 400, "en", en)).toBe(
       en.httpErrInsufficientStock
