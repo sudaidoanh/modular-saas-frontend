@@ -28,11 +28,13 @@ export const customerPortalApi = {
       token: customerToken,
       companySlug,
       schema: CustomerOrderListSchema,
+      suppressGlobalError: true,
     }),
   listLookups: (customerToken: string, companySlug?: string) =>
     httpRequest(API_ENDPOINTS.CUSTOMER_LOOKUPS, {
       token: customerToken,
       companySlug,
       schema: CustomerUnlockedLookupListSchema,
+      suppressGlobalError: true,
     }),
 };

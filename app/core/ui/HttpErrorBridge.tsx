@@ -33,6 +33,7 @@ export function HttpErrorBridge() {
         window.localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
         notifications.show({
           color: "red",
+          autoClose: 6000,
           title: curT.http401Title,
           message: localizeHttpErrorMessage(message, 401, curLocale, curT),
         });
@@ -42,14 +43,14 @@ export function HttpErrorBridge() {
 
       if (status === 403) {
         if (pathname === APP_ROUTES.FORBIDDEN) return;
-        const localized = localizeHttpErrorMessage(message, 403, curLocale, curT);
-        nav(APP_ROUTES.FORBIDDEN, { state: { from: pathname, detail: localized } });
+        nav(APP_ROUTES.FORBIDDEN, { state: { from: pathname, detail: message } });
         return;
       }
 
       if (status === 409) {
         notifications.show({
           color: "orange",
+          autoClose: 6000,
           title: curT.http409Title,
           message: localizeHttpErrorMessage(message, 409, curLocale, curT),
         });
@@ -69,6 +70,7 @@ export function HttpErrorBridge() {
             : localizeHttpErrorMessage(message, 422, curLocale, curT);
         notifications.show({
           color: "red",
+          autoClose: 6000,
           title: curT.http422Title,
           message: localizedSummary || curT.http422Message,
         });
@@ -78,6 +80,7 @@ export function HttpErrorBridge() {
       if (status === 400) {
         notifications.show({
           color: "red",
+          autoClose: 6000,
           title: curT.http400Title,
           message: localizeHttpErrorMessage(message, 400, curLocale, curT),
         });

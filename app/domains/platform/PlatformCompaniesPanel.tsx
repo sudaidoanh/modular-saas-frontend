@@ -165,6 +165,7 @@ export function PlatformCompaniesPanel({
             <form onSubmit={onOnboardCompany}>
               <Stack gap="sm">
                 <TextInput
+                  name="slug"
                   size="xs"
                   label={t.fieldSubdomainSlug}
                   value={slug}
@@ -175,6 +176,7 @@ export function PlatformCompaniesPanel({
                 />
 
                 <TextInput
+                  name="name"
                   size="xs"
                   label={t.companyNameLabel}
                   value={name}
@@ -184,6 +186,7 @@ export function PlatformCompaniesPanel({
                 />
 
                 <TextInput
+                  name="owner_email"
                   size="xs"
                   type="email"
                   label={t.ownerEmailLabel}

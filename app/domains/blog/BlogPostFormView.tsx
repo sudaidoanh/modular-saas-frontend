@@ -214,6 +214,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
             <SimpleGrid cols={{ base: 1, sm: mode === "create" ? 2 : 1 }} spacing="md">
               <TextInput
                 id="blog-title"
+                name="title"
                 label={t.colTitle}
                 value={title}
                 onChange={(e) => {
@@ -230,6 +231,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
               {mode === "create" && (
                 <TextInput
                   id="blog-slug"
+                  name="slug"
                   label={t.colSlug}
                   value={slug}
                   onChange={(e) => {
@@ -303,6 +305,7 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
 
             <TextInput
               id="blog-excerpt"
+              name="excerpt"
               label={t.fieldExcerpt}
               value={excerpt}
               onChange={(e) => {
@@ -316,6 +319,8 @@ export function BlogPostFormView({ mode }: BlogPostFormViewProps) {
             />
             <Textarea
               id="blog-content"
+              name="content"
+              data-field="content_md"
               label={t.fieldContentMarkdown}
               rows={6}
               value={contentMd}

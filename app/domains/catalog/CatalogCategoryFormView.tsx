@@ -184,6 +184,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <TextInput
                 id="category-name"
+                name="name"
                 label={t.fieldCategoryName}
                 value={name}
                 onChange={(e) => {
@@ -200,6 +201,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
 
               <TextInput
                 id="category-slug"
+                name="slug"
                 label={t.colSlug}
                 value={slug}
                 onChange={(e) => {
@@ -216,6 +218,7 @@ export function CatalogCategoryFormView({ mode }: CatalogCategoryFormViewProps) 
 
             <Textarea
               id="category-description"
+              name="description"
               label={t.colDescription}
               rows={3}
               value={description}

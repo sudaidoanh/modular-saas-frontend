@@ -404,7 +404,8 @@ describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
     expect(sidebar).toHaveTextContent("Tất cả Sản phẩm");
     expect(sidebar).toHaveTextContent("Câu lạc bộ VIP");
     expect(sidebar).toHaveTextContent("Cổng & Quản trị");
-    expect(sidebar).toHaveTextContent("Cổng Khách hàng");
+    // /my-portal is already present via custom item ("Câu lạc bộ VIP"), so no duplicate portal link!
+    expect(sidebar.querySelectorAll(`a[href="${APP_ROUTES.MY_PORTAL}"]`)).toHaveLength(1);
     expect(sidebar).toHaveTextContent("Không gian Quản trị");
     expect(sidebar).not.toHaveTextContent("About");
 

@@ -54,7 +54,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="antialiased">
         <MantineProvider theme={mantineTheme} defaultColorScheme="light">
-          <Notifications position="top-right" />
+          <Notifications position="top-right" zIndex={1000} autoClose={6000} />
           {children}
         </MantineProvider>
         <ScrollRestoration />

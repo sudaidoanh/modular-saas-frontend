@@ -16,7 +16,12 @@ export const authApi = {
       schema: LoginResponseSchema,
       suppressAuthRedirect: true,
     }),
-  me: (token: string) => httpRequest(API_ENDPOINTS.AUTH_ME, { token, schema: UserInfoSchema }),
+  me: (token: string) =>
+    httpRequest(API_ENDPOINTS.AUTH_ME, {
+      token,
+      schema: UserInfoSchema,
+      suppressGlobalError: true,
+    }),
   changePassword: (token: string, payload: { current_password: string; new_password: string }) =>
     httpRequest<Record<string, unknown>>(API_ENDPOINTS.AUTH_CHANGE_PASSWORD, {
       method: "POST",

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { LOCALE_COOKIE_NAME, STORAGE_KEYS } from "../constants";
+import { STORAGE_KEYS } from "../constants";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
 import {
   ApiError,
@@ -49,11 +49,7 @@ function getBrowserLocale(): string | null {
   const htmlLang = typeof document !== "undefined" ? document.documentElement.lang.trim() : "";
   if (htmlLang) return htmlLang;
   try {
-    return (
-      window.localStorage.getItem(STORAGE_KEYS.LOCALE)?.trim() ||
-      window.localStorage.getItem(LOCALE_COOKIE_NAME)?.trim() ||
-      null
-    );
+    return window.localStorage.getItem(STORAGE_KEYS.LOCALE)?.trim() || null;
   } catch {
     return null;
   }

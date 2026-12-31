@@ -197,6 +197,7 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
                 {mode === "create" && (
                   <TextInput
                     id="branch-code"
+                    name="code"
                     label={t.fieldBranchCode}
                     value={code}
                     onChange={(e) => {
@@ -212,6 +213,7 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
 
                 <TextInput
                   id="branch-name"
+                  name="name"
                   label={t.fieldBranchName}
                   value={name}
                   onChange={(e) => {
@@ -226,6 +228,7 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
                   <TextInput
                     id="branch-city"
+                    name="city"
                     label={t.cityLabel}
                     value={city}
                     onChange={(e) => {
@@ -239,6 +242,7 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
 
                   <TextInput
                     id="branch-manager"
+                    name="manager_name"
                     label={t.fieldBranchManager}
                     value={managerName}
                     onChange={(e) => {
@@ -251,6 +255,7 @@ export function BranchFormView({ mode }: BranchFormViewProps) {
 
                 <TextInput
                   id="branch-address"
+                  name="address"
                   label={t.fieldStreetAddress}
                   value={address}
                   onChange={(e) => {

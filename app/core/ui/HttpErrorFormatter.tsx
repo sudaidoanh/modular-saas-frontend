@@ -133,12 +133,17 @@ function findFieldElement(field: string): HTMLElement | null {
   return null;
 }
 
+let activeErrorCleanupController: AbortController | null = null;
+
 export function highlightAndFocusValidationFields(
   fieldErrors: ValidationFieldError[],
   locale: Locale,
   t: TranslationDictionary
 ): number {
   if (typeof document === "undefined") return 0;
+  activeErrorCleanupController?.abort();
+  activeErrorCleanupController = new AbortController();
+  const { signal } = activeErrorCleanupController;
   document.querySelectorAll("[data-msb-field-error='true']").forEach((el) => {
     el.removeAttribute("data-msb-field-error");
     el.removeAttribute("aria-invalid");
@@ -165,8 +170,8 @@ export function highlightAndFocusValidationFields(
       el.removeAttribute("aria-invalid");
       msgEl.remove();
     };
-    el.addEventListener("input", clear, { once: true });
-    el.addEventListener("change", clear, { once: true });
+    el.addEventListener("input", clear, { once: true, signal });
+    el.addEventListener("change", clear, { once: true, signal });
   }
   first?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   first?.focus?.();

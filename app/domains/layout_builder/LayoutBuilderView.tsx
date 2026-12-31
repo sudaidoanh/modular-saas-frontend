@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router";
 import { Alert, Badge, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { Check, Save } from "lucide-react";
 import * as domainApis from "~/core/api/domainApis";
-import { isConflictError, portalApi } from "~/core/api/domainApis";
+import { ApiError, isConflictError, portalApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
 import { APP_ROUTES, MODULE_KEYS, PERMISSIONS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
@@ -17,6 +17,7 @@ import type {
   TranslationsMap,
 } from "~/core/schemas";
 import { isSafeAssetUrl } from "~/core/tenant/tenantHost";
+import { localizeHttpErrorMessage, localizeValidationError } from "~/core/ui/HttpErrorFormatter";
 import { StaleVersionBanner } from "~/core/ui/StaleVersionBanner";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { LayoutBrandingPanel } from "./LayoutBrandingPanel";
@@ -31,7 +32,7 @@ import {
 
 export function LayoutBuilderView() {
   const { token } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { dashboard, reloadDashboard } = useOutletContext<AdminOutletContext>();
   const canEdit = dashboard.actor.permissions.includes(PERMISSIONS.LAYOUT_WRITE);
   const hasCommerce = dashboard.company.enabled_modules.includes(MODULE_KEYS.COMMERCE);
@@ -254,6 +255,17 @@ export function LayoutBuilderView() {
     } catch (e: unknown) {
       if (isConflictError(e)) {
         setStaleConflict(true);
+      } else if (e instanceof ApiError) {
+        const msg =
+          e.status === 422 && e.fieldErrors.length > 0
+            ? e.fieldErrors
+                .map((fe) => {
+                  const text = localizeValidationError(fe, locale, t);
+                  return fe.field ? `${fe.field}: ${text}` : text;
+                })
+                .join(" • ")
+            : localizeHttpErrorMessage(e.message, e.status, locale, t);
+        setError(msg);
       } else {
         setError(e instanceof Error ? e.message : "Save failed");
       }

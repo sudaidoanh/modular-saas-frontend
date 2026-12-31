@@ -43,7 +43,7 @@ function localizeViTitle(item: NotificationEvent, baseTitle: string): string {
   const rawTitle = item.title || "";
   const ticketCode = rawTitle.match(/\b(TKT-[A-Z0-9-]+)\b/i)?.[1];
   if (ticketCode) return `${baseTitle} (${ticketCode})`;
-  const orderCode = rawTitle.match(/\b(ORD-[A-Z0-9-]+|#\d+)\b/i)?.[1];
+  const orderCode = rawTitle.match(/\bORD-[A-Z0-9-]+\b|#\d+\b/i)?.[0];
   if (orderCode) return `${baseTitle} (${orderCode})`;
   const fromSender = rawTitle.match(/\bfrom\s+(.+)$/i)?.[1]?.trim();
   if (fromSender) return `${baseTitle} — ${fromSender}`;
@@ -64,9 +64,9 @@ function localizeViMessage(item: NotificationEvent, t: TranslationDictionary): s
 
   const orderRefunded = msg.match(/^Order\s+(\S+)\s+refunded(?:\s*(.*))?$/i);
   if (orderRefunded) {
-    const rest = orderRefunded[2]?.trim();
+    const rest = (orderRefunded[2] ?? "").replace(/^[.\s:,;-]+|[.\s]+$/g, "");
     return rest
-      ? `Đơn hàng ${orderRefunded[1]} đã hoàn tiền (${rest})`
+      ? `Đơn hàng ${orderRefunded[1]} đã hoàn tiền (${rest}).`
       : `Đơn hàng ${orderRefunded[1]} đã hoàn tiền.`;
   }
 
