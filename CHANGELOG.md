@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.9.0...modular-saas-frontend-v0.10.0) (2026-12-31)
+
+
+### Features
+
+* **kanban:** Notion-style Kanban boards for Platform Support, Tenant Workspace (/admin/kanban) & Tenant Support Tickets ([#28](https://github.com/sudaidoanh/modular-saas-frontend/issues/28)) ([f552d9e](https://github.com/sudaidoanh/modular-saas-frontend/commit/f552d9e951897226d1390bc995a466d89f6c547a))
+* **observability:** add end-to-end X-Request-ID propagation, error badges & Request Trace Timeline UI ([#29](https://github.com/sudaidoanh/modular-saas-frontend/issues/29)) ([d2208ca](https://github.com/sudaidoanh/modular-saas-frontend/commit/d2208caf9d00b8eeb785ec3d1a0b505fa845ec98))
+* **ui:** Mantine v8 Wave M1 — Foundation, SSR Light/Dark Mode, Core Primitives & Shells ([#21](https://github.com/sudaidoanh/modular-saas-frontend/issues/21)) ([0f6ca12](https://github.com/sudaidoanh/modular-saas-frontend/commit/0f6ca1282b9d33fe497f5cc57aa22ebd12cca4af))
+* **ui:** Mantine v8 Wave M2 — All 14 Admin CRUD Modules, @mantine/dates, Dark Mode & EN/VI i18n ([#23](https://github.com/sudaidoanh/modular-saas-frontend/issues/23)) ([fa43558](https://github.com/sudaidoanh/modular-saas-frontend/commit/fa435586ba2f34d442a7138e30ffc3ddcd3fefc5))
+* **ui:** Mantine v8 Wave M3 — Platform Console, Trace & Maintain, Messages & Public Storefront/Checkout ([#24](https://github.com/sudaidoanh/modular-saas-frontend/issues/24)) ([36c921d](https://github.com/sudaidoanh/modular-saas-frontend/commit/36c921dd29f619bf152e09c4e229be8b786a1494))
+* **ux:** move storefront portal/admin links to sidebar, localized HTTP 401/403/409/422/400 handling & localized notifications ([#27](https://github.com/sudaidoanh/modular-saas-frontend/issues/27)) ([53bc62c](https://github.com/sudaidoanh/modular-saas-frontend/commit/53bc62ceb6462df301594f7cf5457351eeaca9fc))
+
+
+### Bug Fixes
+
+* **ui:** wrap mobile storefront header actions and prevent Platform Companies badge truncation ([#25](https://github.com/sudaidoanh/modular-saas-frontend/issues/25)) ([86885a2](https://github.com/sudaidoanh/modular-saas-frontend/commit/86885a2b9073946040ac4969c06ec10a67abfea4))
+
 ## [0.9.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.8.0...modular-saas-frontend-v0.9.0) (2026-12-30)
 
 
