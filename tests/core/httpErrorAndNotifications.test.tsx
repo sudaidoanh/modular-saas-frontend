@@ -198,26 +198,28 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
     await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
       status: 409,
     });
-    expect(toastSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        color: "orange",
-        title: en.http409Title,
-        message: en.httpErrStaleVersion,
-      })
+    const last409En = toastSpy.mock.calls.at(-1)?.[0];
+    expect(last409En).toMatchObject({ color: "orange", title: en.http409Title });
+    const rendered409En = render(
+      <LocaleProvider initialLocale="en">{last409En?.message}</LocaleProvider>
     );
+    expect(rendered409En.container).toHaveTextContent(en.httpErrStaleVersion);
+    expect(rendered409En.getByTestId("request-id-badge")).toBeInTheDocument();
+    rendered409En.unmount();
     unmount();
 
     renderWithBridge("/admin/catalog", "vi");
     await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
       status: 409,
     });
-    expect(toastSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        color: "orange",
-        title: viDict.http409Title,
-        message: viDict.httpErrStaleVersion,
-      })
+    const last409Vi = toastSpy.mock.calls.at(-1)?.[0];
+    expect(last409Vi).toMatchObject({ color: "orange", title: viDict.http409Title });
+    const rendered409Vi = render(
+      <LocaleProvider initialLocale="vi">{last409Vi?.message}</LocaleProvider>
     );
+    expect(rendered409Vi.container).toHaveTextContent(viDict.httpErrStaleVersion);
+    expect(rendered409Vi.getByTestId("request-id-badge")).toBeInTheDocument();
+    rendered409Vi.unmount();
   });
 
   it("422 parses FastAPI detail array, translates EN/VI, highlights & focuses DOM fields, and clears on input", async () => {
@@ -282,13 +284,14 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
     expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 2 ký tự"))).toBe(true);
     expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 0"))).toBe(true);
 
-    expect(toastSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        color: "red",
-        title: viDict.http422Title,
-        message: expect.stringContaining("Tối thiểu 2 ký tự"),
-      })
+    const last422 = toastSpy.mock.calls.at(-1)?.[0];
+    expect(last422).toMatchObject({ color: "red", title: viDict.http422Title });
+    const rendered422 = render(
+      <LocaleProvider initialLocale="vi">{last422?.message}</LocaleProvider>
     );
+    expect(rendered422.container).toHaveTextContent("Tối thiểu 2 ký tự");
+    expect(rendered422.getByTestId("request-id-badge")).toBeInTheDocument();
+    rendered422.unmount();
 
     // Editing the input clears its field highlight and alert message automatically
     fireEvent.input(brandInput, { target: { value: "Kuro" } });
@@ -322,26 +325,28 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
       status: 400,
     });
     expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("Accept-Language")).toBe("vi");
-    expect(toastSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        color: "red",
-        title: viDict.http400Title,
-        message: viDict.httpErrInsufficientStock,
-      })
+    const last400 = toastSpy.mock.calls.at(-1)?.[0];
+    expect(last400).toMatchObject({ color: "red", title: viDict.http400Title });
+    const rendered400 = render(
+      <LocaleProvider initialLocale="vi">{last400?.message}</LocaleProvider>
     );
+    expect(rendered400.container).toHaveTextContent(viDict.httpErrInsufficientStock);
+    expect(rendered400.getByTestId("request-id-badge")).toBeInTheDocument();
+    rendered400.unmount();
 
     await expect(
       httpRequestBlob("/api/admin/jobs/1/download", { token: "tok" })
     ).rejects.toMatchObject({
       status: 400,
     });
-    expect(toastSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        color: "red",
-        title: viDict.http400Title,
-        message: "Không thể xóa: active branch",
-      })
+    const last400Blob = toastSpy.mock.calls.at(-1)?.[0];
+    expect(last400Blob).toMatchObject({ color: "red", title: viDict.http400Title });
+    const rendered400Blob = render(
+      <LocaleProvider initialLocale="vi">{last400Blob?.message}</LocaleProvider>
     );
+    expect(rendered400Blob.container).toHaveTextContent("Không thể xóa: active branch");
+    expect(rendered400Blob.getByTestId("request-id-badge")).toBeInTheDocument();
+    rendered400Blob.unmount();
 
     expect(localizeHttpErrorMessage("Insufficient stock", 400, "en", en)).toBe(
       en.httpErrInsufficientStock
@@ -358,6 +363,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Ticket Updated TKT-2026-009",
         message: "Ticket TKT-2026-009 moved to investigating",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },
@@ -369,6 +375,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Order Paid",
         message: "Order #1001 settled.",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },
@@ -380,6 +387,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "New message from Alice",
         message: "Please check SKU-001 stock!",
         metadata: {},
+        request_id: null,
         read: true,
         created_at: "2026-12-30T14:25:00",
       },
@@ -437,6 +445,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Outbox Queue Scaled Up",
         message: "Active partitions increased to 4 under burst load.",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },
@@ -455,6 +464,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Module Subscribed",
         message: "Module accounting subscribed.",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },
@@ -474,6 +484,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Order #1001 Paid",
         message: "Order #1001 settled.",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },
@@ -491,6 +502,7 @@ describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localiz
         title: "Order #1001 Refunded",
         message: "Order #1001 refunded.",
         metadata: {},
+        request_id: null,
         read: false,
         created_at: "2026-12-30T14:25:00",
       },

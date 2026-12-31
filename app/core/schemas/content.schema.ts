@@ -59,23 +59,25 @@ export type LookupAdminRecord = z.infer<typeof LookupAdminRecordSchema>;
 export const LookupRecordSchema = LookupAdminRecordSchema;
 export const LookupAdminRecordListSchema = z.array(LookupAdminRecordSchema);
 
+export const AsyncJobSchema = z.object({
+  id: z.string(),
+  job_type: z.string(),
+  status: z.string(),
+  cloud_provider: z.string(),
+  storage_bucket: z.string(),
+  storage_key: z.string(),
+  queue_lane: z.string(),
+  message_id: z.string(),
+  summary_json: z.record(z.unknown()),
+  error_message: z.string(),
+  request_id: z.string().nullable().optional().default(null),
+  created_at: z.string(),
+});
+export type AsyncJob = z.infer<typeof AsyncJobSchema>;
+
 export const JobsResponseSchema = z.object({
   cloud_provider: z.string(),
-  jobs: z.array(
-    z.object({
-      id: z.string(),
-      job_type: z.string(),
-      status: z.string(),
-      cloud_provider: z.string(),
-      storage_bucket: z.string(),
-      storage_key: z.string(),
-      queue_lane: z.string(),
-      message_id: z.string(),
-      summary_json: z.record(z.unknown()),
-      error_message: z.string(),
-      created_at: z.string(),
-    })
-  ),
+  jobs: z.array(AsyncJobSchema),
   dlq: z.object({
     "relay-fast": z.array(z.record(z.unknown())),
     "pdf-batch": z.array(z.record(z.unknown())),

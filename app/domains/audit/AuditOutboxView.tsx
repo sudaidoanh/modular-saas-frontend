@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router";
-import { Alert, Button, Code, Group, Stack, Tabs, Text, Title } from "@mantine/core";
-import { RefreshCw, ScrollText, ShieldAlert } from "lucide-react";
+import { useOutletContext, useSearchParams } from "react-router";
+import { Alert, Button, Code, Group, Paper, Stack, Tabs, Text, Title } from "@mantine/core";
+import { Activity, RefreshCw, ScrollText, ShieldAlert, X } from "lucide-react";
 import { auditApi, realtimeApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PAGINATION, PERMISSIONS } from "~/core/constants";
+import { PAGINATION, PERMISSIONS, REQUEST_ID_QUERY_PARAM } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { AuditLog, OutboxEvent, OutboxQueueMetrics } from "~/core/schemas";
+import { RequestIdBadge } from "~/core/ui/RequestIdBadge";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
 import { AuditLogsPanel } from "./AuditLogsPanel";
 import { OutboxEventsPanel } from "./OutboxEventsPanel";
+import { RequestTraceDrawer } from "./RequestTraceDrawer";
 
 type AuditTab = "logs" | "outbox";
 
@@ -17,13 +19,18 @@ export function AuditOutboxView() {
   const { token } = useAuth();
   const { t } = useLocale();
   const { dashboard } = useOutletContext<AdminOutletContext>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canInspect = dashboard.actor.permissions.includes(PERMISSIONS.ISOLATION_INSPECT);
   const isCompanyWide = dashboard.actor.branch_scope_id === null;
 
+  const urlRequestId = searchParams.get(REQUEST_ID_QUERY_PARAM) || "";
   const [activeTab, setActiveTab] = useState<AuditTab>("logs");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const effectiveTab: AuditTab = isCompanyWide ? activeTab : "logs";
+
+  const [requestIdFilter, setRequestIdFilter] = useState(urlRequestId);
+  const [traceDrawerRequestId, setTraceDrawerRequestId] = useState<string | null>(null);
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [logsTotal, setLogsTotal] = useState(0);
@@ -41,24 +48,63 @@ export function AuditOutboxView() {
   const [relayBusy, setRelayBusy] = useState(false);
   const [dispatchBusy, setDispatchBusy] = useState(false);
 
+  useEffect(() => {
+    setRequestIdFilter(urlRequestId);
+    setLogsPage(1);
+    setOutboxPage(1);
+  }, [urlRequestId]);
+
+  const handleRequestIdFilterChange = useCallback(
+    (value: string) => {
+      setRequestIdFilter(value);
+      setLogsPage(1);
+      setOutboxPage(1);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value.trim()) {
+            next.set(REQUEST_ID_QUERY_PARAM, value.trim());
+          } else {
+            next.delete(REQUEST_ID_QUERY_PARAM);
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
   const fetchLogs = useCallback(async () => {
     if (!token || !canInspect) return null;
+    const reqId = requestIdFilter.trim();
     return auditApi.listLogsPaged(token, {
       q: searchQuery.trim() || undefined,
       action: actionFilter || undefined,
+      ...(reqId ? { requestId: reqId } : {}),
       page: logsPage,
       pageSize: logsPageSize,
     });
-  }, [token, canInspect, searchQuery, actionFilter, logsPage, logsPageSize]);
+  }, [token, canInspect, searchQuery, actionFilter, requestIdFilter, logsPage, logsPageSize]);
 
   const fetchOutbox = useCallback(async () => {
     if (!token || !canInspect || !isCompanyWide) return null;
+    const reqId = requestIdFilter.trim();
     return auditApi.listOutbox(token, {
       status: outboxStatusFilter || undefined,
+      ...(reqId ? { requestId: reqId } : {}),
       page: outboxPage,
       pageSize: outboxPageSize,
     });
-  }, [token, canInspect, isCompanyWide, outboxStatusFilter, outboxPage, outboxPageSize]);
+  }, [
+    token,
+    canInspect,
+    isCompanyWide,
+    outboxStatusFilter,
+    requestIdFilter,
+    outboxPage,
+    outboxPageSize,
+  ]);
 
   const fetchQueueStatus = useCallback(async () => {
     if (!token || !canInspect || !isCompanyWide) return null;
@@ -240,6 +286,42 @@ export function AuditOutboxView() {
         </Button>
       </Group>
 
+      {requestIdFilter.trim() && (
+        <Paper withBorder radius="md" p="xs" data-testid="audit-active-request-id-bar">
+          <Group justify="space-between" gap="xs" wrap="wrap">
+            <RequestIdBadge
+              requestId={requestIdFilter.trim()}
+              showLabel
+              onTrace={(id) => setTraceDrawerRequestId(id)}
+            />
+            <Group gap="xs" wrap="nowrap">
+              <Button
+                type="button"
+                size="compact-xs"
+                variant="light"
+                color="teal"
+                data-testid="open-trace-drawer-btn"
+                leftSection={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => setTraceDrawerRequestId(requestIdFilter.trim())}
+              >
+                {t.traceRequestId}
+              </Button>
+              <Button
+                type="button"
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                data-testid="clear-request-id-btn"
+                leftSection={<X className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => handleRequestIdFilterChange("")}
+              >
+                {t.clearRequestIdFilter}
+              </Button>
+            </Group>
+          </Group>
+        </Paper>
+      )}
+
       <Tabs
         keepMounted={false}
         value={effectiveTab}
@@ -279,6 +361,7 @@ export function AuditOutboxView() {
             logsPageSize={logsPageSize}
             searchQuery={searchQuery}
             actionFilter={actionFilter}
+            requestIdFilter={requestIdFilter}
             onSearchQueryChange={(value) => {
               setSearchQuery(value);
               setLogsPage(1);
@@ -287,6 +370,8 @@ export function AuditOutboxView() {
               setActionFilter(value);
               setLogsPage(1);
             }}
+            onRequestIdFilterChange={handleRequestIdFilterChange}
+            onTraceRequestId={(id) => setTraceDrawerRequestId(id)}
             onPageChange={setLogsPage}
             onPageSizeChange={(nextSize) => {
               setLogsPageSize(nextSize);
@@ -303,6 +388,7 @@ export function AuditOutboxView() {
               outboxPage={outboxPage}
               outboxPageSize={outboxPageSize}
               outboxStatusFilter={outboxStatusFilter}
+              requestIdFilter={requestIdFilter}
               relayBusy={relayBusy}
               queueMetrics={outboxQueueMetrics}
               dispatchBusy={dispatchBusy}
@@ -310,6 +396,8 @@ export function AuditOutboxView() {
                 setOutboxStatusFilter(value);
                 setOutboxPage(1);
               }}
+              onRequestIdFilterChange={handleRequestIdFilterChange}
+              onTraceRequestId={(id) => setTraceDrawerRequestId(id)}
               onRelayOutbox={handleRelayOutbox}
               onDispatchQueue={handleDispatchQueue}
               onPageChange={setOutboxPage}
@@ -321,6 +409,12 @@ export function AuditOutboxView() {
           </Tabs.Panel>
         )}
       </Tabs>
+
+      <RequestTraceDrawer
+        opened={Boolean(traceDrawerRequestId)}
+        requestId={traceDrawerRequestId}
+        onClose={() => setTraceDrawerRequestId(null)}
+      />
     </Stack>
   );
 }

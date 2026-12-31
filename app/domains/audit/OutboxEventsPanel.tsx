@@ -1,9 +1,20 @@
-import { Button, Group, NativeSelect, Paper, Stack, Table, Text } from "@mantine/core";
-import { Send } from "lucide-react";
+import {
+  ActionIcon,
+  Button,
+  Group,
+  NativeSelect,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+} from "@mantine/core";
+import { Activity, Send, X } from "lucide-react";
 import { OUTBOX_STATUSES, PAGINATION_LIMITS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { OutboxEvent, OutboxQueueMetrics } from "~/core/schemas";
 import { PaginationBar } from "~/core/ui/PaginationBar";
+import { RequestIdBadge } from "~/core/ui/RequestIdBadge";
 import { StatusBadge, formatLocalizedDateTime, translateEnum } from "~/core/ui/StatusBadge";
 import { OutboxQueueTelemetryCard } from "./OutboxQueueTelemetryCard";
 
@@ -13,10 +24,13 @@ interface OutboxEventsPanelProps {
   outboxPage: number;
   outboxPageSize: number;
   outboxStatusFilter: string;
+  requestIdFilter: string;
   relayBusy: boolean;
   queueMetrics?: OutboxQueueMetrics | null;
   dispatchBusy?: boolean;
   onStatusFilterChange: (value: string) => void;
+  onRequestIdFilterChange: (value: string) => void;
+  onTraceRequestId: (requestId: string) => void;
   onRelayOutbox: () => void;
   onDispatchQueue?: () => void;
   onPageChange: (nextPage: number) => void;
@@ -29,10 +43,13 @@ export function OutboxEventsPanel({
   outboxPage,
   outboxPageSize,
   outboxStatusFilter,
+  requestIdFilter,
   relayBusy,
   queueMetrics = null,
   dispatchBusy = false,
   onStatusFilterChange,
+  onRequestIdFilterChange,
+  onTraceRequestId,
   onRelayOutbox,
   onDispatchQueue,
   onPageChange,
@@ -49,17 +66,43 @@ export function OutboxEventsPanel({
       />
 
       <Group justify="space-between" align="center" gap="sm" wrap="wrap">
-        <NativeSelect
-          data-testid="outbox-status-filter"
-          aria-label={t.allStatuses}
-          value={outboxStatusFilter}
-          onChange={(e) => onStatusFilterChange(e.currentTarget.value)}
-          size="xs"
-          data={[
-            { value: "", label: t.allStatuses },
-            ...OUTBOX_STATUSES.map((s) => ({ value: s, label: translateEnum(s, t) })),
-          ]}
-        />
+        <Group gap="xs" wrap="wrap">
+          <NativeSelect
+            data-testid="outbox-status-filter"
+            aria-label={t.allStatuses}
+            value={outboxStatusFilter}
+            onChange={(e) => onStatusFilterChange(e.currentTarget.value)}
+            size="xs"
+            data={[
+              { value: "", label: t.allStatuses },
+              ...OUTBOX_STATUSES.map((s) => ({ value: s, label: translateEnum(s, t) })),
+            ]}
+          />
+          <TextInput
+            data-testid="outbox-request-id-filter"
+            aria-label={t.auditColRequestId}
+            placeholder={t.auditRequestIdPlaceholder}
+            value={requestIdFilter}
+            onChange={(e) => onRequestIdFilterChange(e.currentTarget.value)}
+            leftSection={<Activity className="h-3.5 w-3.5" aria-hidden="true" />}
+            rightSection={
+              requestIdFilter ? (
+                <ActionIcon
+                  type="button"
+                  size="xs"
+                  variant="subtle"
+                  color="gray"
+                  aria-label={t.clearRequestIdFilter}
+                  onClick={() => onRequestIdFilterChange("")}
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </ActionIcon>
+              ) : undefined
+            }
+            size="xs"
+            w={{ base: "100%", sm: 230 }}
+          />
+        </Group>
         <Button
           type="button"
           data-testid="outbox-relay-btn"
@@ -76,7 +119,7 @@ export function OutboxEventsPanel({
       </Group>
 
       <Paper withBorder radius="md" style={{ overflow: "hidden" }}>
-        <Table.ScrollContainer minWidth={840}>
+        <Table.ScrollContainer minWidth={960}>
           <Table highlightOnHover verticalSpacing="xs" horizontalSpacing="sm" fz="xs">
             <Table.Thead>
               <Table.Tr>
@@ -85,13 +128,14 @@ export function OutboxEventsPanel({
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColAggregate}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.colStatus}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColAttempts}</Table.Th>
+                <Table.Th style={{ whiteSpace: "nowrap" }}>{t.auditColRequestId}</Table.Th>
                 <Table.Th style={{ whiteSpace: "nowrap" }}>{t.outboxColLastError}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {outboxEvents.length === 0 ? (
                 <Table.Tr>
-                  <Table.Td colSpan={6} py="xl">
+                  <Table.Td colSpan={7} py="xl">
                     <Text size="xs" c="dimmed" ta="center">
                       {t.auditNoOutbox}
                     </Text>
@@ -127,6 +171,13 @@ export function OutboxEventsPanel({
                       <Text ff="monospace" size="xs">
                         {ev.attempts} / {ev.max_attempts}
                       </Text>
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      <RequestIdBadge
+                        requestId={ev.request_id}
+                        emptyPlaceholder="—"
+                        onTrace={onTraceRequestId}
+                      />
                     </Table.Td>
                     <Table.Td>
                       <Text ff="monospace" size="11px" c={ev.last_error ? "red" : "dimmed"}>

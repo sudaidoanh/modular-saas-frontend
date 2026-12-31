@@ -77,6 +77,7 @@ const SAMPLE_NOTIF_1: NotificationEvent = {
   title: "Company Provisioned",
   message: "Schema company_kuro_group is ready.",
   metadata: { slug: "kuro-group" },
+  request_id: null,
   read: false,
   created_at: "2026-12-30T10:00:00Z",
 };
@@ -89,6 +90,7 @@ const SAMPLE_NOTIF_2: NotificationEvent = {
   title: "Outbox Queue Scaled Up",
   message: "Active partitions increased to 2 under burst load.",
   metadata: { active_queues: 2 },
+  request_id: null,
   read: false,
   created_at: "2026-12-30T10:05:00Z",
 };

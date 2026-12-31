@@ -1,20 +1,8 @@
-import {
-  Badge,
-  Button,
-  Code,
-  Group,
-  Paper,
-  ScrollArea,
-  SimpleGrid,
-  Stack,
-  Table,
-  Tabs,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Badge, Button, Group, Paper, Stack, Table, Tabs, Text, Title } from "@mantine/core";
 import { Database, Lock, RefreshCw, ScrollText } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { TraceDataResponse, TraceLogsResponse } from "~/core/schemas";
+import { MaintenanceTraceLogsTab } from "./MaintenanceTraceLogsTab";
 
 interface MaintenanceInspectorPanelProps {
   activeModule: string | null;
@@ -22,6 +10,9 @@ interface MaintenanceInspectorPanelProps {
   loading: boolean;
   traceData: TraceDataResponse | null;
   traceLogs: TraceLogsResponse | null;
+  requestIdFilter?: string;
+  onRequestIdFilterChange?: (value: string) => void;
+  onApplyRequestIdFilter?: (requestId: string) => void;
   onTabChange: (tab: "data" | "logs") => void;
   onRefresh: () => void;
 }
@@ -38,6 +29,9 @@ export function MaintenanceInspectorPanel({
   loading,
   traceData,
   traceLogs,
+  requestIdFilter = "",
+  onRequestIdFilterChange,
+  onApplyRequestIdFilter,
   onTabChange,
   onRefresh,
 }: MaintenanceInspectorPanelProps) {
@@ -213,44 +207,12 @@ export function MaintenanceInspectorPanel({
                 </Tabs.Panel>
 
                 <Tabs.Panel value="logs">
-                  <SimpleGrid
-                    cols={{ base: 1, lg: 2 }}
-                    spacing="md"
-                    data-testid="inspector-logs-view"
-                  >
-                    <Paper withBorder radius="md" p="sm">
-                      <Title order={3} size="xs" mb="xs">
-                        {t.maintInspectorAuditLogsHeading} ({traceLogs?.audit_logs.length ?? 0})
-                      </Title>
-                      {!traceLogs || traceLogs.audit_logs.length === 0 ? (
-                        <Text size="xs" c="dimmed">
-                          {t.maintInspectorNoLogs}
-                        </Text>
-                      ) : (
-                        <ScrollArea.Autosize mah={260}>
-                          <Code block fz="11px">
-                            {JSON.stringify(traceLogs.audit_logs, null, 2)}
-                          </Code>
-                        </ScrollArea.Autosize>
-                      )}
-                    </Paper>
-                    <Paper withBorder radius="md" p="sm">
-                      <Title order={3} size="xs" mb="xs">
-                        {t.maintInspectorOutboxHeading} ({traceLogs?.outbox_events.length ?? 0})
-                      </Title>
-                      {!traceLogs || traceLogs.outbox_events.length === 0 ? (
-                        <Text size="xs" c="dimmed">
-                          {t.maintInspectorNoLogs}
-                        </Text>
-                      ) : (
-                        <ScrollArea.Autosize mah={260}>
-                          <Code block fz="11px">
-                            {JSON.stringify(traceLogs.outbox_events, null, 2)}
-                          </Code>
-                        </ScrollArea.Autosize>
-                      )}
-                    </Paper>
-                  </SimpleGrid>
+                  <MaintenanceTraceLogsTab
+                    traceLogs={traceLogs}
+                    requestIdFilter={requestIdFilter}
+                    onRequestIdFilterChange={onRequestIdFilterChange}
+                    onApplyRequestIdFilter={onApplyRequestIdFilter}
+                  />
                 </Tabs.Panel>
               </>
             )}

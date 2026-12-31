@@ -1,11 +1,7 @@
+import type { ApiValidationFieldError as ValidationFieldError } from "~/core/api/errors.api";
 import type { Locale, TranslationDictionary } from "~/core/i18n/types";
 
-export interface ValidationFieldError {
-  field: string;
-  loc: string[];
-  msg: string;
-  type?: string;
-}
+export type { ValidationFieldError };
 
 export interface HttpErrorEventDetail {
   status: number;
@@ -13,6 +9,7 @@ export interface HttpErrorEventDetail {
   rawDetail?: unknown;
   fieldErrors: ValidationFieldError[];
   path?: string;
+  requestId?: string;
   hasAuthToken: boolean;
   suppressAuthRedirect: boolean;
 }
@@ -40,6 +37,8 @@ const ERR_RULES: ReadonlyArray<readonly [RegExp, DictKey, boolean?]> = [
   [/^conflict$/i, "http409Message"],
   [/not found/i, "httpErrNotFound", true],
   [/validation error|unprocessable/i, "http422Message"],
+  [/too many requests|rate limit/i, "http429Message"],
+  [/internal server error/i, "http500Message"],
   [/^bad request$/i, "http400Message"],
 ];
 
@@ -64,6 +63,7 @@ const STATUS_FALLBACK: Record<number, DictKey> = {
   403: "http403Message",
   409: "http409Message",
   422: "http422Message",
+  429: "http429Message",
 };
 
 export function localizeHttpErrorMessage(
@@ -73,7 +73,8 @@ export function localizeHttpErrorMessage(
   t: TranslationDictionary
 ): string {
   const msg = (rawMessage || "").trim();
-  if (!msg || /^HTTP \d+$/i.test(msg)) return t[STATUS_FALLBACK[status] ?? "http400Message"];
+  if (!msg || /^HTTP \d+$/i.test(msg))
+    return t[status >= 500 ? "http500Message" : (STATUS_FALLBACK[status] ?? "http400Message")];
   const perm = msg.match(/(?:missing|requires?)\s+permission[:\s]+([a-z0-9:_-]+)/i);
   if (perm) return locale === "vi" ? `Thiếu quyền truy cập: ${perm[1]}` : msg;
   for (const [re, key, viOnly] of ERR_RULES) {
@@ -106,9 +107,8 @@ export function localizeValidationError(
       return (locale === "vi" ? viTpl : enTpl).replace("{n}", m[1]);
     }
   }
-  if (/int_parsing|float_parsing/.test(type) || /valid (?:integer|number)/i.test(raw)) {
+  if (/int_parsing|float_parsing/.test(type) || /valid (?:integer|number)/i.test(raw))
     return t.httpValidationNumber;
-  }
   if (type.includes("email") || /valid email/i.test(raw)) return t.validationInvalidEmail;
   if (type.includes("url") || /(?:invalid|valid) url/i.test(raw)) return t.httpValidationUrl;
   if (!raw) return t.httpValidationInvalid;
@@ -133,6 +133,11 @@ function findFieldElement(field: string): HTMLElement | null {
   return null;
 }
 
+function clearFieldAttr(el: Element) {
+  el.removeAttribute("data-msb-field-error");
+  el.removeAttribute("aria-invalid");
+}
+
 let activeErrorCleanupController: AbortController | null = null;
 
 export function highlightAndFocusValidationFields(
@@ -144,10 +149,7 @@ export function highlightAndFocusValidationFields(
   activeErrorCleanupController?.abort();
   activeErrorCleanupController = new AbortController();
   const { signal } = activeErrorCleanupController;
-  document.querySelectorAll("[data-msb-field-error='true']").forEach((el) => {
-    el.removeAttribute("data-msb-field-error");
-    el.removeAttribute("aria-invalid");
-  });
+  document.querySelectorAll("[data-msb-field-error='true']").forEach(clearFieldAttr);
   document.querySelectorAll("[data-msb-field-error-msg='true']").forEach((n) => n.remove());
 
   let first: HTMLElement | null = null;
@@ -166,8 +168,7 @@ export function highlightAndFocusValidationFields(
     msgEl.textContent = localizeValidationError(err, locale, t);
     (el.closest(".mantine-InputWrapper-root") || el.parentElement)?.appendChild(msgEl);
     const clear = () => {
-      el.removeAttribute("data-msb-field-error");
-      el.removeAttribute("aria-invalid");
+      clearFieldAttr(el);
       msgEl.remove();
     };
     el.addEventListener("input", clear, { once: true, signal });

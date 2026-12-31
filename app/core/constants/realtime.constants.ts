@@ -23,3 +23,7 @@ export const REALTIME_LIMITS = {
 } as const;
 
 export const HTTP_ERROR_EVENT = "msb:http-error" as const;
+
+export const REQUEST_ID_HEADER = "X-Request-ID" as const;
+
+export const REQUEST_ID_QUERY_PARAM = "request_id" as const;

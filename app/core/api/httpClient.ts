@@ -1,11 +1,13 @@
 import type { z } from "zod";
-import { STORAGE_KEYS } from "../constants";
+import { REQUEST_ID_HEADER, STORAGE_KEYS } from "../constants";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
 import {
   ApiError,
   failHttpRequest,
   generateIdempotencyKey,
+  generateRequestId,
   isConflictError,
+  resolveResponseRequestId,
   type ApiValidationFieldError,
 } from "./errors.api";
 
@@ -61,11 +63,11 @@ function resolveSlug(companySlug?: string): string | undefined {
   return mode.kind === "company" ? mode.slug : undefined;
 }
 
-/** Execute an HTTP request and return both parsed data and response headers. */
+/** Execute an HTTP request and return parsed data, response headers, and resolved requestId. */
 export async function httpRequestWithResponse<T>(
   path: string,
   options: ApiRequestOptions<T> = {}
-): Promise<{ data: T; headers: Headers }> {
+): Promise<{ data: T; headers: Headers; requestId: string }> {
   const {
     token,
     companySlug,
@@ -77,6 +79,8 @@ export async function httpRequestWithResponse<T>(
     ...rest
   } = options;
   const headers = new Headers(rawHeaders || {});
+  const clientRequestId = headers.get(REQUEST_ID_HEADER)?.trim() || generateRequestId();
+  headers.set(REQUEST_ID_HEADER, clientRequestId);
 
   if (!(rest.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -91,16 +95,25 @@ export async function httpRequestWithResponse<T>(
   }
 
   const res = await fetch(`${getApiBase()}${path}`, { ...rest, headers });
-  if (res.status === 204) return { data: undefined as T, headers: res.headers };
+  if (res.status === 204) {
+    const requestId = resolveResponseRequestId(res.headers, undefined, clientRequestId);
+    return { data: undefined as T, headers: res.headers, requestId };
+  }
 
   const contentType = res.headers.get("content-type") || "";
   const raw = contentType.includes("application/json") ? await res.json() : await res.text();
+  const requestId = resolveResponseRequestId(res.headers, raw, clientRequestId);
   if (!res.ok) {
-    failHttpRequest(res.status, raw, path, { token, suppressGlobalError, suppressAuthRedirect });
+    failHttpRequest(res.status, raw, path, {
+      token,
+      suppressGlobalError,
+      suppressAuthRedirect,
+      requestId,
+    });
   }
 
   const data = schema ? schema.parse(raw) : (raw as T);
-  return { data, headers: res.headers };
+  return { data, headers: res.headers, requestId };
 }
 
 export async function httpRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
@@ -132,7 +145,8 @@ export async function httpRequestPaged<T>(
 }
 
 async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const clientRequestId = generateRequestId();
+  const headers: Record<string, string> = { [REQUEST_ID_HEADER]: clientRequestId };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   const resolvedSlug = resolveSlug(options.companySlug);
   if (resolvedSlug) headers["X-Company-Slug"] = resolvedSlug;
@@ -147,23 +161,16 @@ async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Pr
     } catch {
       // Fallback to HTTP status when response body is not JSON
     }
-    failHttpRequest(res.status, raw, path, options);
+    const requestId = resolveResponseRequestId(res.headers, raw, clientRequestId);
+    failHttpRequest(res.status, raw, path, { ...options, requestId });
   }
   return res;
 }
 
-export async function httpRequestText(
-  path: string,
-  options: RawRequestOptions = {}
-): Promise<string> {
-  const res = await httpRequestRaw(path, options);
-  return res.text();
+export async function httpRequestText(path: string, options?: RawRequestOptions): Promise<string> {
+  return (await httpRequestRaw(path, options)).text();
 }
 
-export async function httpRequestBlob(
-  path: string,
-  options: RawRequestOptions = {}
-): Promise<Blob> {
-  const res = await httpRequestRaw(path, options);
-  return res.blob();
+export async function httpRequestBlob(path: string, options?: RawRequestOptions): Promise<Blob> {
+  return (await httpRequestRaw(path, options)).blob();
 }

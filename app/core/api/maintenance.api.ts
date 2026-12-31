@@ -125,8 +125,13 @@ export const maintenanceApi = {
     );
   },
 
-  traceLogs: (token: string, moduleCode: string, limit: number = PHASE4C_DEFAULTS.TRACE_LIMIT) => {
-    const qs = buildQueryString({ limit });
+  traceLogs: (
+    token: string,
+    moduleCode: string,
+    limit: number = PHASE4C_DEFAULTS.TRACE_LIMIT,
+    requestId?: string
+  ) => {
+    const qs = buildQueryString({ limit, request_id: requestId });
     return httpRequest(
       `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TRACE}/${encodeURIComponent(moduleCode)}/logs${qs}`,
       {

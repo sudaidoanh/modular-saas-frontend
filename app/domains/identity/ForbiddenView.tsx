@@ -17,11 +17,13 @@ import { APP_ROUTES } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import { localizeHttpErrorMessage } from "~/core/ui/HttpErrorFormatter";
+import { RequestIdBadge } from "~/core/ui/RequestIdBadge";
 import { ThemeToggle } from "~/core/ui/ThemeToggle";
 
 interface ForbiddenLocationState {
   from?: string;
   detail?: string;
+  requestId?: string;
 }
 
 export function ForbiddenView() {
@@ -71,6 +73,12 @@ export function ForbiddenView() {
               >
                 {localizedDetail}
               </Alert>
+            )}
+
+            {state?.requestId && (
+              <Group justify="center" data-testid="forbidden-request-id">
+                <RequestIdBadge requestId={state.requestId} showLabel />
+              </Group>
             )}
 
             <Group justify="center" gap="sm" mt="sm" wrap="wrap">

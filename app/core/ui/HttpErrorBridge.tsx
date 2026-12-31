@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { APP_ROUTES, HTTP_ERROR_EVENT, STORAGE_KEYS } from "~/core/constants";
+import { APP_ROUTES, HTTP_ERROR_EVENT, STORAGE_KEYS, adminAuditTracePath } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import {
   highlightAndFocusValidationFields,
@@ -9,6 +10,22 @@ import {
   localizeValidationError,
   type HttpErrorEventDetail,
 } from "./HttpErrorFormatter";
+import { RequestIdBadge } from "./RequestIdBadge";
+
+function buildErrorToastMessage(
+  text: string,
+  requestId: string | undefined,
+  canTrace: boolean,
+  onTrace: (id: string) => void
+): ReactNode {
+  if (!requestId) return text;
+  return (
+    <Stack gap={4}>
+      <Text size="xs">{text}</Text>
+      <RequestIdBadge requestId={requestId} showLabel onTrace={canTrace ? onTrace : undefined} />
+    </Stack>
+  );
+}
 
 export function HttpErrorBridge() {
   const { locale, t } = useLocale();
@@ -26,7 +43,9 @@ export function HttpErrorBridge() {
       if (!detail || typeof detail.status !== "number") return;
 
       const { locale: curLocale, t: curT, pathname, navigate: nav } = ctxRef.current;
-      const { status, message, fieldErrors = [], suppressAuthRedirect } = detail;
+      const { status, message, fieldErrors = [], suppressAuthRedirect, requestId } = detail;
+      const canTrace = pathname.startsWith(APP_ROUTES.ADMIN);
+      const handleTrace = (id: string) => nav(adminAuditTracePath(id));
 
       if (status === 401) {
         if (suppressAuthRedirect || pathname === APP_ROUTES.LOGIN) return;
@@ -43,16 +62,17 @@ export function HttpErrorBridge() {
 
       if (status === 403) {
         if (pathname === APP_ROUTES.FORBIDDEN) return;
-        nav(APP_ROUTES.FORBIDDEN, { state: { from: pathname, detail: message } });
+        nav(APP_ROUTES.FORBIDDEN, { state: { from: pathname, detail: message, requestId } });
         return;
       }
 
       if (status === 409) {
+        const text = localizeHttpErrorMessage(message, 409, curLocale, curT);
         notifications.show({
           color: "orange",
           autoClose: 6000,
           title: curT.http409Title,
-          message: localizeHttpErrorMessage(message, 409, curLocale, curT),
+          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
         });
         return;
       }
@@ -72,17 +92,45 @@ export function HttpErrorBridge() {
           color: "red",
           autoClose: 6000,
           title: curT.http422Title,
-          message: localizedSummary || curT.http422Message,
+          message: buildErrorToastMessage(
+            localizedSummary || curT.http422Message,
+            requestId,
+            canTrace,
+            handleTrace
+          ),
         });
         return;
       }
 
-      if (status === 400) {
+      if (status === 429) {
+        const text = localizeHttpErrorMessage(message, 429, curLocale, curT);
+        notifications.show({
+          color: "orange",
+          autoClose: 6000,
+          title: curT.http429Title,
+          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+        });
+        return;
+      }
+
+      if (status === 400 || status === 413) {
+        const text = localizeHttpErrorMessage(message, status, curLocale, curT);
         notifications.show({
           color: "red",
           autoClose: 6000,
           title: curT.http400Title,
-          message: localizeHttpErrorMessage(message, 400, curLocale, curT),
+          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+        });
+        return;
+      }
+
+      if (status >= 500) {
+        const text = localizeHttpErrorMessage(message, status, curLocale, curT);
+        notifications.show({
+          color: "red",
+          autoClose: 8000,
+          title: curT.http500Title,
+          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
         });
       }
     };
