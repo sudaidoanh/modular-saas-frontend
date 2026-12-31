@@ -18,3 +18,8 @@
     font-family: "JetBrains Mono", Consolas, monospace;
   }
 }
+
+[data-msb-field-error="true"] {
+  border-color: var(--mantine-color-red-6) !important;
+  box-shadow: 0 0 0 2px rgba(250, 82, 82, 0.25) !important;
+}

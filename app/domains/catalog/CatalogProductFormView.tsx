@@ -222,6 +222,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <TextInput
                 id="product-sku"
+                name="sku"
                 label={t.colSku}
                 value={sku}
                 onChange={bind(setSku)}
@@ -234,6 +235,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
 
               <TextInput
                 id="product-name"
+                name="name"
                 label={t.fieldProductName}
                 value={name}
                 onChange={bind(setName)}
@@ -246,6 +248,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
 
             <Textarea
               id="product-description"
+              name="description"
               label={t.colDescription}
               rows={3}
               value={description}
@@ -292,6 +295,7 @@ export function CatalogProductFormView({ mode }: CatalogProductFormViewProps) {
 
               <TextInput
                 id="product-price"
+                name="price_cents"
                 type="number"
                 step="0.01"
                 min="0"

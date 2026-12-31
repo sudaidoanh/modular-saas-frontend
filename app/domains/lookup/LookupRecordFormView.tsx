@@ -223,6 +223,7 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
               {mode === "create" && (
                 <TextInput
                   id="lookup-record-code"
+                  name="record_code"
                   label={t.fieldRecordCode}
                   value={recordCode}
                   onChange={(e) => {
@@ -286,6 +287,7 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
 
             <TextInput
               id="lookup-subject-name"
+              name="subject_name"
               label={t.fieldSubjectName}
               value={subjectName}
               onChange={(e) => {
@@ -300,6 +302,7 @@ export function LookupRecordFormView({ mode }: LookupRecordFormViewProps) {
 
             <Textarea
               id="lookup-summary"
+              name="summary"
               label={t.colSummary}
               rows={2}
               value={summary}

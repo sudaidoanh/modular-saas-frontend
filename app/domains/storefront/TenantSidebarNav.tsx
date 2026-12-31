@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
-import { Building2, ChevronDown, ChevronUp, Tag } from "lucide-react";
+import { Building2, ChevronDown, ChevronUp, Settings, Tag, UserCheck } from "lucide-react";
 import { APP_ROUTES, MODULE_KEYS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { Locale, TranslationDictionary } from "~/core/i18n/types";
@@ -107,13 +107,19 @@ export function TenantSidebarNav({
     ...(modules.has(MODULE_KEYS.BLOG)
       ? [{ id: "blog", label: t.storefrontNavBlog, path: APP_ROUTES.PUBLIC_BLOG, enabled: true }]
       : []),
-    { id: "my-portal", label: t.myPortalLink, path: APP_ROUTES.MY_PORTAL, enabled: true },
   ];
 
   const validConfigured = configuredItems.filter(
     (item) => item.enabled && isLiveStorefrontHref(item.path)
   );
   const navItems = validConfigured.length > 0 ? validConfigured : defaultNavItems;
+  const hasPortalInNav = navItems.some(
+    (item) => item.path.trim().replace(/\/+$/, "") === APP_ROUTES.MY_PORTAL
+  );
+  const hasAdminInNav = navItems.some(
+    (item) => item.path.trim().replace(/\/+$/, "") === APP_ROUTES.ADMIN
+  );
+  const showPortalsCard = !hasPortalInNav || !hasAdminInNav;
 
   const hasExtraBranches = branches.length > COLLAPSED_BRANCH_LIMIT;
   const visibleBranches =
@@ -234,6 +240,54 @@ export function TenantSidebarNav({
                 : `${t.storefrontShowAllBranches} (${branches.length})`}
             </Button>
           )}
+        </Paper>
+      )}
+
+      {showPortalsCard && (
+        <Paper withBorder radius="md" p="sm" data-testid="storefront-sidebar-portals">
+          <Text size="xs" fw={600} tt="uppercase" c="dimmed" px={8} mb={6}>
+            {t.storefrontSidebarPortalsHeading}
+          </Text>
+          <Stack gap={4}>
+            {!hasPortalInNav &&
+              (() => {
+                const portalActive = isActiveNavPath(APP_ROUTES.MY_PORTAL, activePath);
+                return (
+                  <Button
+                    component={Link}
+                    to={APP_ROUTES.MY_PORTAL}
+                    onClick={onNavigate}
+                    aria-current={portalActive ? "page" : undefined}
+                    fullWidth
+                    justify="flex-start"
+                    size="xs"
+                    variant={portalActive ? "filled" : "subtle"}
+                    color={portalActive ? undefined : "gray"}
+                    leftSection={<UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                    style={portalActive ? { backgroundColor: accent, color: "#ffffff" } : undefined}
+                    styles={{ label: { overflow: "hidden", textOverflow: "ellipsis" } }}
+                  >
+                    {t.myPortalLink}
+                  </Button>
+                );
+              })()}
+            {!hasAdminInNav && (
+              <Button
+                component={Link}
+                to={APP_ROUTES.ADMIN}
+                onClick={onNavigate}
+                fullWidth
+                justify="flex-start"
+                size="xs"
+                variant="subtle"
+                color="gray"
+                leftSection={<Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                styles={{ label: { overflow: "hidden", textOverflow: "ellipsis" } }}
+              >
+                {t.adminPanel}
+              </Button>
+            )}
+          </Stack>
         </Paper>
       )}
     </Stack>

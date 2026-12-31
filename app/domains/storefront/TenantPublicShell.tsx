@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { ActionIcon, Badge, Box, Button, Container, Drawer, Group, Text } from "@mantine/core";
 import { Link } from "react-router";
-import { Menu, Settings, ShoppingBag, UserCheck } from "lucide-react";
+import { Menu, ShoppingBag } from "lucide-react";
 import { APP_ROUTES, SEO_DEFAULTS, SUBDOMAINS } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
 import { useLocale } from "~/core/i18n/LocaleContext";
-import type { TranslationDictionary } from "~/core/i18n/types";
-import type { PortalBundle } from "~/core/schemas";
+import type { Locale, TranslationDictionary } from "~/core/i18n/types";
+import type { MenuLink, PortalBundle } from "~/core/schemas";
 import { isSafeHref, resolveAssetUrl } from "~/core/tenant/tenantHost";
 import { translateEnum } from "~/core/ui/StatusBadge";
 import { ThemeToggle } from "~/core/ui/ThemeToggle";
@@ -41,9 +41,10 @@ function normalizeHeaderHref(rawHref: string, activePath: string): string {
   return trimmed;
 }
 
-function localizeHeaderLabel(label: string, t: TranslationDictionary): string {
-  const key = HEADER_LABEL_KEYS[label.trim().toLowerCase()];
-  return key ? t[key] : label;
+function localizeHeaderLabel(item: MenuLink, locale: Locale, t: TranslationDictionary): string {
+  if (locale === "vi" && item.label_vi?.trim()) return item.label_vi.trim();
+  const key = HEADER_LABEL_KEYS[item.label.trim().toLowerCase()];
+  return key ? t[key] : item.label;
 }
 
 export interface TenantPublicShellProps {
@@ -82,7 +83,7 @@ export function TenantPublicShell({
     )
     .map((item) => ({
       href: normalizeHeaderHref(item.href, activePath),
-      label: localizeHeaderLabel(item.label, t),
+      label: localizeHeaderLabel(item, locale, t),
     }));
 
   useEffect(() => {
@@ -144,7 +145,7 @@ export function TenantPublicShell({
         }}
       >
         <Container size="xl" py="xs">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-4">
+          <div className="flex flex-nowrap items-center justify-between gap-2 lg:gap-4">
             <div className="flex min-w-0 items-center gap-2.5 lg:gap-5">
               {showSidebar && (
                 <ActionIcon
@@ -231,36 +232,11 @@ export function TenantPublicShell({
               )}
             </div>
 
-            <Group gap={6} wrap="nowrap" className="shrink-0 lg:order-2 lg:ml-auto">
+            <Group gap={6} wrap="nowrap" className="shrink-0">
               <ThemeToggle />
               <LanguageSwitcher />
-            </Group>
-
-            <div className="col-span-2 flex flex-wrap items-center justify-between gap-1.5 lg:order-3 lg:col-span-1 lg:flex-nowrap lg:justify-end lg:gap-2">
-              <Group gap={6} wrap="wrap">
-                <Button
-                  component={Link}
-                  to={APP_ROUTES.MY_PORTAL}
-                  variant="default"
-                  size="xs"
-                  leftSection={<UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  className="shrink-0"
-                >
-                  {t.myPortalLink}
-                </Button>
-                <Button
-                  component={Link}
-                  to={APP_ROUTES.ADMIN}
-                  variant="default"
-                  size="xs"
-                  leftSection={<Settings className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  className="shrink-0"
-                >
-                  {t.adminPanel}
-                </Button>
-              </Group>
               {cartButton}
-            </div>
+            </Group>
           </div>
         </Container>
       </Box>

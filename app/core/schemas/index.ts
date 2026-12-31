@@ -4,6 +4,7 @@ export * from "./auth.schema";
 export * from "./billing.schema";
 export * from "./commerce.schema";
 export * from "./content.schema";
+export * from "./customPage.schema";
 export * from "./customerPortal.schema";
 export * from "./hrm.schema";
 export * from "./inventory.schema";

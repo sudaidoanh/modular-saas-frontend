@@ -100,6 +100,7 @@ export function TeamInviteView() {
             <Stack gap="md">
               <TextInput
                 id="invite-full-name"
+                name="full_name"
                 label={t.fieldFullName}
                 value={fullName}
                 onChange={(e) => {
@@ -113,6 +114,7 @@ export function TeamInviteView() {
 
               <TextInput
                 id="invite-email"
+                name="email"
                 type="email"
                 label={t.emailLabel}
                 value={email}
@@ -127,6 +129,7 @@ export function TeamInviteView() {
 
               <PasswordInput
                 id="invite-password"
+                name="password"
                 label={t.passwordLabel}
                 value={password}
                 onChange={(e) => {

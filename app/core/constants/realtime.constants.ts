@@ -21,3 +21,5 @@ export const REALTIME_LIMITS = {
   TOAST_TTL_MS: 5000,
   RECONNECT_DELAYS_MS: [2000, 5000, 10000] as const,
 } as const;
+
+export const HTTP_ERROR_EVENT = "msb:http-error" as const;

@@ -209,6 +209,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
                 {mode === "create" && (
                   <TextInput
                     id="employee-code"
+                    name="employee_code"
                     size="xs"
                     label={t.fieldEmployeeCode}
                     value={employeeCode}
@@ -225,6 +226,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
 
                 <TextInput
                   id="employee-full-name"
+                  name="full_name"
                   size="xs"
                   label={t.fieldFullName}
                   value={fullName}
@@ -239,6 +241,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
 
                 <TextInput
                   id="employee-email"
+                  name="email"
                   size="xs"
                   type="email"
                   label={t.emailLabel}
@@ -266,6 +269,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
 
                 <TextInput
                   id="employee-department"
+                  name="department"
                   size="xs"
                   label={t.fieldDepartment}
                   value={department}
@@ -280,6 +284,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
 
                 <TextInput
                   id="employee-job-title"
+                  name="job_title"
                   size="xs"
                   label={t.fieldJobTitle}
                   value={jobTitle}
@@ -294,6 +299,7 @@ export function HrmEmployeeFormView({ mode }: HrmEmployeeFormViewProps) {
 
                 <NumberInput
                   id="employee-salary"
+                  name="monthly_salary_cents"
                   size="xs"
                   label={t.fieldMonthlySalaryUsd}
                   min={0}

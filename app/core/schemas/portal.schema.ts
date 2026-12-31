@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CategorySchema, ProductSchema } from "./commerce.schema";
 import { BlogPostSchema, LookupPreviewSchema } from "./content.schema";
+import { CustomPageSchema } from "./customPage.schema";
 import {
   BranchSchema,
   PublicCompanySummarySchema,
@@ -46,6 +47,17 @@ export const PublicBlogDetailSchema = z.object({
 });
 export type PublicBlogDetail = z.infer<typeof PublicBlogDetailSchema>;
 
+export const PublicCustomPageSchema = z.object({
+  company: PublicCompanySummarySchema,
+  cloud_provider: z.string(),
+  ui_config: WorkspaceUiConfigSchema,
+  page: CustomPageSchema,
+  branches: z.array(BranchSchema),
+  categories: z.array(CategorySchema),
+  products: z.array(ProductSchema),
+});
+export type PublicCustomPage = z.infer<typeof PublicCustomPageSchema>;
+
 export const SitemapDataSchema = z.object({
   company_slug: z.string(),
   brand_name: z.string(),
@@ -62,5 +74,14 @@ export const SitemapDataSchema = z.object({
       published_at: z.string(),
     })
   ),
+  custom_page_slugs: z
+    .array(
+      z.object({
+        slug: z.string(),
+        updated_at: z.string(),
+      })
+    )
+    .optional()
+    .default([]),
 });
 export type SitemapData = z.infer<typeof SitemapDataSchema>;

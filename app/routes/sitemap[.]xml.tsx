@@ -46,6 +46,15 @@ export function buildSitemapXml(origin: string, data: SitemapData | null): strin
         )
       );
     }
+
+    for (const page of data.custom_page_slugs ?? []) {
+      entries.push(
+        buildUrlEntry(
+          `${normalizedOrigin}${APP_ROUTES.PAGES_BASE}/${encodeURIComponent(page.slug)}`,
+          page.updated_at
+        )
+      );
+    }
   }
 
   return [

@@ -1,27 +1,15 @@
 import type { z } from "zod";
+import { STORAGE_KEYS } from "../constants";
 import { detectBrowserHostMode } from "../tenant/tenantHost";
+import {
+  ApiError,
+  failHttpRequest,
+  generateIdempotencyKey,
+  isConflictError,
+  type ApiValidationFieldError,
+} from "./errors.api";
 
-export class ApiError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
-}
-
-export function isConflictError(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 409;
-}
-
-export function generateIdempotencyKey(prefix = "idem"): string {
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}-${rand}`;
-}
+export { ApiError, generateIdempotencyKey, isConflictError, type ApiValidationFieldError };
 
 export function getApiBase(): string {
   if (typeof window === "undefined") {
@@ -35,11 +23,15 @@ export interface ApiRequestOptions<T> extends RequestInit {
   companySlug?: string;
   idempotencyKey?: string;
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
+  suppressGlobalError?: boolean;
+  suppressAuthRedirect?: boolean;
 }
 
 export interface RawRequestOptions {
   token?: string | null;
   companySlug?: string;
+  suppressGlobalError?: boolean;
+  suppressAuthRedirect?: boolean;
 }
 
 export function buildQueryString(query: Record<string, string | number | undefined>): string {
@@ -52,47 +44,59 @@ export function buildQueryString(query: Record<string, string | number | undefin
   return search.toString() ? `?${search.toString()}` : "";
 }
 
+function getBrowserLocale(): string | null {
+  if (typeof window === "undefined") return null;
+  const htmlLang = typeof document !== "undefined" ? document.documentElement.lang.trim() : "";
+  if (htmlLang) return htmlLang;
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.LOCALE)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveSlug(companySlug?: string): string | undefined {
+  if (companySlug) return companySlug;
+  const mode = detectBrowserHostMode();
+  return mode.kind === "company" ? mode.slug : undefined;
+}
+
 /** Execute an HTTP request and return both parsed data and response headers. */
 export async function httpRequestWithResponse<T>(
   path: string,
   options: ApiRequestOptions<T> = {}
 ): Promise<{ data: T; headers: Headers }> {
-  const { token, companySlug, idempotencyKey, schema, headers: rawHeaders, ...rest } = options;
+  const {
+    token,
+    companySlug,
+    idempotencyKey,
+    schema,
+    suppressGlobalError,
+    suppressAuthRedirect,
+    headers: rawHeaders,
+    ...rest
+  } = options;
   const headers = new Headers(rawHeaders || {});
 
   if (!(rest.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  if (idempotencyKey && idempotencyKey.trim()) {
-    headers.set("Idempotency-Key", idempotencyKey.trim());
-  }
-
-  const mode = detectBrowserHostMode();
-  const resolvedSlug = companySlug || (mode.kind === "company" ? mode.slug : undefined);
-  if (resolvedSlug && !headers.has("X-Company-Slug")) {
-    headers.set("X-Company-Slug", resolvedSlug);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (idempotencyKey?.trim()) headers.set("Idempotency-Key", idempotencyKey.trim());
+  const resolvedSlug = resolveSlug(companySlug);
+  if (resolvedSlug && !headers.has("X-Company-Slug")) headers.set("X-Company-Slug", resolvedSlug);
+  const browserLocale = getBrowserLocale();
+  if (browserLocale && !headers.has("Accept-Language")) {
+    headers.set("Accept-Language", browserLocale);
   }
 
-  const res = await fetch(`${getApiBase()}${path}`, {
-    ...rest,
-    headers,
-  });
-
-  if (res.status === 204) {
-    return { data: undefined as T, headers: res.headers };
-  }
+  const res = await fetch(`${getApiBase()}${path}`, { ...rest, headers });
+  if (res.status === 204) return { data: undefined as T, headers: res.headers };
 
   const contentType = res.headers.get("content-type") || "";
   const raw = contentType.includes("application/json") ? await res.json() : await res.text();
   if (!res.ok) {
-    const msg =
-      typeof raw === "object" && raw && "detail" in raw
-        ? String((raw as { detail: unknown }).detail)
-        : `HTTP ${res.status}`;
-    throw new ApiError(msg, res.status);
+    failHttpRequest(res.status, raw, path, { token, suppressGlobalError, suppressAuthRedirect });
   }
 
   const data = schema ? schema.parse(raw) : (raw as T);
@@ -129,28 +133,21 @@ export async function httpRequestPaged<T>(
 
 async function httpRequestRaw(path: string, options: RawRequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
-  }
-  const mode = detectBrowserHostMode();
-  const resolvedSlug = options.companySlug || (mode.kind === "company" ? mode.slug : undefined);
-  if (resolvedSlug) {
-    headers["X-Company-Slug"] = resolvedSlug;
-  }
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  const resolvedSlug = resolveSlug(options.companySlug);
+  if (resolvedSlug) headers["X-Company-Slug"] = resolvedSlug;
+  const browserLocale = getBrowserLocale();
+  if (browserLocale) headers["Accept-Language"] = browserLocale;
 
   const res = await fetch(`${getApiBase()}${path}`, { headers });
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    let raw: unknown;
     try {
-      const text = await res.text();
-      const parsed: unknown = JSON.parse(text);
-      if (typeof parsed === "object" && parsed && "detail" in parsed && parsed.detail) {
-        msg = String((parsed as { detail: unknown }).detail);
-      }
+      raw = JSON.parse(await res.text());
     } catch {
       // Fallback to HTTP status when response body is not JSON
     }
-    throw new ApiError(msg, res.status);
+    failHttpRequest(res.status, raw, path, options);
   }
   return res;
 }

@@ -97,12 +97,14 @@ export function LayoutBrandingPanel(props: LayoutBrandingPanelProps) {
               {t.companyNameLabel}
             </Title>
             <TextInput
+              name="brand_name"
               aria-label={t.companyNameLabel}
               value={props.brandName}
               onChange={(e) => props.onBrandNameChange(e.currentTarget.value)}
               size="sm"
             />
             <TextInput
+              name="tagline"
               aria-label="Tagline"
               value={props.tagline}
               onChange={(e) => props.onTaglineChange(e.currentTarget.value)}
@@ -230,12 +232,14 @@ export function LayoutBrandingPanel(props: LayoutBrandingPanelProps) {
               </Title>
             </Group>
             <TextInput
+              name="seo_title"
               label={t.seoTitleLabel}
               value={props.seoTitle}
               onChange={(e) => props.onSeoTitleChange(e.currentTarget.value)}
               size="xs"
             />
             <Textarea
+              name="seo_description"
               label={t.seoDescLabel}
               rows={2}
               value={props.seoDescription}
@@ -243,6 +247,7 @@ export function LayoutBrandingPanel(props: LayoutBrandingPanelProps) {
               size="xs"
             />
             <TextInput
+              name="seo_keywords"
               label={t.seoKeywordsLabel}
               value={props.seoKeywords}
               onChange={(e) => props.onSeoKeywordsChange(e.currentTarget.value)}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TranslationsMapSchema } from "./auth.schema";
 import { RetentionNoticeSchema } from "./billing.schema";
+import { CustomPageSchema } from "./customPage.schema";
 
 export const BranchSchema = z.object({
   id: z.string(),
@@ -19,7 +20,11 @@ export const BranchSchema = z.object({
 export type Branch = z.infer<typeof BranchSchema>;
 export const BranchListSchema = z.array(BranchSchema);
 
-export const MenuLinkSchema = z.object({ label: z.string(), href: z.string() });
+export const MenuLinkSchema = z.object({
+  label: z.string(),
+  label_vi: z.string().optional(),
+  href: z.string(),
+});
 export type MenuLink = z.infer<typeof MenuLinkSchema>;
 
 export const HomepageBlockSchema = z.object({
@@ -66,6 +71,7 @@ export const WorkspaceUiConfigSchema = z.object({
   sidebar_items: z.array(SidebarItemSchema),
   show_storefront_sidebar: z.boolean().optional().default(true),
   storefront_sidebar: z.array(SidebarItemSchema).optional().default([]),
+  custom_pages: z.array(CustomPageSchema).optional().default([]),
   home_featured_limit: z.number().int().optional().default(4),
   home_blog_limit: z.number().int().optional().default(3),
   home_lookup_limit: z.number().int().optional().default(3),
