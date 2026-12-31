@@ -1,0 +1,432 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { notifications } from "@mantine/notifications";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMantine as render } from "../testUtils";
+import { authApi, customerPortalApi } from "~/core/api/domainApis";
+import { ApiError, httpRequest, httpRequestBlob } from "~/core/api/httpClient";
+import { APP_ROUTES, STORAGE_KEYS } from "~/core/constants";
+import { en } from "~/core/i18n/en";
+import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
+import { LocaleProvider } from "~/core/i18n/LocaleContext";
+import type { Locale } from "~/core/i18n/types";
+import { vi as viDict } from "~/core/i18n/vi";
+import type { NotificationEvent } from "~/core/schemas";
+import { HttpErrorBridge } from "~/core/ui/HttpErrorBridge";
+import {
+  highlightAndFocusValidationFields,
+  localizeHttpErrorMessage,
+  localizeValidationError,
+} from "~/core/ui/HttpErrorFormatter";
+import { LiveToastStack } from "~/core/ui/LiveToastStack";
+import { NotificationBell } from "~/core/ui/NotificationBell";
+import { localizeNotification } from "~/core/ui/NotificationLocalizer";
+import { ForbiddenView } from "~/domains/identity/ForbiddenView";
+
+function mockJsonResponse(body: unknown, status: number) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function LocationProbe() {
+  const loc = useLocation();
+  return (
+    <div data-testid="loc-probe">
+      {loc.pathname}|{JSON.stringify(loc.state)}
+    </div>
+  );
+}
+
+function renderWithBridge(initialEntry: string, locale: Locale = "en", extra?: React.ReactNode) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <LocaleProvider initialLocale={locale}>
+        <HttpErrorBridge />
+        <Routes>
+          <Route path={APP_ROUTES.LOGIN} element={<LocationProbe />} />
+          <Route path={APP_ROUTES.FORBIDDEN} element={<ForbiddenView />} />
+          <Route
+            path="*"
+            element={
+              <div>
+                <LocationProbe />
+                {extra}
+              </div>
+            }
+          />
+        </Routes>
+      </LocaleProvider>
+    </MemoryRouter>
+  );
+}
+
+describe("Global HTTP Status Handling (401/403/409/422/400), /403 Page & Localized Notifications", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    document.documentElement.lang = "";
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.lang = "";
+  });
+
+  it("401 clears auth token, shows localized EN/VI toast, and redirects to /login; suppressAuthRedirect prevents redirect", async () => {
+    const toastSpy = vi.spyOn(notifications, "show").mockImplementation(() => "id-1");
+    window.localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, "expired-jwt");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ detail: "Invalid or expired token" }, 401)
+    );
+
+    renderWithBridge("/admin/orders", "vi");
+
+    await act(async () => {
+      await expect(
+        httpRequest("/api/admin/orders", { token: "expired-jwt" })
+      ).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("loc-probe")).toHaveTextContent("/login");
+    });
+    expect(window.localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)).toBeNull();
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http401Title,
+        message: viDict.http401Message,
+      })
+    );
+  });
+
+  it("does NOT redirect on 401 when suppressAuthRedirect is set (authApi.login & customerPortalApi.verifyCode)", async () => {
+    const toastSpy = vi.spyOn(notifications, "show").mockImplementation(() => "id-2");
+    window.localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, "keep-me");
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Invalid email or password" }, 401))
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Invalid OTP code" }, 401));
+
+    renderWithBridge("/admin/settings", "en");
+
+    await expect(authApi.login("a@b.com", "wrong")).rejects.toMatchObject({ status: 401 });
+    await expect(customerPortalApi.verifyCode("a@b.com", "000000", "kuro")).rejects.toMatchObject({
+      status: 401,
+    });
+
+    expect(screen.getByTestId("loc-probe")).toHaveTextContent("/admin/settings");
+    expect(window.localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)).toBe("keep-me");
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
+
+  it("403 navigates to /403 and renders ForbiddenView cleanly in EN and VI", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      mockJsonResponse({ detail: "Missing permission: company:billing" }, 403)
+    );
+
+    renderWithBridge("/admin/billing", "en");
+
+    await act(async () => {
+      await expect(httpRequest("/api/admin/billing", { token: "tok" })).rejects.toMatchObject({
+        status: 403,
+      });
+    });
+
+    expect(await screen.findByTestId("forbidden-view")).toBeInTheDocument();
+    expect(screen.getByText("403")).toBeInTheDocument();
+    expect(screen.getByText(en.http403PageTitle)).toBeInTheDocument();
+    expect(screen.getByTestId("forbidden-reason-alert")).toHaveTextContent(
+      "Missing permission: company:billing"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: en.switchLanguageLabel }));
+    expect(screen.getByText(viDict.http403PageTitle)).toBeInTheDocument();
+    expect(screen.getByText(viDict.http403GoBack)).toBeInTheDocument();
+    expect(screen.getByText(viDict.http403BackHome)).toBeInTheDocument();
+    expect(screen.getByText(viDict.http403SwitchAccount)).toBeInTheDocument();
+    expect(screen.getByTestId("forbidden-reason-alert")).toHaveTextContent(
+      "Thiếu quyền truy cập: company:billing"
+    );
+  });
+
+  it("409 displays orange localized toast in EN and VI", async () => {
+    const toastSpy = vi.spyOn(notifications, "show").mockImplementation(() => "id-409");
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Stale record version" }, 409))
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Stale record version" }, 409));
+
+    const { unmount } = renderWithBridge("/admin/catalog", "en");
+    await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "orange",
+        title: en.http409Title,
+        message: en.httpErrStaleVersion,
+      })
+    );
+    unmount();
+
+    renderWithBridge("/admin/catalog", "vi");
+    await expect(httpRequest("/api/admin/products/1", { method: "PATCH" })).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "orange",
+        title: viDict.http409Title,
+        message: viDict.httpErrStaleVersion,
+      })
+    );
+  });
+
+  it("422 parses FastAPI detail array, translates EN/VI, highlights & focuses DOM fields, and clears on input", async () => {
+    const toastSpy = vi.spyOn(notifications, "show").mockImplementation(() => "id-422");
+    const scrollIntoViewMock = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const payload422 = {
+      detail: [
+        {
+          loc: ["body", "brand_name"],
+          msg: "String should have at least 2 characters",
+          type: "string_too_short",
+        },
+        {
+          loc: ["body", "price_cents"],
+          msg: "Input should be greater than or equal to 0",
+          type: "greater_than_equal",
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(mockJsonResponse(payload422, 422));
+
+    renderWithBridge(
+      "/admin/builder",
+      "vi",
+      <form>
+        <div className="mantine-InputWrapper-root">
+          <input name="brandName" data-testid="brand-input" />
+        </div>
+        <div className="mantine-InputWrapper-root">
+          <input name="price" data-testid="price-input" />
+        </div>
+      </form>
+    );
+
+    let thrown: unknown;
+    try {
+      await httpRequest("/api/admin/layout", { method: "PUT" });
+    } catch (e) {
+      thrown = e;
+    }
+
+    expect(thrown).toBeInstanceOf(ApiError);
+    const apiErr = thrown as ApiError;
+    expect(apiErr.status).toBe(422);
+    expect(apiErr.fieldErrors).toHaveLength(2);
+    expect(apiErr.fieldErrors[0]?.field).toBe("brand_name");
+    expect(apiErr.fieldErrors[1]?.field).toBe("price_cents");
+    expect(apiErr.message).not.toContain("[object Object]");
+
+    const brandInput = screen.getByTestId("brand-input");
+    const priceInput = screen.getByTestId("price-input");
+    expect(brandInput).toHaveAttribute("data-msb-field-error", "true");
+    expect(brandInput).toHaveAttribute("aria-invalid", "true");
+    expect(priceInput).toHaveAttribute("data-msb-field-error", "true");
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(brandInput);
+
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 2 ký tự"))).toBe(true);
+    expect(alerts.some((el) => el.textContent?.includes("Tối thiểu 0"))).toBe(true);
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http422Title,
+        message: expect.stringContaining("Tối thiểu 2 ký tự"),
+      })
+    );
+
+    // Editing the input clears its field highlight and alert message automatically
+    fireEvent.input(brandInput, { target: { value: "Kuro" } });
+    expect(brandInput).not.toHaveAttribute("data-msb-field-error");
+    expect(brandInput).not.toHaveAttribute("aria-invalid");
+
+    // Verify EN validation formatting too
+    expect(localizeValidationError(apiErr.fieldErrors[0]!, "en", en)).toBe("Minimum 2 characters");
+    expect(
+      localizeValidationError(
+        { field: "email", loc: ["body", "email"], msg: "Field required", type: "missing" },
+        "vi",
+        viDict
+      )
+    ).toBe(viDict.httpValidationMissing);
+    expect(highlightAndFocusValidationFields([], "en", en)).toBe(0);
+  });
+
+  it("400 shows localized red toast in EN & VI (including httpRequestBlob raw failures) and forwards Accept-Language", async () => {
+    const toastSpy = vi.spyOn(notifications, "show").mockImplementation(() => "id-400");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Insufficient stock" }, 400))
+      .mockResolvedValueOnce(mockJsonResponse({ detail: "Cannot delete active branch" }, 400));
+
+    renderWithBridge("/admin/inventory", "vi");
+
+    await expect(
+      httpRequest("/api/admin/inventory/transfer", { method: "POST" })
+    ).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("Accept-Language")).toBe("vi");
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http400Title,
+        message: viDict.httpErrInsufficientStock,
+      })
+    );
+
+    await expect(
+      httpRequestBlob("/api/admin/jobs/1/download", { token: "tok" })
+    ).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(toastSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        color: "red",
+        title: viDict.http400Title,
+        message: "Không thể xóa: active branch",
+      })
+    );
+
+    expect(localizeHttpErrorMessage("Insufficient stock", 400, "en", en)).toBe(
+      en.httpErrInsufficientStock
+    );
+  });
+
+  it("localizes NotificationBell & LiveToastStack live on EN <-> VI switch across backend event types", () => {
+    const sampleEvents: NotificationEvent[] = [
+      {
+        id: "n-ticket",
+        channel: "tenant:kuro-group",
+        event_type: "support.ticket_updated",
+        severity: "info",
+        title: "Ticket Updated TKT-2026-009",
+        message: "Ticket TKT-2026-009 moved to investigating",
+        metadata: {},
+        read: false,
+        created_at: "2026-12-30T14:25:00",
+      },
+      {
+        id: "n-order",
+        channel: "tenant:kuro-group",
+        event_type: "order.paid",
+        severity: "success",
+        title: "Order Paid",
+        message: "Order #1001 settled.",
+        metadata: {},
+        read: false,
+        created_at: "2026-12-30T14:25:00",
+      },
+      {
+        id: "n-chat",
+        channel: "tenant:kuro-group",
+        event_type: "message.tenant_received",
+        severity: "info",
+        title: "New message from Alice",
+        message: "Please check SKU-001 stock!",
+        metadata: {},
+        read: true,
+        created_at: "2026-12-30T14:25:00",
+      },
+    ];
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <LanguageSwitcher />
+        <NotificationBell
+          connected
+          notifications={sampleEvents}
+          unreadCount={2}
+          onMarkAllRead={vi.fn()}
+        />
+        <LiveToastStack toasts={[sampleEvents[0]!]} onDismiss={vi.fn()} />
+      </LocaleProvider>
+    );
+
+    fireEvent.click(screen.getByTestId("notification-bell-btn"));
+    const popover = screen.getByTestId("notification-popover");
+    expect(popover).toHaveTextContent("Order Paid");
+    expect(popover).toHaveTextContent("Order #1001 settled.");
+    expect(popover).toHaveTextContent("support.ticket_updated");
+    expect(popover).toHaveTextContent("Dec 30, 2026, 2:25 PM");
+    expect(screen.getByTestId("live-toast-n-ticket")).toHaveTextContent(
+      "Ticket Updated TKT-2026-009"
+    );
+
+    // Toggle live to VI -> notifications & toasts immediately re-translate!
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: en.switchLanguageLabel }));
+    });
+
+    expect(popover).toHaveTextContent("Cập nhật phiếu hỗ trợ (TKT-2026-009)");
+    expect(popover).toHaveTextContent(
+      'Phiếu TKT-2026-009 đã chuyển sang trạng thái "Đang điều tra".'
+    );
+    expect(popover).toHaveTextContent("Cập nhật phiếu hỗ trợ");
+    expect(popover).toHaveTextContent("Đơn hàng đã thanh toán");
+    expect(popover).toHaveTextContent("Đơn hàng #1001 đã thanh toán.");
+    expect(popover).toHaveTextContent("Tin nhắn mới trong doanh nghiệp — Alice");
+    expect(popover).toHaveTextContent("Please check SKU-001 stock!");
+    expect(popover).toHaveTextContent("30/12/2026 14:25");
+    expect(screen.getByTestId("live-toast-n-ticket")).toHaveTextContent(
+      "Cập nhật phiếu hỗ trợ (TKT-2026-009)"
+    );
+
+    // Spot-check additional backend event types in localizeNotification
+    const scaledVi = localizeNotification(
+      {
+        id: "n-scale",
+        channel: "platform",
+        event_type: "outbox.queue_scaled_up",
+        severity: "warning",
+        title: "Outbox Queue Scaled Up",
+        message: "Active partitions increased to 4 under burst load.",
+        metadata: {},
+        read: false,
+        created_at: "2026-12-30T14:25:00",
+      },
+      "vi",
+      viDict
+    );
+    expect(scaledVi.eventLabel).toBe("Mở rộng hàng đợi Outbox");
+    expect(scaledVi.message).toContain("4");
+
+    const modVi = localizeNotification(
+      {
+        id: "n-mod",
+        channel: "tenant:kuro-group",
+        event_type: "module.subscribed",
+        severity: "success",
+        title: "Module Subscribed",
+        message: "Module accounting subscribed.",
+        metadata: {},
+        read: false,
+        created_at: "2026-12-30T14:25:00",
+      },
+      "vi",
+      viDict
+    );
+    expect(modVi.eventLabel).toBe("Đăng ký module");
+    expect(modVi.message).toBe("Module accounting đã được đăng ký.");
+  });
+});

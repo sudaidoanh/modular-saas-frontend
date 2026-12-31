@@ -21,6 +21,7 @@ export const customerPortalApi = {
       companySlug,
       body: JSON.stringify({ email, code }),
       schema: CustomerOtpVerifyResponseSchema,
+      suppressAuthRedirect: true,
     }),
   listOrders: (customerToken: string, companySlug?: string) =>
     httpRequest(API_ENDPOINTS.CUSTOMER_ORDERS, {

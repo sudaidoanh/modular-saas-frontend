@@ -22,6 +22,7 @@ import { AuthProvider } from "~/core/auth/AuthContext";
 import { LocaleProvider, useLocale } from "~/core/i18n/LocaleContext";
 import { readLocaleFromRequest } from "~/core/tenant/tenantHost";
 import { mantineTheme } from "~/core/theme/mantineTheme";
+import { HttpErrorBridge } from "~/core/ui/HttpErrorBridge";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   return { locale: readLocaleFromRequest(request) };
@@ -53,7 +54,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="antialiased">
         <MantineProvider theme={mantineTheme} defaultColorScheme="light">
-          <Notifications position="bottom-right" />
+          <Notifications position="top-right" />
           {children}
         </MantineProvider>
         <ScrollRestoration />
@@ -70,6 +71,7 @@ export default function AppRoot() {
     <LocaleProvider initialLocale={loaderData?.locale}>
       <LocaleDatesBridge>
         <AuthProvider>
+          <HttpErrorBridge />
           <Outlet />
         </AuthProvider>
       </LocaleDatesBridge>

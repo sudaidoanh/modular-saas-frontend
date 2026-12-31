@@ -14,6 +14,7 @@ export const authApi = {
       headers: realm ? { "X-Auth-Realm": realm } : undefined,
       body: JSON.stringify({ email, password }),
       schema: LoginResponseSchema,
+      suppressAuthRedirect: true,
     }),
   me: (token: string) => httpRequest(API_ENDPOINTS.AUTH_ME, { token, schema: UserInfoSchema }),
   changePassword: (token: string, payload: { current_password: string; new_password: string }) =>

@@ -7,6 +7,7 @@ export * from "./realtime.constants";
 export const APP_ROUTES = {
   HOME: "/",
   LOGIN: "/login",
+  FORBIDDEN: "/403",
   CHECKOUT: "/checkout",
   MY_PORTAL: "/my-portal",
   PUBLIC_CATALOG: "/catalog",

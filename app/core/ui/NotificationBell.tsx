@@ -3,6 +3,7 @@ import { ActionIcon, Badge, Button, Group, Popover, ScrollArea, Stack, Text } fr
 import { Bell, CheckCheck } from "lucide-react";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { NotificationEvent, NotificationSeverity } from "~/core/schemas";
+import { localizeNotification } from "./NotificationLocalizer";
 
 export interface NotificationBellProps {
   connected: boolean;
@@ -35,7 +36,7 @@ export function NotificationBell({
   onMarkAllRead,
   canMarkAllRead = true,
 }: NotificationBellProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [open, setOpen] = useState(false);
   const [marking, setMarking] = useState(false);
   const titleId = useId();
@@ -133,38 +134,41 @@ export function NotificationBell({
             </Text>
           ) : (
             <Stack gap={0}>
-              {notifications.map((item) => (
-                <div
-                  key={item.id}
-                  data-testid={`notification-item-${item.id}`}
-                  className="flex items-stretch gap-2.5 px-3 py-2.5"
-                  style={{
-                    ...BORDER_BOTTOM,
-                    backgroundColor: item.read ? undefined : "var(--mantine-color-teal-light)",
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 w-1 shrink-0 rounded-full ${SEVERITY_BAR[item.severity]}`}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <Text size="xs" fw={600}>
-                        {item.title}
+              {notifications.map((item) => {
+                const localized = localizeNotification(item, locale, t);
+                return (
+                  <div
+                    key={item.id}
+                    data-testid={`notification-item-${item.id}`}
+                    className="flex items-stretch gap-2.5 px-3 py-2.5"
+                    style={{
+                      ...BORDER_BOTTOM,
+                      backgroundColor: item.read ? undefined : "var(--mantine-color-teal-light)",
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 w-1 shrink-0 rounded-full ${SEVERITY_BAR[item.severity]}`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <Text size="xs" fw={600}>
+                          {localized.title}
+                        </Text>
+                        <Text size="10px" c="dimmed" ff="monospace" className="shrink-0">
+                          {localized.formattedTime}
+                        </Text>
+                      </div>
+                      <Text size="xs" c="dimmed" lh={1.45}>
+                        {localized.message}
                       </Text>
-                      <Text size="10px" c="dimmed" ff="monospace" className="shrink-0">
-                        {item.created_at.replace("T", " ").slice(0, 19)}
-                      </Text>
+                      <Badge size="xs" variant="light" color="gray" ff="monospace" w="fit-content">
+                        {localized.eventLabel}
+                      </Badge>
                     </div>
-                    <Text size="xs" c="dimmed" lh={1.45}>
-                      {item.message}
-                    </Text>
-                    <Badge size="xs" variant="light" color="gray" ff="monospace" w="fit-content">
-                      {item.event_type}
-                    </Badge>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </Stack>
           )}
         </ScrollArea.Autosize>

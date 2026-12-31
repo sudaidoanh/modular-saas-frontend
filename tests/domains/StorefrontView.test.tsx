@@ -209,7 +209,7 @@ describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
     expect(logo).toHaveAttribute("src", CURATED_LOGOS.LOGO_KURO);
     expect(screen.queryByRole("link", { name: /Switch Company/i })).not.toBeInTheDocument();
 
-    // End-user sidebar displays navigation, categories quick filter, and branches
+    // End-user sidebar displays navigation, categories quick filter, branches, and Portals & Workspace
     const sidebar = screen.getByTestId("storefront-sidebar");
     expect(sidebar).toHaveTextContent("Overview");
     expect(sidebar).toHaveTextContent("All Products");
@@ -218,6 +218,16 @@ describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
     expect(sidebar).toHaveTextContent("Apparel");
     expect(sidebar).toHaveTextContent("Saigon HQ");
     expect(sidebar).toHaveTextContent("Hanoi Studio");
+    expect(sidebar).toHaveTextContent("Portals & Workspace");
+    expect(sidebar).toHaveTextContent("Customer Portal");
+    expect(sidebar).toHaveTextContent("Modular Workspace");
+
+    // Top storefront <header> must NOT contain Customer Portal or Modular Workspace buttons
+    const header = screen.getByRole("banner");
+    expect(header).not.toHaveTextContent("Customer Portal");
+    expect(header).not.toHaveTextContent("Modular Workspace");
+    expect(header).not.toHaveTextContent("Cổng Khách hàng");
+    expect(header).not.toHaveTextContent("Không gian Quản trị");
 
     // Curated products slice (home_featured_limit = 4) + View All Products (24) link
     expect(screen.getByText("Kuro Item 1")).toBeInTheDocument();
@@ -393,6 +403,13 @@ describe("StorefrontView (Curated Tenant Homepage & TenantPublicShell)", () => {
     expect(sidebar).toHaveTextContent("Tổng quan");
     expect(sidebar).toHaveTextContent("Tất cả Sản phẩm");
     expect(sidebar).toHaveTextContent("Câu lạc bộ VIP");
+    expect(sidebar).toHaveTextContent("Cổng & Quản trị");
+    expect(sidebar).toHaveTextContent("Cổng Khách hàng");
+    expect(sidebar).toHaveTextContent("Không gian Quản trị");
     expect(sidebar).not.toHaveTextContent("About");
+
+    const header = screen.getByRole("banner");
+    expect(header).not.toHaveTextContent("Cổng Khách hàng");
+    expect(header).not.toHaveTextContent("Không gian Quản trị");
   });
 });
