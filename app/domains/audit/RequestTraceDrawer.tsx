@@ -10,6 +10,7 @@ import {
   Paper,
   Stack,
   Text,
+  ThemeIcon,
   Title,
 } from "@mantine/core";
 import { Activity, CreditCard, Cpu, ScrollText, Send } from "lucide-react";
@@ -32,12 +33,14 @@ function formatCentsAmount(cents: number, currency: string): string {
 
 function TraceSectionCard({
   testId,
+  color,
   icon,
   title,
   count,
   children,
 }: {
   testId: string;
+  color: string;
   icon: ReactNode;
   title: string;
   count: number;
@@ -46,7 +49,9 @@ function TraceSectionCard({
   return (
     <Paper withBorder radius="md" p="sm" data-testid={testId}>
       <Group gap="xs" mb="xs">
-        {icon}
+        <ThemeIcon variant="light" color={color} size="sm" radius="sm">
+          {icon}
+        </ThemeIcon>
         <Title order={4} size="xs">
           {title} ({count})
         </Title>
@@ -116,7 +121,9 @@ export function RequestTraceDrawer({ opened, requestId, onClose }: RequestTraceD
       transitionProps={{ duration: 0 }}
       title={
         <Group gap="xs" wrap="nowrap">
-          <Activity className="h-4 w-4 text-teal-600" aria-hidden="true" />
+          <ThemeIcon variant="light" color="teal" size="sm" radius="sm">
+            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+          </ThemeIcon>
           <Title order={3} size="h5">
             {t.traceTimelineTitle}
           </Title>
@@ -168,7 +175,8 @@ export function RequestTraceDrawer({ opened, requestId, onClose }: RequestTraceD
               <Stack gap="md">
                 <TraceSectionCard
                   testId="trace-section-audit"
-                  icon={<ScrollText className="h-4 w-4 text-teal-600" aria-hidden="true" />}
+                  color="teal"
+                  icon={<ScrollText className="h-3.5 w-3.5" aria-hidden="true" />}
                   title={t.traceSectionAudit}
                   count={trace.audit_logs.length}
                 >
@@ -197,7 +205,8 @@ export function RequestTraceDrawer({ opened, requestId, onClose }: RequestTraceD
 
                 <TraceSectionCard
                   testId="trace-section-outbox"
-                  icon={<Send className="h-4 w-4 text-blue-600" aria-hidden="true" />}
+                  color="blue"
+                  icon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
                   title={t.traceSectionOutbox}
                   count={trace.outbox_events.length}
                 >
@@ -231,7 +240,8 @@ export function RequestTraceDrawer({ opened, requestId, onClose }: RequestTraceD
 
                 <TraceSectionCard
                   testId="trace-section-jobs"
-                  icon={<Cpu className="h-4 w-4 text-violet-600" aria-hidden="true" />}
+                  color="violet"
+                  icon={<Cpu className="h-3.5 w-3.5" aria-hidden="true" />}
                   title={t.traceSectionJobs}
                   count={trace.async_jobs.length}
                 >
@@ -262,7 +272,8 @@ export function RequestTraceDrawer({ opened, requestId, onClose }: RequestTraceD
 
                 <TraceSectionCard
                   testId="trace-section-payments"
-                  icon={<CreditCard className="h-4 w-4 text-orange-600" aria-hidden="true" />}
+                  color="orange"
+                  icon={<CreditCard className="h-3.5 w-3.5" aria-hidden="true" />}
                   title={t.traceSectionPayments}
                   count={trace.payment_ledger.length}
                 >

@@ -10,11 +10,12 @@ import {
   localizeValidationError,
   type HttpErrorEventDetail,
 } from "./HttpErrorFormatter";
-import { RequestIdBadge } from "./RequestIdBadge";
+import { RequestIdBadgeView, type RequestIdBadgeLabels } from "./RequestIdBadge";
 
 function buildErrorToastMessage(
   text: string,
   requestId: string | undefined,
+  labels: RequestIdBadgeLabels,
   canTrace: boolean,
   onTrace: (id: string) => void
 ): ReactNode {
@@ -22,7 +23,12 @@ function buildErrorToastMessage(
   return (
     <Stack gap={4}>
       <Text size="xs">{text}</Text>
-      <RequestIdBadge requestId={requestId} showLabel onTrace={canTrace ? onTrace : undefined} />
+      <RequestIdBadgeView
+        requestId={requestId}
+        showLabel
+        labels={labels}
+        onTrace={canTrace ? onTrace : undefined}
+      />
     </Stack>
   );
 }
@@ -44,8 +50,14 @@ export function HttpErrorBridge() {
 
       const { locale: curLocale, t: curT, pathname, navigate: nav } = ctxRef.current;
       const { status, message, fieldErrors = [], suppressAuthRedirect, requestId } = detail;
-      const canTrace = pathname.startsWith(APP_ROUTES.ADMIN);
+      const canTrace = pathname === APP_ROUTES.ADMIN || pathname.startsWith(`${APP_ROUTES.ADMIN}/`);
       const handleTrace = (id: string) => nav(adminAuditTracePath(id));
+      const badgeLabels: RequestIdBadgeLabels = {
+        requestIdLabel: curT.requestIdLabel,
+        copyRequestId: curT.copyRequestId,
+        requestIdCopied: curT.requestIdCopied,
+        traceRequestId: curT.traceRequestId,
+      };
 
       if (status === 401) {
         if (suppressAuthRedirect || pathname === APP_ROUTES.LOGIN) return;
@@ -72,7 +84,7 @@ export function HttpErrorBridge() {
           color: "orange",
           autoClose: 6000,
           title: curT.http409Title,
-          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+          message: buildErrorToastMessage(text, requestId, badgeLabels, canTrace, handleTrace),
         });
         return;
       }
@@ -95,6 +107,7 @@ export function HttpErrorBridge() {
           message: buildErrorToastMessage(
             localizedSummary || curT.http422Message,
             requestId,
+            badgeLabels,
             canTrace,
             handleTrace
           ),
@@ -108,7 +121,7 @@ export function HttpErrorBridge() {
           color: "orange",
           autoClose: 6000,
           title: curT.http429Title,
-          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+          message: buildErrorToastMessage(text, requestId, badgeLabels, canTrace, handleTrace),
         });
         return;
       }
@@ -119,7 +132,7 @@ export function HttpErrorBridge() {
           color: "red",
           autoClose: 6000,
           title: curT.http400Title,
-          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+          message: buildErrorToastMessage(text, requestId, badgeLabels, canTrace, handleTrace),
         });
         return;
       }
@@ -130,7 +143,7 @@ export function HttpErrorBridge() {
           color: "red",
           autoClose: 8000,
           title: curT.http500Title,
-          message: buildErrorToastMessage(text, requestId, canTrace, handleTrace),
+          message: buildErrorToastMessage(text, requestId, badgeLabels, canTrace, handleTrace),
         });
       }
     };

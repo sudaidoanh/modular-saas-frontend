@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rawRender, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
-import { notifications } from "@mantine/notifications";
+import { MantineProvider } from "@mantine/core";
+import { Notifications, notifications } from "@mantine/notifications";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMantine as render } from "../testUtils";
 import { auditApi, jobsApi, maintenanceApi } from "~/core/api/domainApis";
@@ -233,6 +234,7 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
   });
 
   afterEach(() => {
+    notifications.clean();
     vi.restoreAllMocks();
   });
 
@@ -348,6 +350,86 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
       "data-request-id",
       "req-403-deny-5678"
     );
+  });
+
+  it("renders real Mantine <Notifications /> OUTSIDE <LocaleProvider> (matching root.tsx) on 500 and 400 without throwing, and restricts Trace button to /admin paths", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        mockJsonResponse(
+          { detail: "Internal server error", request_id: "req-real-500-root" },
+          500,
+          { [REQUEST_ID_HEADER]: "req-real-500-root" }
+        )
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse({ detail: "Bad input", request_id: "req-real-400-root" }, 400, {
+          [REQUEST_ID_HEADER]: "req-real-400-root",
+        })
+      );
+
+    // Exact app/root.tsx hierarchy: <Notifications /> is a sibling ABOVE <LocaleProvider>!
+    const adminTree = rawRender(
+      <MantineProvider env="test" withCssVariables={false} withGlobalClasses={false}>
+        <Notifications transitionDuration={0} />
+        <LocaleProvider initialLocale="vi">
+          <MemoryRouter initialEntries={["/admin/orders"]}>
+            <HttpErrorBridge />
+            <Routes>
+              <Route path="*" element={<LocationProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </LocaleProvider>
+      </MantineProvider>
+    );
+
+    await act(async () => {
+      await expect(httpRequest("/api/admin/orders", { token: "trace-jwt" })).rejects.toMatchObject({
+        status: 500,
+        requestId: "req-real-500-root",
+      });
+    });
+
+    const badge500 = await screen.findByTestId("request-id-badge");
+    expect(badge500).toHaveAttribute("data-request-id", "req-real-500-root");
+    expect(screen.getByText(viDict.http500Title)).toBeInTheDocument();
+    expect(screen.getByText(`${viDict.requestIdLabel}:`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("request-id-trace-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("loc-probe")).toHaveTextContent(
+        "/admin/audit?request_id=req-real-500-root"
+      );
+    });
+    notifications.clean();
+    adminTree.unmount();
+
+    // Non-admin route `/administrator` must NOT match `/admin` prefix for Trace button
+    const nonAdminTree = rawRender(
+      <MantineProvider env="test" withCssVariables={false} withGlobalClasses={false}>
+        <Notifications transitionDuration={0} />
+        <LocaleProvider initialLocale="en">
+          <MemoryRouter initialEntries={["/administrator"]}>
+            <HttpErrorBridge />
+            <Routes>
+              <Route path="*" element={<LocationProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </LocaleProvider>
+      </MantineProvider>
+    );
+
+    await act(async () => {
+      await expect(httpRequest("/api/public/test", { token: "trace-jwt" })).rejects.toMatchObject({
+        status: 400,
+        requestId: "req-real-400-root",
+      });
+    });
+
+    const badge400 = await screen.findByTestId("request-id-badge");
+    expect(badge400).toHaveAttribute("data-request-id", "req-real-400-root");
+    expect(screen.queryByTestId("request-id-trace-btn")).not.toBeInTheDocument();
+    notifications.clean();
+    nonAdminTree.unmount();
   });
 
   it("RequestTraceDrawer renders all 4 correlated sections in EN & VI and handles empty trace cleanly", async () => {
@@ -541,6 +623,22 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
       "req-job-7788"
     );
     expect(jobsSpy).toHaveBeenCalledWith("trace-jwt", { page: 1, pageSize: 20 });
+
+    fireEvent.change(screen.getByTestId("jobs-request-id-filter"), {
+      target: { value: "req-filter-99" },
+    });
+    await waitFor(() => {
+      expect(jobsSpy).toHaveBeenLastCalledWith("trace-jwt", {
+        page: 1,
+        pageSize: 20,
+        requestId: "req-filter-99",
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: en.clearRequestIdFilter }));
+    await waitFor(() => {
+      expect(jobsSpy).toHaveBeenLastCalledWith("trace-jwt", { page: 1, pageSize: 20 });
+    });
 
     fireEvent.click(screen.getByTestId("request-id-trace-btn"));
     await waitFor(() => {
