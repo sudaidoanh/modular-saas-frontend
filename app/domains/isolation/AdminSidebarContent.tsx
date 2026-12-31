@@ -17,6 +17,7 @@ import {
   Cloud,
   Database,
   FileSpreadsheet,
+  Kanban,
   LayoutDashboard,
   Layers,
   type LucideIcon,
@@ -67,13 +68,14 @@ const SIDEBAR_META: Record<string, ItemMeta> = {
   jobs: [FileSpreadsheet, "sidebarJobs", MODULE_KEYS.ASYNC_JOBS],
   isolation: [ShieldCheck, "sidebarIsolation"],
   audit: [ScrollText, "sidebarAudit"],
+  kanban: [Kanban, "sidebarKanban"],
   messages: [MessageSquare, "sidebarMessages"],
   maintenance: [Wrench, "sidebarMaintenance"],
 };
 
 const SIDEBAR_GROUPS: readonly [string, keyof TranslationDictionary, readonly string[]][] = [
   ["core", "sidebarGroupCore", ["dashboard", "branches", "team", "builder"]],
-  ["collaboration", "sidebarGroupCollaboration", ["messages"]],
+  ["collaboration", "sidebarGroupCollaboration", ["kanban", "messages"]],
   ["billing", "sidebarGroupBilling", ["billing"]],
   ["commerce", "sidebarGroupCommerce", ["catalog", "inventory", "orders"]],
   ["accounting", "sidebarGroupAccounting", ["accounting"]],

@@ -1,20 +1,18 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Badge,
   Button,
-  Divider,
   Group,
   NativeSelect,
   Paper,
-  ScrollArea,
+  SegmentedControl,
   Stack,
   Text,
-  TextInput,
   Textarea,
+  TextInput,
   Title,
 } from "@mantine/core";
-import { LifeBuoy, PlusCircle, Send } from "lucide-react";
+import { LifeBuoy, PlusCircle } from "lucide-react";
 import {
   SUPPORT_TICKET_MODULES,
   TICKET_CATEGORIES,
@@ -24,7 +22,9 @@ import {
 } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { SupportTicket, SupportTicketDetail } from "~/core/schemas";
-import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
+import { StatusBadge } from "~/core/ui/StatusBadge";
+import { TenantSupportKanbanBoard } from "./TenantSupportKanbanBoard";
+import { TenantSupportTicketThread } from "./TenantSupportTicketThread";
 
 interface TenantSupportTicketsPanelProps {
   tickets: SupportTicket[];
@@ -57,9 +57,9 @@ const INIT_FORM = {
 
 export function TenantSupportTicketsPanel(props: TenantSupportTicketsPanelProps) {
   const { tickets, selectedDetail, busy, onCreateTicket, onSelectTicket, onReplyTicket } = props;
-  const { locale, t } = useLocale();
+  const { t } = useLocale();
   const [form, setForm] = useState(INIT_FORM);
-  const [replyBody, setReplyBody] = useState("");
+  const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const active = selectedDetail?.ticket ?? null;
   const setField = (k: keyof typeof INIT_FORM, v: string) => setForm((p) => ({ ...p, [k]: v }));
   const catData = TICKET_CATEGORIES.map((c) => ({
@@ -105,12 +105,13 @@ export function TenantSupportTicketsPanel(props: TenantSupportTicketsPanelProps)
     setForm((prev) => ({ ...prev, subject: "", description: "" }));
   }
 
-  async function handleReply(e: React.FormEvent) {
-    e.preventDefault();
-    if (!active || !replyBody.trim()) return;
-    await onReplyTicket(active.id, replyBody.trim());
-    setReplyBody("");
-  }
+  const threadPanel = (
+    <TenantSupportTicketThread
+      selectedDetail={selectedDetail}
+      busy={busy}
+      onReplyTicket={onReplyTicket}
+    />
+  );
 
   return (
     <Stack gap="md" data-testid="tenant-support-tickets-panel">
@@ -170,148 +171,77 @@ export function TenantSupportTicketsPanel(props: TenantSupportTicketsPanelProps)
         </Stack>
       </Paper>
 
-      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <Paper withBorder radius="md" p="md">
-          <Text size="xs" fw={700} tt="uppercase" c="dimmed" mb="sm">
-            {t.supportTicketsListHeading} ({tickets.length})
-          </Text>
-          {tickets.length === 0 ? (
-            <Text size="xs" c="dimmed" ta="center" py="lg">
-              {t.supportNoTickets}
-            </Text>
-          ) : (
-            <Stack gap="xs">
-              {tickets.map((ticket) => (
-                <Paper
-                  key={ticket.id}
-                  component="button"
-                  type="button"
-                  withBorder
-                  radius="md"
-                  p="sm"
-                  className="w-full cursor-pointer text-left"
-                  onClick={() => onSelectTicket(ticket.id)}
-                  data-testid={`tenant-ticket-item-${ticket.id}`}
-                  style={active?.id === ticket.id ? TEAL_BG : undefined}
-                >
-                  <Group justify="space-between" gap="xs">
-                    <Text ff="monospace" size="11px" fw={700} c="dimmed">
-                      {ticket.ticket_number}
-                    </Text>
-                    {priorityBadge(ticket.priority)}
-                  </Group>
-                  <Text size="xs" fw={600} lineClamp={2} mt={4}>
-                    {ticket.subject}
-                  </Text>
-                  <Group justify="space-between" gap="xs" mt="xs">
-                    <StatusBadge value={ticket.status} size="xs" />
-                    <Text size="11px" c="dimmed">
-                      {ticket.assignee_name || t.supportUnassigned}
-                    </Text>
-                  </Group>
-                </Paper>
-              ))}
-            </Stack>
-          )}
-        </Paper>
+      <Group justify="space-between" align="center" gap="xs" wrap="wrap">
+        <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+          {t.supportTicketsListHeading} ({tickets.length})
+          {viewMode === "board" ? ` · ${t.supportOpenThreadHint}` : ""}
+        </Text>
+        <SegmentedControl
+          size="xs"
+          value={viewMode}
+          onChange={(val) => setViewMode(val as "list" | "board")}
+          data-testid="tenant-support-view-switch"
+          data={[
+            { value: "list", label: t.kanbanViewList },
+            { value: "board", label: t.kanbanViewBoard },
+          ]}
+        />
+      </Group>
 
-        <Paper withBorder radius="md" className="flex min-h-[380px] flex-col overflow-hidden">
-          {!selectedDetail || !active ? (
-            <Text size="xs" c="dimmed" ta="center" m="auto" p="xl">
-              {t.supportSelectTicketPrompt}
-            </Text>
-          ) : (
-            <>
-              <Stack gap={6} p="md">
-                <Group justify="space-between" gap="xs" wrap="wrap">
-                  <Text ff="monospace" size="xs" fw={700} c="teal">
-                    {active.ticket_number}
-                  </Text>
-                  <Group gap="xs">
-                    {priorityBadge(active.priority)}
-                    <StatusBadge value={active.status} size="xs" />
-                  </Group>
-                </Group>
-                <Title order={3} size="h6">
-                  {active.subject}
-                </Title>
-                {active.description && (
-                  <Text size="xs" c="dimmed">
-                    {active.description}
-                  </Text>
-                )}
-                {active.resolution_summary && (
-                  <Alert color="teal" variant="light" radius="md" p="xs">
-                    <Text size="xs">
-                      <strong>{t.supportResolutionLabel}:</strong> {active.resolution_summary}
-                    </Text>
-                  </Alert>
-                )}
-              </Stack>
-              <Divider />
-              <ScrollArea style={{ flex: 1 }} p="md" data-testid="tenant-ticket-thread">
-                <Stack gap="sm">
-                  {selectedDetail.messages.map((m) => (
-                    <Paper
-                      key={m.id}
-                      withBorder
-                      radius="md"
-                      p="sm"
-                      data-testid={`ticket-thread-msg-${m.id}`}
-                      style={m.sender_realm === "platform" ? TEAL_BG : undefined}
-                    >
-                      <Group justify="space-between" gap="xs" wrap="wrap" mb={4}>
-                        <Text size="11px" fw={600}>
-                          {m.sender_name}{" "}
-                          <Text span ff="monospace" size="10px" c="dimmed">
-                            ({m.sender_email}) · {formatLocalizedDateTime(m.created_at, locale)}
-                          </Text>
-                        </Text>
-                        <Badge
-                          variant={m.sender_realm === "platform" ? "filled" : "light"}
-                          color={m.sender_realm === "platform" ? "teal" : "gray"}
-                          size="xs"
-                          radius="sm"
-                        >
-                          {m.sender_realm === "platform"
-                            ? t.supportRealmPlatformBadge
-                            : t.supportRealmTenantBadge}
-                        </Badge>
-                      </Group>
-                      <Text size="xs" className="whitespace-pre-wrap leading-relaxed">
-                        {m.body}
-                      </Text>
-                    </Paper>
-                  ))}
-                </Stack>
-              </ScrollArea>
-              <Divider />
-              <form onSubmit={handleReply}>
-                <Group gap="xs" wrap="nowrap" p="sm">
-                  <TextInput
-                    style={{ flex: 1 }}
-                    size="xs"
-                    value={replyBody}
-                    onChange={(e) => setReplyBody(e.currentTarget.value)}
-                    placeholder={t.supportReplyPlaceholder}
-                    data-testid="tenant-ticket-reply-input"
-                  />
-                  <Button
-                    type="submit"
-                    size="xs"
-                    color="teal"
-                    disabled={busy || !replyBody.trim()}
-                    data-testid="tenant-ticket-reply-send"
-                    leftSection={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+      {viewMode === "board" ? (
+        <Stack gap="md">
+          <TenantSupportKanbanBoard
+            tickets={tickets}
+            activeTicketId={active?.id ?? null}
+            onSelectTicket={onSelectTicket}
+          />
+          {threadPanel}
+        </Stack>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Paper withBorder radius="md" p="md">
+            {tickets.length === 0 ? (
+              <Text size="xs" c="dimmed" ta="center" py="lg">
+                {t.supportNoTickets}
+              </Text>
+            ) : (
+              <Stack gap="xs">
+                {tickets.map((ticket) => (
+                  <Paper
+                    key={ticket.id}
+                    component="button"
+                    type="button"
+                    withBorder
+                    radius="md"
+                    p="sm"
+                    className="w-full cursor-pointer text-left"
+                    onClick={() => onSelectTicket(ticket.id)}
+                    data-testid={`tenant-ticket-item-${ticket.id}`}
+                    style={active?.id === ticket.id ? TEAL_BG : undefined}
                   >
-                    {t.supportReplyBtn}
-                  </Button>
-                </Group>
-              </form>
-            </>
-          )}
-        </Paper>
-      </div>
+                    <Group justify="space-between" gap="xs">
+                      <Text ff="monospace" size="11px" fw={700} c="dimmed">
+                        {ticket.ticket_number}
+                      </Text>
+                      {priorityBadge(ticket.priority)}
+                    </Group>
+                    <Text size="xs" fw={600} lineClamp={2} mt={4}>
+                      {ticket.subject}
+                    </Text>
+                    <Group justify="space-between" gap="xs" mt="xs">
+                      <StatusBadge value={ticket.status} size="xs" />
+                      <Text size="11px" c="dimmed">
+                        {ticket.assignee_name || t.supportUnassigned}
+                      </Text>
+                    </Group>
+                  </Paper>
+                ))}
+              </Stack>
+            )}
+          </Paper>
+          {threadPanel}
+        </div>
+      )}
     </Stack>
   );
 }

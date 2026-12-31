@@ -134,3 +134,39 @@ export const RESERVED_PAGE_SLUGS = new Set([
 ]);
 
 export const LOCALE_COOKIE_NAME = "modular_saas_locale" as const;
+
+export const KANBAN_TASK_STATUSES = [
+  "backlog",
+  "todo",
+  "in_progress",
+  "in_review",
+  "done",
+  "blocked",
+] as const;
+
+export const KANBAN_TASK_STATUS_LABEL_KEY = {
+  backlog: "kanbanStatusBacklog",
+  todo: "kanbanStatusTodo",
+  in_progress: "kanbanStatusInProgress",
+  in_review: "kanbanStatusInReview",
+  done: "kanbanStatusDone",
+  blocked: "kanbanStatusBlocked",
+} as const;
+
+export const KANBAN_STATUS_DOT_COLOR: Record<string, string> = {
+  backlog: "#78716c",
+  todo: "#64748b",
+  in_progress: "#2563eb",
+  in_review: "#d97706",
+  done: "#0d9488",
+  blocked: "#dc2626",
+};
+
+export const SUPPORT_STATUS_DOT_COLOR: Record<string, string> = {
+  new: "#2563eb",
+  triaging: "#d97706",
+  investigating: "#ea580c",
+  waiting_tenant: "#ca8a04",
+  resolved: "#0d9488",
+  closed: "#64748b",
+};

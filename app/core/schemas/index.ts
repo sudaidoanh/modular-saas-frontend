@@ -8,6 +8,7 @@ export * from "./customPage.schema";
 export * from "./customerPortal.schema";
 export * from "./hrm.schema";
 export * from "./inventory.schema";
+export * from "./kanban.schema";
 export * from "./maintenance.schema";
 export * from "./messaging.schema";
 export * from "./organization.schema";
