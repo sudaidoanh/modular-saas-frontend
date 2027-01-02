@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.10.0...modular-saas-frontend-v0.10.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **docs:** fix Mermaid mindmap/flowchart syntax, remove angle-bracket tags & fix cross-repo GitHub URLs ([#32](https://github.com/sudaidoanh/modular-saas-frontend/issues/32)) ([1468158](https://github.com/sudaidoanh/modular-saas-frontend/commit/14681580138ad65263aa7f980ac438dbab692f92))
+
 ## [0.10.0](https://github.com/sudaidoanh/modular-saas-frontend/compare/modular-saas-frontend-v0.9.0...modular-saas-frontend-v0.10.0) (2026-12-31)
 
 
