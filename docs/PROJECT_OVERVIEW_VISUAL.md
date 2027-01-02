@@ -16,7 +16,7 @@ mindmap
       Platform Console (platform.localhost:5173)
         Companies, MRR & 1% billing close
         Migrations & Support Kanban
-      Company Storefront (<slug>.localhost:5173)
+      Company Storefront — slug.localhost:5173
         Dynamic SSR SEO, sitemap & JSON-LD
         Custom pages, Catalog, Paid Lookup & Blog
       Customer & Admin Portals
@@ -38,7 +38,7 @@ mindmap
     Code Architecture
       React Router v7 App Router (SSR)
       DDD Vertical Domains (app/domains/*)
-      Single fetch() Chokepoint (httpClient.ts)
+      Single fetch Chokepoint via httpClient.ts
       Zod Runtime Contracts (app/core/schemas/*)
       Automated TypeScript AST Gate (npm run arch:check)
 ```
@@ -51,8 +51,8 @@ mindmap
 flowchart TB
     subgraph Users["1. Users & Browsers"]
         direction LR
-        U1["End Customers\n(<slug>.localhost:5173)"]
-        U2["Company Teams\n(<slug>.localhost:5173/admin)"]
+        U1["End Customers\n({slug}.localhost:5173)"]
+        U2["Company Teams\n({slug}.localhost:5173/admin)"]
         U3["Platform Operators\n(platform.localhost:5173)"]
     end
 
@@ -63,7 +63,7 @@ flowchart TB
 
     subgraph FE["3. React Router v7 SSR + Mantine UI (modular-saas-frontend)"]
         direction LR
-        SSR["Thin SSR Routes (app/routes/*)\nServer loaders · Dynamic <meta> & JSON-LD\n/sitemap.xml · /robots.txt"]
+        SSR["Thin SSR Routes (app/routes/*)\nServer loaders · Dynamic SEO meta & JSON-LD\n/sitemap.xml · /robots.txt"]
         DOM["Vertical UI Domains (app/domains/*)\nStorefront · Admin · Billing · Commerce\nInventory · Accounting · HRM · Kanban · Audit"]
         CORE["Clustered Core (app/core/*)\nhttpClient.ts (only fetch) · Zod Schemas\nAuthContext · LocaleProvider (VI/EN) · SEO"]
         UX["Global UX Shell (app/root.tsx)\nMantineProvider · Notifications\nHttpErrorBridge · WebSocket Alerts"]
@@ -90,9 +90,9 @@ flowchart TD
 
     DETECT -->|"localhost:5173"| HUB["Platform Hub\nPublic plans · Companies list · Demo login"]
     DETECT -->|"platform.localhost:5173"| PLAT["Platform Operator Console\nCompanies · MRR · 1% Billing · Migrations · Support Kanban"]
-    DETECT -->|"<slug>.localhost:5173"| PATH{"Route Path"}
+    DETECT -->|"{slug}.localhost:5173"| PATH{"Route Path"}
 
-    PATH -->|"/" · "/products/:sku" · "/blog/:slug" · "/pages/:slug"| STORE["Public Storefront (SSR SEO)\nDynamic meta, logo, sidebar, catalog, lookup, blog"]
+    PATH -->|"/ · /products/:sku · /blog/:slug · /pages/:slug"| STORE["Public Storefront (SSR SEO)\nDynamic meta, logo, sidebar, catalog, lookup, blog"]
     PATH -->|"/my-portal"| CUST["Customer OTP Portal\nPasswordless Email OTP · Orders · Unlocked Lookups"]
     PATH -->|"/admin/*"| ADMIN["Company Admin Workspace\nSidebar grouped by subscribed modules\nBranches · Commerce · Inventory · Accounting\nHRM · Kanban · Chat · Audit · JIT Maintenance"]
 ```
@@ -110,7 +110,7 @@ flowchart LR
     end
 
     subgraph Domains["2. Feature Domains"]
-        DM["app/domains/<feature>/\n*View.tsx (<= 420L)\nSubcomponents (<= 320L)\nHooks & Validators (<= 200L)"]
+        DM["app/domains/{feature}/\n*View.tsx (<= 420L)\nSubcomponents (<= 320L)\nHooks & Validators (<= 200L)"]
     end
 
     subgraph Core["3. Clustered Core Layer (Zero React in API/Schemas)"]
@@ -149,8 +149,8 @@ flowchart LR
 
 ## 6. Quick Reference Map — Where to Look Next
 
-| I want to learn about...                                    | Go to                                                                                                                |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Local setup, CI gates, Playwright E2E & Kubernetes deploy   | [`README.md`](../README.md)                                                                                          |
-| TypeScript AST file-role & layer-boundary enforcement rules | [`scripts/check-architecture.mjs`](../scripts/check-architecture.mjs)                                                |
-| Backend visual architecture, 3-layer RLS & 100% Clean Arch  | [`modular-saas-backend/docs/PROJECT_OVERVIEW_VISUAL.md`](../../modular-saas-backend/docs/PROJECT_OVERVIEW_VISUAL.md) |
+| I want to learn about...                                    | Go to                                                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Local setup, CI gates, Playwright E2E & Kubernetes deploy   | [`README.md`](../README.md)                                                                                                                            |
+| TypeScript AST file-role & layer-boundary enforcement rules | [`scripts/check-architecture.mjs`](../scripts/check-architecture.mjs)                                                                                  |
+| Backend visual architecture, 3-layer RLS & 100% Clean Arch  | [`modular-saas-backend/docs/PROJECT_OVERVIEW_VISUAL.md`](https://github.com/sudaidoanh/modular-saas-backend/blob/main/docs/PROJECT_OVERVIEW_VISUAL.md) |
