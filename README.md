@@ -5,7 +5,7 @@
 [![Mantine v8](https://img.shields.io/badge/Mantine_v8-Light%2FDark_%C2%B7_VI%2FEN-339AF0?style=flat-square&logo=mantine&logoColor=white)](https://mantine.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict_AST_Gate-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-Multi-subdomain **React Router v7 SSR + Mantine UI** frontend organized with **Vertical DDD** and enforced by a **TypeScript Compiler AST CI Gate** — pairing with [`modular-saas-backend`](../modular-saas-backend).
+Multi-subdomain **React Router v7 SSR + Mantine UI** frontend organized with **Vertical DDD** and enforced by a **TypeScript Compiler AST CI Gate** — pairing with [`modular-saas-backend`](https://github.com/sudaidoanh/modular-saas-backend).
 
 > **4 Subdomain Portals** · **240 Files / 0 AST Violations** · **296 Passing Vitest Tests** · **Bilingual VI/EN & Light/Dark** · **Dynamic Per-Tenant SSR SEO**
 
@@ -92,4 +92,4 @@ Full architecture rules & runbooks live in [`docs/ARCHITECTURE_AND_OPS.md`](./do
 
 - [**Visual Project Guide (Mind Map & Block Diagrams)**](./docs/PROJECT_OVERVIEW_VISUAL.md) — 60-second human-friendly tour of portals, DDD layers, and error/trace UX.
 - [**Frontend Architecture, AST Gate & Ops Guide**](./docs/ARCHITECTURE_AND_OPS.md) — Full DDD folder tree, 13-role `FE_ARCH` rules, Playwright E2E, and K8s HPA manifests.
-- [**Backend Repository (`modular-saas-backend`)**](../modular-saas-backend/README.md) — FastAPI Strict Clean Architecture & 27-table `FORCE RLS` backend.
+- [**Backend Repository (`modular-saas-backend`)**](https://github.com/sudaidoanh/modular-saas-backend) — FastAPI Strict Clean Architecture & 27-table `FORCE RLS` backend.
