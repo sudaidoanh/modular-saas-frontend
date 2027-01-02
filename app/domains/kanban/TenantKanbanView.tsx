@@ -19,7 +19,7 @@ import { useAuth } from "~/core/auth/AuthContext";
 import {
   KANBAN_TASK_STATUS_LABEL_KEY,
   KANBAN_TASK_STATUSES,
-  PHASE4C_ROLES,
+  COLLAB_ROLES,
   TICKET_PRIORITIES,
   TICKET_PRIORITY_LABEL_KEY,
 } from "~/core/constants";
@@ -41,7 +41,7 @@ export function TenantKanbanView() {
   const { token } = useAuth();
   const { t } = useLocale();
   const isReadOnly = Boolean(
-    dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
+    dashboard.actor.is_temp_maintenance || dashboard.actor.role === COLLAB_ROLES.MAINTENANCE_TECH
   );
 
   const [board, setBoard] = useState<TenantKanbanBoardData | null>(null);

@@ -129,7 +129,7 @@ const SAMPLE_QUEUE_METRICS: OutboxQueueMetrics = {
   },
 };
 
-describe("Phase 4B: Real-Time WebSocket Notifications & Dynamic Outbox Queue Telemetry", () => {
+describe("Real-Time WebSocket Notifications & Dynamic Outbox Queue Telemetry", () => {
   const originalWebSocket = globalThis.WebSocket;
 
   beforeEach(() => {

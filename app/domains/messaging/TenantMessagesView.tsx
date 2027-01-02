@@ -4,7 +4,7 @@ import { Alert, Button, Group, Stack, Tabs, Text, ThemeIcon, Title } from "@mant
 import { LifeBuoy, MessageSquare, RefreshCw } from "lucide-react";
 import { tenantMessagingApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PHASE4C_ROLES, PHASE4C_ROOMS } from "~/core/constants";
+import { COLLAB_ROLES, COLLAB_ROOMS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, ChatMessage, SupportTicket, SupportTicketDetail } from "~/core/schemas";
 import type { AdminOutletContext } from "~/domains/isolation/AdminShellView";
@@ -17,7 +17,7 @@ export function TenantMessagesView() {
   const { t } = useLocale();
 
   const isTempTech = Boolean(
-    dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
+    dashboard.actor.is_temp_maintenance || dashboard.actor.role === COLLAB_ROLES.MAINTENANCE_TECH
   );
 
   const [activeTab, setActiveTab] = useState<"chat" | "support">("chat");
@@ -42,7 +42,7 @@ export function TenantMessagesView() {
         tenantMessagingApi.listContacts(token),
         selectedPeerId
           ? tenantMessagingApi.listMessages(token, { peer_user_id: selectedPeerId })
-          : tenantMessagingApi.listMessages(token, { room_key: PHASE4C_ROOMS.TENANT_GENERAL }),
+          : tenantMessagingApi.listMessages(token, { room_key: COLLAB_ROOMS.TENANT_GENERAL }),
       ]);
       setContacts(contactList);
       setMessages(msgList);
@@ -96,7 +96,7 @@ export function TenantMessagesView() {
         token,
         selectedPeerId
           ? { body, recipient_user_id: selectedPeerId }
-          : { body, room_key: PHASE4C_ROOMS.TENANT_GENERAL }
+          : { body, room_key: COLLAB_ROOMS.TENANT_GENERAL }
       );
       await loadChat();
     } catch (err: unknown) {

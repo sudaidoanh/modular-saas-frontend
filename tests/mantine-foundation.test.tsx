@@ -42,7 +42,7 @@ const SAMPLE_NOTIFICATION: NotificationEvent = {
   created_at: "2026-12-30T10:00:00Z",
 };
 
-describe("Wave M1: Mantine v8 Foundation, Primitives & Auth Form", () => {
+describe("Mantine v8 Foundation, Primitives & Auth Form", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();

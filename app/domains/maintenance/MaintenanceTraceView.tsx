@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Group, Stack, Text, ThemeIcon, Title } from "@man
 import { RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import { maintenanceApi } from "~/core/api/domainApis";
 import { useAuth } from "~/core/auth/AuthContext";
-import { PHASE4C_DEFAULTS, PHASE4C_PERMISSIONS, PHASE4C_ROLES } from "~/core/constants";
+import { COLLAB_DEFAULTS, COLLAB_PERMISSIONS, COLLAB_ROLES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type {
   MaintenanceAccessRequest,
@@ -24,10 +24,10 @@ export function MaintenanceTraceView() {
   const { locale, t } = useLocale();
 
   const perms = new Set(dashboard.actor.permissions);
-  const canManage = perms.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE);
-  const canTrace = perms.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE);
+  const canManage = perms.has(COLLAB_PERMISSIONS.MAINTENANCE_MANAGE);
+  const canTrace = perms.has(COLLAB_PERMISSIONS.MAINTENANCE_TRACE);
   const isTempTech = Boolean(
-    dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
+    dashboard.actor.is_temp_maintenance || dashboard.actor.role === COLLAB_ROLES.MAINTENANCE_TECH
   );
 
   const [technicians, setTechnicians] = useState<MaintenanceTechnician[]>([]);
@@ -80,7 +80,7 @@ export function MaintenanceTraceView() {
           maintenanceApi.traceLogs(
             token,
             moduleCode,
-            PHASE4C_DEFAULTS.TRACE_LIMIT,
+            COLLAB_DEFAULTS.TRACE_LIMIT,
             reqId || undefined
           ),
         ]);
@@ -106,7 +106,7 @@ export function MaintenanceTraceView() {
         const logsRes = await maintenanceApi.traceLogs(
           token,
           activeModule,
-          PHASE4C_DEFAULTS.TRACE_LIMIT,
+          COLLAB_DEFAULTS.TRACE_LIMIT,
           reqId || undefined
         );
         setTraceLogs(logsRes);

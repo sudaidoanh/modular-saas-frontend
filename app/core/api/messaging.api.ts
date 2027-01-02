@@ -1,4 +1,4 @@
-import { PHASE4C_ENDPOINTS } from "../constants";
+import { COLLAB_ENDPOINTS } from "../constants";
 import {
   ChatContactListSchema,
   ChatMessageListSchema,
@@ -25,19 +25,19 @@ type ChatSendPayload = {
 
 export const tenantMessagingApi = {
   listContacts: (token: string) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_MESSAGES_CONTACTS, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_MESSAGES_CONTACTS, {
       token,
       schema: ChatContactListSchema,
     }),
 
   listMessages: (token: string, params?: ChatListParams) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.ADMIN_MESSAGES}${buildQueryString(params ?? {})}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.ADMIN_MESSAGES}${buildQueryString(params ?? {})}`, {
       token,
       schema: ChatMessageListSchema,
     }),
 
   sendMessage: (token: string, payload: ChatSendPayload) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_MESSAGES, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_MESSAGES, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
@@ -48,7 +48,7 @@ export const tenantMessagingApi = {
     token: string,
     params?: { status?: string; priority?: string; page?: number; page_size?: number }
   ) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.ADMIN_SUPPORT_TICKETS}${buildQueryString(params ?? {})}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.ADMIN_SUPPORT_TICKETS}${buildQueryString(params ?? {})}`, {
       token,
       schema: SupportTicketListSchema,
     }),
@@ -63,7 +63,7 @@ export const tenantMessagingApi = {
       module_code: string;
     }
   ) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_SUPPORT_TICKETS, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_SUPPORT_TICKETS, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
@@ -71,33 +71,33 @@ export const tenantMessagingApi = {
     }),
 
   getTicketDetail: (token: string, ticketId: string) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.ADMIN_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.ADMIN_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
       token,
       schema: SupportTicketDetailSchema,
     }),
 
   replyTicket: (token: string, ticketId: string, body: string) =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}/messages`,
+      `${COLLAB_ENDPOINTS.ADMIN_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}/messages`,
       { method: "POST", token, body: JSON.stringify({ body }), schema: SupportTicketMessageSchema }
     ),
 };
 
 export const platformSupportApi = {
   listContacts: (token: string) =>
-    httpRequest(PHASE4C_ENDPOINTS.PLATFORM_MESSAGES_CONTACTS, {
+    httpRequest(COLLAB_ENDPOINTS.PLATFORM_MESSAGES_CONTACTS, {
       token,
       schema: ChatContactListSchema,
     }),
 
   listMessages: (token: string, params?: ChatListParams) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_MESSAGES}${buildQueryString(params ?? {})}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.PLATFORM_MESSAGES}${buildQueryString(params ?? {})}`, {
       token,
       schema: ChatMessageListSchema,
     }),
 
   sendMessage: (token: string, payload: ChatSendPayload) =>
-    httpRequest(PHASE4C_ENDPOINTS.PLATFORM_MESSAGES, {
+    httpRequest(COLLAB_ENDPOINTS.PLATFORM_MESSAGES, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
@@ -108,7 +108,7 @@ export const platformSupportApi = {
     token: string,
     params?: { priority?: string; company_slug?: string; assignee_user_id?: string; q?: string }
   ) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_KANBAN}${buildQueryString(params ?? {})}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.PLATFORM_SUPPORT_KANBAN}${buildQueryString(params ?? {})}`, {
       token,
       schema: PlatformKanbanResponseSchema,
     }),
@@ -117,13 +117,13 @@ export const platformSupportApi = {
     token: string,
     params?: { status?: string; priority?: string; company_slug?: string; q?: string }
   ) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}${buildQueryString(params ?? {})}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}${buildQueryString(params ?? {})}`, {
       token,
       schema: SupportTicketListSchema,
     }),
 
   getTicketDetail: (token: string, ticketId: string) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
       token,
       schema: SupportTicketDetailSchema,
     }),
@@ -139,7 +139,7 @@ export const platformSupportApi = {
       version_lock: number;
     }
   ) =>
-    httpRequest(`${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
+    httpRequest(`${COLLAB_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}`, {
       method: "PATCH",
       token,
       body: JSON.stringify(payload),
@@ -148,7 +148,7 @@ export const platformSupportApi = {
 
   replyTicket: (token: string, ticketId: string, body: string) =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}/messages`,
+      `${COLLAB_ENDPOINTS.PLATFORM_SUPPORT_TICKETS}/${encodeURIComponent(ticketId)}/messages`,
       { method: "POST", token, body: JSON.stringify({ body }), schema: SupportTicketMessageSchema }
     ),
 };

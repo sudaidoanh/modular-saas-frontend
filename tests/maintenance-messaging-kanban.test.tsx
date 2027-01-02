@@ -7,10 +7,10 @@ import {
   APP_ROUTES,
   MODULE_KEYS,
   PERMISSIONS,
-  PHASE4C_PERMISSIONS,
-  PHASE4C_ROLES,
-  PHASE4C_ROOMS,
-  PHASE4C_ROUTES,
+  COLLAB_PERMISSIONS,
+  COLLAB_ROLES,
+  COLLAB_ROOMS,
+  COLLAB_ROUTES,
   TICKET_STATUSES,
 } from "~/core/constants";
 import { LocaleProvider } from "~/core/i18n/LocaleContext";
@@ -210,8 +210,8 @@ function buildDashboard(overrides?: Partial<DashboardResponse["actor"]>): Dashbo
       branch_scope_id: null,
       permissions: [
         ...Object.values(PERMISSIONS),
-        PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE,
-        PHASE4C_PERMISSIONS.MAINTENANCE_TRACE,
+        COLLAB_PERMISSIONS.MAINTENANCE_MANAGE,
+        COLLAB_PERMISSIONS.MAINTENANCE_TRACE,
       ],
       is_temp_maintenance: false,
       expires_at: null,
@@ -243,7 +243,7 @@ const SAMPLE_TECH: MaintenanceTechnician = {
   user_id: "tech-1",
   email: "tech@kuro.dev",
   full_name: "Trace Tech",
-  role: PHASE4C_ROLES.MAINTENANCE_TECH,
+  role: COLLAB_ROLES.MAINTENANCE_TECH,
   is_temp_maintenance: true,
   status: "active",
   is_expired: false,
@@ -322,7 +322,7 @@ const SAMPLE_TICKET_DETAIL: SupportTicketDetail = {
   ],
 };
 
-describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban", () => {
+describe("Trace & Maintain, Tenant/Platform Messaging & Support Kanban", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
@@ -423,8 +423,8 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     const techDashboard = buildDashboard({
       email: "tech@kuro.dev",
       full_name: "Trace Tech",
-      role: PHASE4C_ROLES.MAINTENANCE_TECH,
-      permissions: [PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
+      role: COLLAB_ROLES.MAINTENANCE_TECH,
+      permissions: [COLLAB_PERMISSIONS.MAINTENANCE_TRACE],
       is_temp_maintenance: true,
       expires_at: "2027-01-02T12:00:00Z",
     });
@@ -480,7 +480,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     const messages: ChatMessage[] = [
       {
         id: "m-1",
-        room_key: PHASE4C_ROOMS.TENANT_GENERAL,
+        room_key: COLLAB_ROOMS.TENANT_GENERAL,
         sender_user_id: "u-seller",
         sender_email: "seller@kuro.dev",
         sender_name: "Kuro Seller",
@@ -508,7 +508,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     await waitFor(() => {
       expect(mockTenantSendMessage).toHaveBeenCalledWith("test-jwt", {
         body: "Hello all!",
-        room_key: PHASE4C_ROOMS.TENANT_GENERAL,
+        room_key: COLLAB_ROOMS.TENANT_GENERAL,
       });
     });
 
@@ -542,7 +542,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     // Temp maintenance technician must NOT see Platform Support tab
     const techDashboard = buildDashboard({
       email: "tech@kuro.dev",
-      role: PHASE4C_ROLES.MAINTENANCE_TECH,
+      role: COLLAB_ROLES.MAINTENANCE_TECH,
       is_temp_maintenance: true,
     });
     renderWithOutletContext(techDashboard, <TenantMessagesView />);
@@ -669,7 +669,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     mockPlatformListMessages.mockResolvedValue([
       {
         id: "pm-1",
-        room_key: PHASE4C_ROOMS.PLATFORM_OPS_GENERAL,
+        room_key: COLLAB_ROOMS.PLATFORM_OPS_GENERAL,
         sender_user_id: "p-2",
         sender_email: "ops@nexus.dev",
         sender_name: "Platform Ops",
@@ -680,7 +680,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     ]);
     mockPlatformSendMessage.mockResolvedValue({
       id: "pm-2",
-      room_key: PHASE4C_ROOMS.PLATFORM_OPS_GENERAL,
+      room_key: COLLAB_ROOMS.PLATFORM_OPS_GENERAL,
       sender_user_id: "p-1",
       sender_email: "platform@nexus.dev",
       sender_name: "Platform Admin",
@@ -707,7 +707,7 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     await waitFor(() => {
       expect(mockPlatformSendMessage).toHaveBeenCalledWith("platform-jwt", {
         body: "Sounds good!",
-        room_key: PHASE4C_ROOMS.PLATFORM_OPS_GENERAL,
+        room_key: COLLAB_ROOMS.PLATFORM_OPS_GENERAL,
       });
     });
   });
@@ -725,13 +725,13 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
               {
                 id: "messages",
                 label: "Messages & Support",
-                path: PHASE4C_ROUTES.ADMIN_MESSAGES,
+                path: COLLAB_ROUTES.ADMIN_MESSAGES,
                 enabled: true,
               },
               {
                 id: "maintenance",
                 label: "Trace & Maintain",
-                path: PHASE4C_ROUTES.ADMIN_MAINTENANCE,
+                path: COLLAB_ROUTES.ADMIN_MAINTENANCE,
                 enabled: true,
               },
             ]}
@@ -746,12 +746,12 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
     const collabGroup = screen.getByTestId("admin-sidebar-group-collaboration");
     expect(within(collabGroup).getByRole("link", { name: "Messages & Support" })).toHaveAttribute(
       "href",
-      PHASE4C_ROUTES.ADMIN_MESSAGES
+      COLLAB_ROUTES.ADMIN_MESSAGES
     );
     const opsGroup = screen.getByTestId("admin-sidebar-group-ops");
     expect(within(opsGroup).getByRole("link", { name: "Trace & Maintain" })).toHaveAttribute(
       "href",
-      PHASE4C_ROUTES.ADMIN_MAINTENANCE
+      COLLAB_ROUTES.ADMIN_MAINTENANCE
     );
     sidebarRender.unmount();
 
@@ -760,8 +760,8 @@ describe("Phase 4C: Trace & Maintain, Tenant/Platform Messaging & Support Kanban
       buildDashboard({
         email: "tech@kuro.dev",
         full_name: "Trace Tech",
-        role: PHASE4C_ROLES.MAINTENANCE_TECH,
-        permissions: [PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
+        role: COLLAB_ROLES.MAINTENANCE_TECH,
+        permissions: [COLLAB_PERMISSIONS.MAINTENANCE_TRACE],
         is_temp_maintenance: true,
         expires_at: "2027-01-02T12:00:00Z",
       })

@@ -14,7 +14,7 @@ import {
   Title,
 } from "@mantine/core";
 import { CheckCircle2, Eye, Send, ShieldOff, XCircle } from "lucide-react";
-import { PHASE4C_DEFAULTS, TRACEABLE_MODULES } from "~/core/constants";
+import { COLLAB_DEFAULTS, TRACEABLE_MODULES } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { MaintenanceAccessRequest } from "~/core/schemas";
 import { StatusBadge, formatLocalizedDateTime } from "~/core/ui/StatusBadge";
@@ -51,7 +51,7 @@ export function MaintenanceRequestsPanel({
   const { locale, t } = useLocale();
   const [moduleCode, setModuleCode] = useState<string>(TRACEABLE_MODULES[0]);
   const [durationHours, setDurationHours] = useState<number>(
-    PHASE4C_DEFAULTS.REQUEST_DURATION_HOURS
+    COLLAB_DEFAULTS.REQUEST_DURATION_HOURS
   );
   const [reason, setReason] = useState("");
 
@@ -117,7 +117,7 @@ export function MaintenanceRequestsPanel({
                       setDurationHours(
                         typeof val === "number"
                           ? val
-                          : Number(val) || PHASE4C_DEFAULTS.REQUEST_DURATION_HOURS
+                          : Number(val) || COLLAB_DEFAULTS.REQUEST_DURATION_HOURS
                       )
                     }
                     data-testid="request-duration-input"

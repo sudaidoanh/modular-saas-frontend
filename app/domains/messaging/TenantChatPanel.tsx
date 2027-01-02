@@ -14,7 +14,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { Hash, Lock, Send, User } from "lucide-react";
-import { PHASE4C_ROOMS } from "~/core/constants";
+import { COLLAB_ROOMS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, ChatMessage } from "~/core/schemas";
 import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
@@ -151,7 +151,7 @@ export function TenantChatPanel({
                 {selectedPeer ? selectedPeer.full_name : `# ${t.msgTeamGeneralRoom}`}
               </Text>
               <Text ff="monospace" size="11px" c="dimmed">
-                {selectedPeer ? selectedPeer.email : `#${PHASE4C_ROOMS.TENANT_GENERAL}`}
+                {selectedPeer ? selectedPeer.email : `#${COLLAB_ROOMS.TENANT_GENERAL}`}
               </Text>
             </div>
             <Badge
