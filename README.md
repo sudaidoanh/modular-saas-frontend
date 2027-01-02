@@ -6,6 +6,60 @@ Pairs with [`modular-saas-backend`](../modular-saas-backend).
 
 ---
 
+## Visual Quick Tour (Understand in 60 Seconds)
+
+> For the full visual walkthrough — including **4-Portal Subdomain Routing**, **DDD & Single-`fetch()` Layer Architecture**, and the **Unified HTTP Error + `X-Request-ID` Trace Flow** — see [`docs/PROJECT_OVERVIEW_VISUAL.md`](./docs/PROJECT_OVERVIEW_VISUAL.md).
+
+### Mind Map — What Does This Frontend Deliver?
+
+```mermaid
+mindmap
+  root((Modular SaaS Frontend))
+    4 Subdomain Portals
+      Platform Hub (localhost:5173)
+      Platform Ops Console (platform.localhost)
+      Company Storefront (<slug>.localhost SSR SEO)
+      Customer OTP (/my-portal) & Admin (/admin/*)
+    User Experience
+      Mantine UI (Light & Dark Mode)
+      Bilingual VI / EN across all views & alerts
+      Notion-style Kanban & Custom Portal Builder
+      Live WebSocket Notifications & Chat
+    Observability & Error UX
+      Global HttpErrorBridge (401/403/409/422/5xx)
+      Copyable Gateway X-Request-ID Badge
+      RequestTraceDrawer End-to-End Timeline
+    Code Architecture
+      React Router v7 App Router (SSR)
+      Vertical DDD Domains (app/domains/*)
+      Single fetch() Chokepoint + Zod Schemas
+      TypeScript AST CI Gate (npm run arch:check)
+```
+
+### System Block Diagram — Frontend to Backend Flow
+
+```mermaid
+flowchart TB
+    Users["Users\nEnd Customers · Company Teams · Platform Operators"]
+    GW["Edge Gateway\nTrusted X-Request-ID"]
+
+    subgraph FE["Frontend App — React Router v7 SSR + Mantine UI (modular-saas-frontend)"]
+        direction LR
+        RT["Thin SSR Routes\napp/routes/* (<= 120L)\nDynamic SEO · Sitemap · JSON-LD"]
+        DM["Vertical UI Domains\napp/domains/*\nStorefront · Admin · Commerce · Inventory\nAccounting · HRM · Kanban · Audit"]
+        CR["Clustered Core\napp/core/api/httpClient.ts (only fetch)\nZod Schemas · Auth · VI/EN · Error Bridge"]
+        RT --> DM --> CR
+    end
+
+    BE["Backend API — FastAPI Strict Modular Monolith\n22 Isolated Contexts · PostgreSQL 16 (Primary + Replica + FORCE RLS) · Redis 7"]
+
+    Users --> GW --> RT
+    CR -->|"REST + JWT + X-Company-Slug"| BE
+    BE -.->|"X-Request-ID + Real-Time WebSockets"| DM
+```
+
+---
+
 ## Subdomain Architecture (RFC 6761 — Zero `/etc/hosts` Edits)
 
 | URL                                              | Mode                                | Purpose                                                                                                                                                                                                                                                                                                                               |

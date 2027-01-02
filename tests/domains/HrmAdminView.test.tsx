@@ -332,13 +332,14 @@ describe("HrmAdminView & Dedicated Detail/Form Views", () => {
       expect(screen.getByTestId("payroll-notice")).toHaveTextContent("JE-PAY-2026-12");
     });
 
+    const expectedDecMonth = `${new Date().getFullYear()}-12`;
     const firstKey = mockRunPayroll.mock.calls[0]?.[2];
     const secondKey = mockRunPayroll.mock.calls[1]?.[2];
-    expect(firstKey).toMatch(/^payroll-run-2026-12-/);
+    expect(firstKey).toMatch(new RegExp(`^payroll-run-${expectedDecMonth}-`));
     expect(secondKey).toBe(firstKey);
     expect(mockRunPayroll).toHaveBeenLastCalledWith(
       "test-jwt-token",
-      { pay_month: "2026-12", branch_id: "branch-hn" },
+      { pay_month: expectedDecMonth, branch_id: "branch-hn" },
       firstKey
     );
   });
