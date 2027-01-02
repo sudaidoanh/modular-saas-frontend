@@ -37,6 +37,16 @@ flowchart TB
 
 ---
 
+## Live Product Screenshots
+
+|               Public Tenant Storefront (SSR · Light Mode)                |                 Notion-Style Workspace Kanban (Mantine v8 · Dark Mode)                 |
+| :----------------------------------------------------------------------: | :------------------------------------------------------------------------------------: |
+|  ![Public Tenant Storefront SSR](./docs/screenshots/storefront-ssr.png)  |  ![Notion-Style Workspace Kanban Dark Mode](./docs/screenshots/admin-kanban-dark.png)  |
+|             **Gateway `X-Request-ID` Trace Timeline Drawer**             |                **Live 3-Layer PostgreSQL `FORCE RLS` Isolation Proof**                 |
+| ![Audit Request Trace Drawer](./docs/screenshots/audit-trace-drawer.png) | ![Live 3-Layer PostgreSQL FORCE RLS Proof](./docs/screenshots/isolation-rls-proof.png) |
+
+---
+
 ## Four Experiences from One Codebase (RFC 6761 Subdomains)
 
 | Local URL (Zero `/etc/hosts` Edits)    | Experience                           | Highlights                                                                                              |
