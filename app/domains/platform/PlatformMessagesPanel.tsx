@@ -14,7 +14,7 @@ import {
 } from "@mantine/core";
 import { Hash, Lock, RefreshCw, Send, User } from "lucide-react";
 import { platformSupportApi } from "~/core/api/domainApis";
-import { PHASE4C_ROOMS } from "~/core/constants";
+import { COLLAB_ROOMS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { ChatContact, ChatMessage, NotificationEvent } from "~/core/schemas";
 import { formatLocalizedDateTime } from "~/core/ui/StatusBadge";
@@ -49,7 +49,7 @@ export function PlatformMessagesPanel({
         selectedPeerId
           ? platformSupportApi.listMessages(token, { peer_user_id: selectedPeerId })
           : platformSupportApi.listMessages(token, {
-              room_key: PHASE4C_ROOMS.PLATFORM_OPS_GENERAL,
+              room_key: COLLAB_ROOMS.PLATFORM_OPS_GENERAL,
             }),
       ]);
       setContacts(contactList);
@@ -94,7 +94,7 @@ export function PlatformMessagesPanel({
         token,
         selectedPeerId
           ? { body: clean, recipient_user_id: selectedPeerId }
-          : { body: clean, room_key: PHASE4C_ROOMS.PLATFORM_OPS_GENERAL }
+          : { body: clean, room_key: COLLAB_ROOMS.PLATFORM_OPS_GENERAL }
       );
       setDraft("");
       await loadChat();
@@ -197,7 +197,7 @@ export function PlatformMessagesPanel({
                 {selectedPeer ? selectedPeer.full_name : `# ${t.msgOpsGeneralRoom}`}
               </Text>
               <Text size="11px" ff="monospace" c="dimmed" truncate>
-                {selectedPeer ? selectedPeer.email : `room: ${PHASE4C_ROOMS.PLATFORM_OPS_GENERAL}`}
+                {selectedPeer ? selectedPeer.email : `room: ${COLLAB_ROOMS.PLATFORM_OPS_GENERAL}`}
               </Text>
             </Box>
             <Badge

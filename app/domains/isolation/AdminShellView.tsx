@@ -21,9 +21,9 @@ import { useAuth } from "~/core/auth/AuthContext";
 import {
   APP_ROUTES,
   PERMISSIONS,
-  PHASE4C_PERMISSIONS,
-  PHASE4C_ROLES,
-  PHASE4C_ROUTES,
+  COLLAB_PERMISSIONS,
+  COLLAB_ROLES,
+  COLLAB_ROUTES,
   SEO_DEFAULTS,
 } from "~/core/constants";
 import { LanguageSwitcher } from "~/core/i18n/LanguageSwitcher";
@@ -61,7 +61,7 @@ const SIDEBAR_PERMISSION_GATE: Record<string, readonly string[]> = {
   audit: [PERMISSIONS.ISOLATION_INSPECT],
   kanban: [],
   messages: [],
-  maintenance: [PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE, PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
+  maintenance: [COLLAB_PERMISSIONS.MAINTENANCE_MANAGE, COLLAB_PERMISSIONS.MAINTENANCE_TRACE],
 };
 
 const MAINTENANCE_TECH_ALLOWED_SIDEBAR_IDS = new Set([
@@ -118,12 +118,12 @@ function buildSidebarItems(
     ]);
   }
   ensure("kanban", labels.kanban, APP_ROUTES.ADMIN_KANBAN);
-  ensure("messages", labels.messages, PHASE4C_ROUTES.ADMIN_MESSAGES);
+  ensure("messages", labels.messages, COLLAB_ROUTES.ADMIN_MESSAGES);
   if (
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE) ||
-    actorPermissions.has(PHASE4C_PERMISSIONS.MAINTENANCE_TRACE)
+    actorPermissions.has(COLLAB_PERMISSIONS.MAINTENANCE_MANAGE) ||
+    actorPermissions.has(COLLAB_PERMISSIONS.MAINTENANCE_TRACE)
   ) {
-    ensure("maintenance", labels.maintenance, PHASE4C_ROUTES.ADMIN_MAINTENANCE);
+    ensure("maintenance", labels.maintenance, COLLAB_ROUTES.ADMIN_MAINTENANCE);
   }
   return items;
 }
@@ -270,7 +270,7 @@ export function AdminShellView() {
   });
 
   const isTempMaintenance = Boolean(
-    dashboard.actor.is_temp_maintenance || dashboard.actor.role === PHASE4C_ROLES.MAINTENANCE_TECH
+    dashboard.actor.is_temp_maintenance || dashboard.actor.role === COLLAB_ROLES.MAINTENANCE_TECH
   );
   const visibleSidebarItems = sidebarItems.filter((item) =>
     canViewSidebarItem(item.id, actorPermissions, isTempMaintenance)

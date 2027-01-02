@@ -1,18 +1,18 @@
-export const PHASE4C_ROUTES = {
+export const COLLAB_ROUTES = {
   ADMIN_MAINTENANCE: "/admin/maintenance",
   ADMIN_MESSAGES: "/admin/messages",
 } as const;
 
-export const PHASE4C_PERMISSIONS = {
+export const COLLAB_PERMISSIONS = {
   MAINTENANCE_MANAGE: "maintenance:manage",
   MAINTENANCE_TRACE: "maintenance:trace",
 } as const;
 
-export const PHASE4C_ROLES = {
+export const COLLAB_ROLES = {
   MAINTENANCE_TECH: "maintenance_tech",
 } as const;
 
-export const PHASE4C_ENDPOINTS = {
+export const COLLAB_ENDPOINTS = {
   ADMIN_MAINT_TECHNICIANS: "/api/admin/maintenance/technicians",
   ADMIN_MAINT_REQUESTS: "/api/admin/maintenance/requests",
   ADMIN_MAINT_TRACE: "/api/admin/maintenance/trace",
@@ -25,12 +25,12 @@ export const PHASE4C_ENDPOINTS = {
   PLATFORM_SUPPORT_KANBAN: "/api/platform/support/kanban",
 } as const;
 
-export const PHASE4C_ROOMS = {
+export const COLLAB_ROOMS = {
   TENANT_GENERAL: "general",
   PLATFORM_OPS_GENERAL: "ops-general",
 } as const;
 
-export const PHASE4C_DEFAULTS = {
+export const COLLAB_DEFAULTS = {
   TECH_TTL_DAYS: 3,
   MIN_TECH_TTL_DAYS: 1,
   MAX_TECH_TTL_DAYS: 30,

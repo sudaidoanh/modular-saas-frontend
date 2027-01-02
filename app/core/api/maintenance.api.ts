@@ -1,4 +1,4 @@
-import { PHASE4C_DEFAULTS, PHASE4C_ENDPOINTS } from "../constants";
+import { COLLAB_DEFAULTS, COLLAB_ENDPOINTS } from "../constants";
 import {
   MaintenanceAccessRequestListSchema,
   MaintenanceAccessRequestSchema,
@@ -11,7 +11,7 @@ import { buildQueryString, httpRequest } from "./httpClient";
 
 export const maintenanceApi = {
   listTechnicians: (token: string) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_MAINT_TECHNICIANS, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_MAINT_TECHNICIANS, {
       token,
       schema: MaintenanceTechnicianListSchema,
     }),
@@ -26,7 +26,7 @@ export const maintenanceApi = {
       notes?: string;
     }
   ) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_MAINT_TECHNICIANS, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_MAINT_TECHNICIANS, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
@@ -35,7 +35,7 @@ export const maintenanceApi = {
 
   updateTechnicianExpiry: (token: string, userId: string, ttlDays: number) =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TECHNICIANS}/${encodeURIComponent(userId)}/expiry`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_TECHNICIANS}/${encodeURIComponent(userId)}/expiry`,
       {
         method: "PATCH",
         token,
@@ -46,7 +46,7 @@ export const maintenanceApi = {
 
   revokeTechnician: (token: string, userId: string) =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TECHNICIANS}/${encodeURIComponent(userId)}/revoke`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_TECHNICIANS}/${encodeURIComponent(userId)}/revoke`,
       {
         method: "POST",
         token,
@@ -60,7 +60,7 @@ export const maintenanceApi = {
       page: params?.page,
       page_size: params?.pageSize,
     });
-    return httpRequest(`${PHASE4C_ENDPOINTS.ADMIN_MAINT_REQUESTS}${qs}`, {
+    return httpRequest(`${COLLAB_ENDPOINTS.ADMIN_MAINT_REQUESTS}${qs}`, {
       token,
       schema: MaintenanceAccessRequestListSchema,
     });
@@ -70,7 +70,7 @@ export const maintenanceApi = {
     token: string,
     payload: { module_code: string; reason?: string; requested_duration_hours?: number }
   ) =>
-    httpRequest(PHASE4C_ENDPOINTS.ADMIN_MAINT_REQUESTS, {
+    httpRequest(COLLAB_ENDPOINTS.ADMIN_MAINT_REQUESTS, {
       method: "POST",
       token,
       body: JSON.stringify(payload),
@@ -83,7 +83,7 @@ export const maintenanceApi = {
     payload?: { duration_hours?: number; review_note?: string }
   ) =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/approve`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/approve`,
       {
         method: "POST",
         token,
@@ -94,7 +94,7 @@ export const maintenanceApi = {
 
   rejectRequest: (token: string, requestId: string, reviewNote = "") =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/reject`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/reject`,
       {
         method: "POST",
         token,
@@ -105,7 +105,7 @@ export const maintenanceApi = {
 
   revokeRequest: (token: string, requestId: string, reviewNote = "") =>
     httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/revoke`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_REQUESTS}/${encodeURIComponent(requestId)}/revoke`,
       {
         method: "POST",
         token,
@@ -114,10 +114,10 @@ export const maintenanceApi = {
       }
     ),
 
-  traceData: (token: string, moduleCode: string, limit: number = PHASE4C_DEFAULTS.TRACE_LIMIT) => {
+  traceData: (token: string, moduleCode: string, limit: number = COLLAB_DEFAULTS.TRACE_LIMIT) => {
     const qs = buildQueryString({ limit });
     return httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TRACE}/${encodeURIComponent(moduleCode)}/data${qs}`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_TRACE}/${encodeURIComponent(moduleCode)}/data${qs}`,
       {
         token,
         schema: TraceDataResponseSchema,
@@ -128,12 +128,12 @@ export const maintenanceApi = {
   traceLogs: (
     token: string,
     moduleCode: string,
-    limit: number = PHASE4C_DEFAULTS.TRACE_LIMIT,
+    limit: number = COLLAB_DEFAULTS.TRACE_LIMIT,
     requestId?: string
   ) => {
     const qs = buildQueryString({ limit, request_id: requestId });
     return httpRequest(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TRACE}/${encodeURIComponent(moduleCode)}/logs${qs}`,
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_TRACE}/${encodeURIComponent(moduleCode)}/logs${qs}`,
       {
         token,
         schema: TraceLogsResponseSchema,

@@ -252,7 +252,7 @@ const SAMPLE_MODULES: ModuleCatalogEntry[] = [
   },
 ];
 
-describe("Phase 4A: Realm Isolation, Module-Grouped Sidebar, Retention Banner & Marketplace", () => {
+describe("Realm Isolation, Module-Grouped Sidebar, Retention Banner & Marketplace", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();

@@ -13,7 +13,7 @@ import {
   Title,
 } from "@mantine/core";
 import { Clock, ShieldOff, UserPlus } from "lucide-react";
-import { PHASE4C_DEFAULTS } from "~/core/constants";
+import { COLLAB_DEFAULTS } from "~/core/constants";
 import { useLocale } from "~/core/i18n/LocaleContext";
 import type { MaintenanceTechnician } from "~/core/schemas";
 import { ConfirmDangerModal } from "~/core/ui/ConfirmDangerModal";
@@ -44,7 +44,7 @@ export function MaintenanceTechniciansPanel({
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
-  const [ttlDays, setTtlDays] = useState<number>(PHASE4C_DEFAULTS.TECH_TTL_DAYS);
+  const [ttlDays, setTtlDays] = useState<number>(COLLAB_DEFAULTS.TECH_TTL_DAYS);
   const [notes, setNotes] = useState("");
   const [extendDaysByUser, setExtendDaysByUser] = useState<Record<string, number>>({});
   const [revokeTarget, setRevokeTarget] = useState<MaintenanceTechnician | null>(null);
@@ -61,7 +61,7 @@ export function MaintenanceTechniciansPanel({
     setEmail("");
     setFullName("");
     setPassword("");
-    setTtlDays(PHASE4C_DEFAULTS.TECH_TTL_DAYS);
+    setTtlDays(COLLAB_DEFAULTS.TECH_TTL_DAYS);
     setNotes("");
   }
 
@@ -131,13 +131,13 @@ export function MaintenanceTechniciansPanel({
                 required
                 withAsterisk={false}
                 label={t.maintTechTtlDaysLabel}
-                min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
-                max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
+                min={COLLAB_DEFAULTS.MIN_TECH_TTL_DAYS}
+                max={COLLAB_DEFAULTS.MAX_TECH_TTL_DAYS}
                 allowDecimal={false}
                 value={ttlDays}
                 onChange={(val) =>
                   setTtlDays(
-                    typeof val === "number" ? val : Number(val) || PHASE4C_DEFAULTS.TECH_TTL_DAYS
+                    typeof val === "number" ? val : Number(val) || COLLAB_DEFAULTS.TECH_TTL_DAYS
                   )
                 }
                 data-testid="tech-ttl-input"
@@ -193,7 +193,7 @@ export function MaintenanceTechniciansPanel({
                     : tech.is_expired
                       ? "expired"
                       : "active";
-                  const nextDays = extendDaysByUser[tech.user_id] ?? PHASE4C_DEFAULTS.TECH_TTL_DAYS;
+                  const nextDays = extendDaysByUser[tech.user_id] ?? COLLAB_DEFAULTS.TECH_TTL_DAYS;
                   return (
                     <Table.Tr key={tech.user_id} data-testid={`tech-row-${tech.user_id}`}>
                       <Table.Td>
@@ -223,8 +223,8 @@ export function MaintenanceTechniciansPanel({
                             <NumberInput
                               size="xs"
                               w={68}
-                              min={PHASE4C_DEFAULTS.MIN_TECH_TTL_DAYS}
-                              max={PHASE4C_DEFAULTS.MAX_TECH_TTL_DAYS}
+                              min={COLLAB_DEFAULTS.MIN_TECH_TTL_DAYS}
+                              max={COLLAB_DEFAULTS.MAX_TECH_TTL_DAYS}
                               allowDecimal={false}
                               hideControls
                               value={nextDays}

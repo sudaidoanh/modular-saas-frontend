@@ -9,8 +9,8 @@ import {
   KANBAN_TASK_STATUSES,
   MODULE_KEYS,
   PERMISSIONS,
-  PHASE4C_PERMISSIONS,
-  PHASE4C_ROLES,
+  COLLAB_PERMISSIONS,
+  COLLAB_ROLES,
   TICKET_STATUSES,
 } from "~/core/constants";
 import { en } from "~/core/i18n/en";
@@ -141,7 +141,7 @@ function buildDashboard(overrides?: Partial<DashboardResponse["actor"]>): Dashbo
       full_name: "Kuro Owner",
       role: "company_owner",
       branch_scope_id: null,
-      permissions: [...Object.values(PERMISSIONS), PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE],
+      permissions: [...Object.values(PERMISSIONS), COLLAB_PERMISSIONS.MAINTENANCE_MANAGE],
       is_temp_maintenance: false,
       expires_at: null,
       ...overrides,
@@ -472,8 +472,8 @@ describe("Notion-Style Kanban Boards (Tenant Workspace, Platform Support & Tenan
     const techDash = buildDashboard({
       email: "tech@kuro.dev",
       full_name: "Trace Tech",
-      role: PHASE4C_ROLES.MAINTENANCE_TECH,
-      permissions: [PHASE4C_PERMISSIONS.MAINTENANCE_TRACE],
+      role: COLLAB_ROLES.MAINTENANCE_TECH,
+      permissions: [COLLAB_PERMISSIONS.MAINTENANCE_TRACE],
       is_temp_maintenance: true,
       expires_at: "2027-01-02T12:00:00Z",
     });

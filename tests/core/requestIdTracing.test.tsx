@@ -17,9 +17,9 @@ import {
   HTTP_ERROR_EVENT,
   MODULE_KEYS,
   PERMISSIONS,
-  PHASE4C_DEFAULTS,
-  PHASE4C_ENDPOINTS,
-  PHASE4C_PERMISSIONS,
+  COLLAB_DEFAULTS,
+  COLLAB_ENDPOINTS,
+  COLLAB_PERMISSIONS,
   REQUEST_ID_HEADER,
 } from "~/core/constants";
 import { en } from "~/core/i18n/en";
@@ -122,8 +122,8 @@ const SAMPLE_DASHBOARD: DashboardResponse = {
     branch_scope_id: null,
     permissions: [
       PERMISSIONS.ISOLATION_INSPECT,
-      PHASE4C_PERMISSIONS.MAINTENANCE_MANAGE,
-      PHASE4C_PERMISSIONS.MAINTENANCE_TRACE,
+      COLLAB_PERMISSIONS.MAINTENANCE_MANAGE,
+      COLLAB_PERMISSIONS.MAINTENANCE_TRACE,
     ],
     is_temp_maintenance: false,
     expires_at: null,
@@ -595,7 +595,7 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
       expect(traceLogsSpy).toHaveBeenCalledWith(
         "trace-jwt",
         "commerce",
-        PHASE4C_DEFAULTS.TRACE_LIMIT,
+        COLLAB_DEFAULTS.TRACE_LIMIT,
         undefined
       );
     });
@@ -609,7 +609,7 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
       expect(traceLogsSpy).toHaveBeenLastCalledWith(
         "trace-jwt",
         "commerce",
-        PHASE4C_DEFAULTS.TRACE_LIMIT,
+        COLLAB_DEFAULTS.TRACE_LIMIT,
         "req-maint-42"
       );
     });
@@ -776,7 +776,7 @@ describe("End-to-End request_id Propagation, Error Badges & Trace Timeline UI", 
 
     await maintenanceApi.traceLogs("tok", "commerce", 25, "req-m-1");
     expect(fetchSpy.mock.calls[1]?.[0]).toContain(
-      `${PHASE4C_ENDPOINTS.ADMIN_MAINT_TRACE}/commerce/logs?limit=25&request_id=req-m-1`
+      `${COLLAB_ENDPOINTS.ADMIN_MAINT_TRACE}/commerce/logs?limit=25&request_id=req-m-1`
     );
 
     await jobsApi.listPaginated("tok", { requestId: "req-j-1", page: 1, pageSize: 10 });
