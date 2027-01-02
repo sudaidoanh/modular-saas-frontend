@@ -386,11 +386,12 @@ describe("AccountingLedgerView", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Lock Period" })
     );
 
+    const expectedDecMonth = `${new Date().getFullYear()}-12`;
     await waitFor(() => {
       expect(mockLockPeriod).toHaveBeenCalledWith(
         "test-jwt-token",
-        "2026-12",
-        expect.stringMatching(/^period-lock-2026-12-/)
+        expectedDecMonth,
+        expect.stringMatching(new RegExp(`^period-lock-${expectedDecMonth}-`))
       );
       expect(mockListPeriodLocks).toHaveBeenCalledTimes(2);
     });
