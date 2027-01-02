@@ -1,53 +1,30 @@
 # Modular Enterprise SaaS Frontend
 
-Standalone **React Router v7 App Router (SSR)** frontend organized with **Domain-Driven Design (DDD)**, a clustered `app/core/` layer (`constants`, `schemas` with Zod, `api`, `i18n` VI/EN, dynamic per-company SSR `seo`, `tenant`, `auth`), Vitest automated tests, strict Prettier + ESLint CI gates, and a multi-stage production Docker SSR image.
+[![CI](https://img.shields.io/badge/CI-AST_Gate_%C2%B7_Prettier_%C2%B7_ESLint_%C2%B7_Vitest_%C2%B7_Docker-053758?style=flat-square)](./.github/workflows/ci.yml)
+[![React Router v7](https://img.shields.io/badge/React_Router_v7-SSR_App_Router-CA4245?style=flat-square&logo=reactrouter&logoColor=white)](https://reactrouter.com)
+[![Mantine v8](https://img.shields.io/badge/Mantine_v8-Light%2FDark_%C2%B7_VI%2FEN-339AF0?style=flat-square&logo=mantine&logoColor=white)](https://mantine.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict_AST_Gate-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-Pairs with [`modular-saas-backend`](../modular-saas-backend).
+Multi-subdomain **React Router v7 SSR + Mantine UI** frontend organized with **Vertical DDD** and enforced by a **TypeScript Compiler AST CI Gate** — pairing with [`modular-saas-backend`](../modular-saas-backend).
+
+> **4 Subdomain Portals** · **240 Files / 0 AST Violations** · **296 Passing Vitest Tests** · **Bilingual VI/EN & Light/Dark** · **Dynamic Per-Tenant SSR SEO**
 
 ---
 
-## Visual Quick Tour (Understand in 60 Seconds)
+## System Architecture at a Glance
 
-> For the full visual walkthrough — including **4-Portal Subdomain Routing**, **DDD & Single-`fetch()` Layer Architecture**, and the **Unified HTTP Error + `X-Request-ID` Trace Flow** — see [`docs/PROJECT_OVERVIEW_VISUAL.md`](./docs/PROJECT_OVERVIEW_VISUAL.md).
-
-### Mind Map — What Does This Frontend Deliver?
-
-```mermaid
-mindmap
-  root((Modular SaaS Frontend))
-    4 Subdomain Portals
-      Platform Hub (localhost:5173)
-      Platform Ops Console (platform.localhost)
-      Company Storefront (<slug>.localhost SSR SEO)
-      Customer OTP (/my-portal) & Admin (/admin/*)
-    User Experience
-      Mantine UI (Light & Dark Mode)
-      Bilingual VI / EN across all views & alerts
-      Notion-style Kanban & Custom Portal Builder
-      Live WebSocket Notifications & Chat
-    Observability & Error UX
-      Global HttpErrorBridge (401/403/409/422/5xx)
-      Copyable Gateway X-Request-ID Badge
-      RequestTraceDrawer End-to-End Timeline
-    Code Architecture
-      React Router v7 App Router (SSR)
-      Vertical DDD Domains (app/domains/*)
-      Single fetch() Chokepoint + Zod Schemas
-      TypeScript AST CI Gate (npm run arch:check)
-```
-
-### System Block Diagram — Frontend to Backend Flow
+> Want the **Mind Map**, **4-Portal Subdomain Router**, **DDD & Single-`fetch()` Layer Diagram**, and **Unified HTTP Error + `X-Request-ID` Trace Flow**? See [**`docs/PROJECT_OVERVIEW_VISUAL.md`**](./docs/PROJECT_OVERVIEW_VISUAL.md).
 
 ```mermaid
 flowchart TB
-    Users["Users\nEnd Customers · Company Teams · Platform Operators"]
-    GW["Edge Gateway\nTrusted X-Request-ID"]
+    Users["Users · End Customers · Company Teams · Platform Operators"]
+    GW["Edge Gateway (Trusted X-Request-ID)"]
 
-    subgraph FE["Frontend App — React Router v7 SSR + Mantine UI (modular-saas-frontend)"]
+    subgraph FE["Frontend — React Router v7 SSR + Mantine v8 (modular-saas-frontend)"]
         direction LR
         RT["Thin SSR Routes\napp/routes/* (<= 120L)\nDynamic SEO · Sitemap · JSON-LD"]
         DM["Vertical UI Domains\napp/domains/*\nStorefront · Admin · Commerce · Inventory\nAccounting · HRM · Kanban · Audit"]
-        CR["Clustered Core\napp/core/api/httpClient.ts (only fetch)\nZod Schemas · Auth · VI/EN · Error Bridge"]
+        CR["Clustered Core\nhttpClient.ts (ONLY fetch)\nZod Schemas · Auth · VI/EN · Error Bridge"]
         RT --> DM --> CR
     end
 
@@ -60,120 +37,59 @@ flowchart TB
 
 ---
 
-## Subdomain Architecture (RFC 6761 — Zero `/etc/hosts` Edits)
+## Four Experiences from One Codebase (RFC 6761 Subdomains)
 
-| URL                                              | Mode                                | Purpose                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `http://localhost:5173`                          | **Platform Hub**                    | Public plan catalog, onboarded companies directory, 1-click RBAC demo login & cross-subdomain JWT handoff                                                                                                                                                                                                                             |
-| `http://platform.localhost:5173`                 | **Platform Operator Console**       | Manage companies, Subscription MRR, 1% Commission collected/outstanding, onboard new companies, run 1st-of-month billing close, inspect & apply Tenant Schema Migrations                                                                                                                                                              |
-| `http://<company-slug>.localhost:5173`           | **Company Public Portal (SSR SEO)** | Per-company dynamic SSR `<meta>`, `/products/:sku` & `/blog/:slug` JSON-LD detail pages, `/sitemap.xml`, `/robots.txt`, branch filter + embedded Paid Lookup unlock + Company Blog CMS                                                                                                                                                |
-| `http://<company-slug>.localhost:5173/my-portal` | **Customer OTP Portal**             | Passwordless email OTP verification (`noindex, nofollow`) for customers to inspect their order history & unlocked Paid Lookup records                                                                                                                                                                                                 |
-| `http://<company-slug>.localhost:5173/admin/*`   | **Modular Company Workspace**       | Branches, Team RBAC, Subscription & 1% Billing, Catalog, Multi-Branch Inventory & Transfers (`/admin/inventory`), Orders & Refunds, Double-Entry Accounting (`/admin/accounting`), HRM & Payroll, Paid Lookup, Blog CMS, Branding/SEO Builder, Async Jobs/DLQ, Audit & Transactional Outbox (`/admin/audit`), 3-Layer FORCE RLS Proof |
-
----
-
-## DDD Folder Structure
-
-```text
-app/
-├── routes.ts                     # React Router v7 App Router manifest (<= 120L, no BrowserRouter)
-├── routes/                       # Thin SSR loader + meta + view wrappers (<= 120L each)
-├── core/                         # Clustered shared core (zero magic constants in views)
-│   ├── constants/index.ts        # Routes, API endpoints, MODULE_KEYS, PERMISSIONS, DEMO_ACCOUNTS, SEO_DEFAULTS (<= 240L)
-│   ├── schemas/                  # Per-domain Zod runtime contracts (*.schema.ts <= 220L) + barrel-only index.ts (<= 60L)
-│   ├── api/                      # httpClient.ts (<= 180L, ONLY fetch() site) + *.api.ts (<= 200L) + barrel domainApis.ts (<= 60L)
-│   ├── auth/                     # JWT AuthContext + cross-subdomain #handoff= (<= 180L)
-│   ├── i18n/                     # Strict EN/VI dictionaries + LanguageSwitcher
-│   ├── seo/buildMeta.ts          # Dynamic per-company SSR <meta> & admin noindex (<= 180L)
-│   └── tenant/tenantHost.ts      # hub | platform | company subdomain detector (<= 180L)
-└── domains/                      # Modular vertical UI domains (*View.tsx <= 420L, subcomponents <= 320L, helpers/hooks <= 200L)
-    ├── portal/                   # Platform Hub
-    ├── platform/                 # Platform Operator Console
-    ├── identity/                 # Login + 1-click DemoRoleButtons
-    ├── storefront/               # Company Portal (Storefront, Product/Blog JSON-LD Detail, Paid Lookup, Blog)
-    ├── customer_portal/          # Customer OTP Portal (/my-portal — orders & unlocked lookups)
-    ├── payments/                 # Unified HMAC Sandbox Checkout
-    ├── branches/                 # Self-managed Company Branches (plan quota)
-    ├── team/                     # Tenant Team & Role Assignment CRUD (/admin/team)
-    ├── billing/                  # Plan Switcher + 1st-of-Month 1% Invoices + Owner Pay
-    ├── catalog/                  # Commerce Categories & Branch Products
-    ├── inventory/                # Multi-Branch Stock Adjustments & Transfers (/admin/inventory)
-    ├── ordering/                 # Commerce Orders, Refunds & 1% Fee Tracking
-    ├── accounting/               # Double-Entry Trial Balance, P&L, Balance Sheet & Period Locks
-    ├── hrm/                      # Enterprise HRM & Payroll Runs (402 upgrade prompt on lower plans)
-    ├── lookup/                   # Paid Lookup Admin Publisher
-    ├── blog/                     # Company Blog & SEO CMS Admin
-    ├── layout_builder/           # Branding, Dynamic SSR SEO, Menus, Sidebar & Panels
-    ├── async_jobs/               # Dual-Cloud Floci Import/Export & DLQ Console
-    ├── audit/                    # Audit Log & Transactional Outbox Console (/admin/audit)
-    └── isolation/                # AdminShell, Executive Dashboard & Live 3-Layer RLS Proof
-scripts/check-architecture.mjs    # TypeScript AST file-role & layer-boundary CI gate (`npm run arch:check`)
-deploy/k8s/                       # Production Kubernetes Deployment, Service, HPA & Kustomization
-e2e/                              # Playwright multi-subdomain E2E smoke suite (`npm run test:e2e`)
-```
+| Local URL (Zero `/etc/hosts` Edits)    | Experience                           | Highlights                                                                                              |
+| :------------------------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `http://localhost:5173`                | **Platform Hub**                     | Plan catalog, company directory & 1-click RBAC demo login                                               |
+| `http://platform.localhost:5173`       | **Platform Ops Console**             | Company onboarding, MRR & 1% billing close, migrations & Support Kanban                                 |
+| `http://<slug>.localhost:5173`         | **Public Storefront (SSR SEO)**      | Per-tenant `<meta>`, JSON-LD, `/sitemap.xml`, custom pages, Catalog, Paid Lookup & Blog                 |
+| `http://<slug>.localhost:5173/admin/*` | **Company Workspace & `/my-portal`** | Module-grouped admin sidebar, Notion-style Kanban, Portal Builder, Chat, JIT Maintenance & Customer OTP |
 
 ---
 
-## Frontend File-Role Architecture & TypeScript AST CI Gate (`npm run arch:check`)
+## Engineering Highlights
 
-Every `.ts` / `.tsx` module under `app/` is statically verified by `scripts/check-architecture.mjs` (backed by the TypeScript Compiler AST and Vitest gate in `tests/ops/architectureRules.test.ts`):
-
-- **Strict 13-Role Registry (`FE_ARCH001` / `FE_ARCH002`):** Unclassified files under `app/` are rejected, and each role has an enforced line cap (`app/root.tsx`, `app/routes.ts`, and `app/routes/*.tsx <= 120L`; `app/core/constants/index.ts` or `app/core/constants/*.constants.ts` `<= 240L`; `app/core/schemas/*.schema.ts <= 220L`; `app/core/api/httpClient.ts <= 180L`; `app/core/api/*.api.ts <= 200L`; barrels `<= 60L`; `core_support <= 180L`; `*View.tsx <= 420L`; focused subcomponents `<= 320L`; domain `validators.ts`/`types.ts`/`hooks/use*.ts <= 200L`).
-- **Single `fetch()` Chokepoint (`FE_ARCH101`):** `app/core/api/httpClient.ts` is the ONLY file in `app/` allowed to invoke or reference `fetch()` (including `window.fetch`, `globalThis.fetch`, casts, aliases, or destructuring).
-- **Zod Schema Isolation (`FE_ARCH102`):** Runtime `zod` imports and inline `z.<builder>()` calls belong strictly in `app/core/schemas/*.schema.ts` (re-exporting `zod` is forbidden; domain schemas are re-exported through barrel-only `app/core/schemas/index.ts`, `FE_ARCH302`), while `app/core/api/httpClient.ts` is permitted only type-only `import type { z } from "zod"` for generic `z.ZodType` typing.
-- **Directional Layer Boundaries (`FE_ARCH103`–`FE_ARCH602`):** Pure core layers (`constants`, `schemas`, `api`) cannot import React/React Router, `domains/`, or `routes/`; `app/core/api/domainApis.ts` is barrel-only (`./*.api`); routes, `core_i18n`, `core_support`, and domain modules cannot import `httpClient.ts` directly; domain modules cannot import `app/routes/*`.
-
-Run the gate locally (also runs as the dedicated `Architecture & File-Role Gate` job in `.github/workflows/ci.yml`):
-
-```bash
-npm run arch:check
-```
+| Area                         | What's Built & Enforced                                                                                                                                                                                                              | Deep Dive                                                              |
+| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| **Strict Frontend AST Gate** | Custom TypeScript Compiler AST scanner (`scripts/check-architecture.mjs`) enforces 13 file roles, strict line budgets, single `fetch()` chokepoint (`httpClient.ts`), and isolated Zod runtime schemas (`app/core/schemas/*`).       | [`docs/ARCHITECTURE_AND_OPS.md`](./docs/ARCHITECTURE_AND_OPS.md)       |
+| **Dynamic Tenant SSR & SEO** | Server-side loaders render per-company `<title>`, OpenGraph tags, custom logos, JSON-LD for products/articles, `/sitemap.xml`, `/robots.txt`, and `noindex` on admin/OTP routes.                                                     | [`docs/PROJECT_OVERVIEW_VISUAL.md`](./docs/PROJECT_OVERVIEW_VISUAL.md) |
+| **Human-First UX & i18n**    | Mantine v8 Light/Dark theme, full **EN/VI** localization (including notifications & error states), Notion-style Kanban boards, drag-free Custom Portal/Navigation Builder, and live WebSocket alerts.                                | [`docs/PROJECT_OVERVIEW_VISUAL.md`](./docs/PROJECT_OVERVIEW_VISUAL.md) |
+| **Unified Error & Trace UX** | Global `HttpErrorBridge` handles `401` (login), `403` (forbidden page), `409` (`version_lock` conflict toast), `422` (field highlight & scroll), and `5xx` with copyable gateway `X-Request-ID` badges opening `RequestTraceDrawer`. | [`docs/PROJECT_OVERVIEW_VISUAL.md`](./docs/PROJECT_OVERVIEW_VISUAL.md) |
+| **Production SSR & Testing** | 296 Vitest + Testing Library tests, Playwright multi-subdomain E2E smoke suite, multi-stage Docker SSR build, and hardened non-root Kubernetes manifests with HPA (`2–10` replicas).                                                 | [`docs/ARCHITECTURE_AND_OPS.md`](./docs/ARCHITECTURE_AND_OPS.md)       |
 
 ---
 
-## Local Development & CI Gates
+## Quick Start & CI Verification
 
 ```bash
 npm ci
-npm run dev           # http://localhost:5173 (expects modular-saas-backend on :8000)
+npm run dev           # http://localhost:5173 (pairs with modular-saas-backend on :8000)
+
+# Run all local CI gates (AST Gate + Prettier + ESLint + Typecheck + 296 Vitest + SSR Build)
+npm run arch:check && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-All 7 CI gates enforced in `.github/workflows/ci.yml`:
+<details>
+<summary><strong>Playwright E2E & Kubernetes Deployment</strong></summary>
 
 ```bash
-npm run arch:check    # TypeScript AST file-role & layer-boundary gate (0 violations)
-npm run format:check  # Prettier strict check (CI fails on unformatted code)
-npm run lint          # ESLint --max-warnings=0
-npm run typecheck     # react-router typegen && tsc --noEmit
-npm test              # Vitest + Testing Library suite (unit, component, arch & K8s manifest tests)
-npm run build         # React Router v7 SSR production build
-docker build -t modular-saas-frontend:local .
-```
-
----
-
-## End-to-End Smoke Suite (Playwright)
-
-Run the multi-subdomain E2E smoke suite (`e2e/smoke.spec.mjs`) against a running stack (`BASE_URL`, defaults to `http://localhost:5173`):
-
-```bash
+# Multi-subdomain Playwright E2E smoke suite
 npm run test:e2e
-# Or target a custom origin:
-BASE_URL=http://localhost:5173 npm run test:e2e
+
+# Production Docker SSR image & Kubernetes Kustomize deploy
+docker build -t modular-saas-frontend:local .
+kubectl apply -k deploy/k8s
 ```
 
-Covers the Platform Hub directory & plan catalog, Company Portal dynamic SSR `<title>` & `theme-color`, `/sitemap.xml` & `/robots.txt`, `/products/:sku` & `/blog/:slug` JSON-LD structured data, `/my-portal` OTP flow (`noindex, nofollow`), and `/admin` authentication into `/admin/audit`, `/admin/inventory`, and `/admin/accounting`.
+Full architecture rules & runbooks live in [`docs/ARCHITECTURE_AND_OPS.md`](./docs/ARCHITECTURE_AND_OPS.md).
+
+</details>
 
 ---
 
-## Production Kubernetes Deployment (`deploy/k8s/`)
+## Documentation Map
 
-Hardened non-root manifests (`deploy/k8s/web-deployment.yaml` + `deploy/k8s/kustomization.yaml`) ship with:
-
-- **`apps/v1 Deployment` (`msb-web`)**: 2 replicas, non-root `securityContext` (`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`), `INTERNAL_API_BASE` & `VITE_API_BASE` env configuration, HTTP `livenessProbe` & `readinessProbe` on `/` port `3000`, and CPU/memory requests & limits.
-- **`v1 Service` (`msb-web`)**: ClusterIP exposing port `80` → targetPort `3000`.
-- **`autoscaling/v2 HorizontalPodAutoscaler` (`msb-web`)**: scales 2–10 replicas at 75% CPU utilization.
-
-```bash
-kubectl apply -k deploy/k8s/
-```
+- [**Visual Project Guide (Mind Map & Block Diagrams)**](./docs/PROJECT_OVERVIEW_VISUAL.md) — 60-second human-friendly tour of portals, DDD layers, and error/trace UX.
+- [**Frontend Architecture, AST Gate & Ops Guide**](./docs/ARCHITECTURE_AND_OPS.md) — Full DDD folder tree, 13-role `FE_ARCH` rules, Playwright E2E, and K8s HPA manifests.
+- [**Backend Repository (`modular-saas-backend`)**](../modular-saas-backend/README.md) — FastAPI Strict Clean Architecture & 27-table `FORCE RLS` backend.
